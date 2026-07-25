@@ -164,9 +164,17 @@ def docx_to_markdown(path: str) -> str:
     """Extract text from a .docx by reading word/document.xml out of the zip and
     walking the paragraphs. Detects heading styles and list items so the result
     is real Markdown, not a flat blob."""
-    with zipfile.ZipFile(path) as z:
-        with z.open("word/document.xml") as f:
-            xml = f.read()
+    try:
+        with zipfile.ZipFile(path) as z:
+            with z.open("word/document.xml") as f:
+                xml = f.read()
+    except zipfile.BadZipFile as e:
+        raise ValueError(
+            f"{path!r} is not a valid .docx file: {type(e).__name__}: {e}") from e
+    except KeyError as e:
+        raise ValueError(
+            f"{path!r} is not a valid .docx file: missing word/document.xml "
+            f"(no such entry in the archive)") from e
     root = ET.fromstring(xml)
     body = root.find(f"{_W}body")
     lines = []

@@ -375,10 +375,10 @@ def test_scan_tool_requires_text_or_path():
 # --------------------------------------------------------------------------
 
 def test_tools_call_wraps_tool_exception():
-    # A corrupt .docx makes docx_to_markdown raise zipfile.BadZipFile, which is
-    # NOT in _tool_compact_document's (FileNotFoundError, ValueError) catch. It
-    # must be caught by handle()'s tools/call try/except and returned as isError,
-    # never propagated as a crash.
+    # A corrupt .docx makes docx_to_markdown raise a ValueError (it wraps the
+    # underlying zipfile.BadZipFile), which _tool_compact_document catches in its
+    # (FileNotFoundError, ValueError) handler and returns as isError -- never a
+    # crash. The friendly message still names the underlying "BadZipFile" cause.
     p = os.path.join(tempfile.mkdtemp(), "corrupt.docx")
     with open(p, "wb") as f:
         f.write(b"this is definitely not a zip archive")
@@ -510,26 +510,26 @@ def test_docx_to_markdown_list_items_and_malformed():
     _make_docx_xml(p, body)
     check("DOCX numPr paragraph -> '- ' bullet",
           "- bullet item" in convert.docx_to_markdown(p))
-    # malformed .docx: non-zip bytes -> BadZipFile
+    # malformed .docx: non-zip bytes -> friendly ValueError
     bad = os.path.join(tempfile.mkdtemp(), "bad.docx")
     with open(bad, "wb") as f:
         f.write(b"not a zip file")
     raised_badzip = False
     try:
         convert.docx_to_markdown(bad)
-    except zipfile.BadZipFile:
-        raised_badzip = True
-    check("malformed (non-zip) .docx raises BadZipFile", raised_badzip)
-    # a valid zip that lacks word/document.xml -> KeyError
+    except ValueError as e:
+        raised_badzip = "not a valid .docx file" in str(e)
+    check("malformed (non-zip) .docx raises a friendly ValueError", raised_badzip)
+    # a valid zip that lacks word/document.xml -> friendly ValueError
     nodoc = os.path.join(tempfile.mkdtemp(), "nodoc.docx")
     with zipfile.ZipFile(nodoc, "w") as z:
         z.writestr("hello.txt", "hi")
     raised_key = False
     try:
         convert.docx_to_markdown(nodoc)
-    except KeyError:
-        raised_key = True
-    check("zip missing word/document.xml raises KeyError", raised_key)
+    except ValueError as e:
+        raised_key = "not a valid .docx file" in str(e)
+    check("zip missing word/document.xml raises a friendly ValueError", raised_key)
 
 
 # --------------------------------------------------------------------------
