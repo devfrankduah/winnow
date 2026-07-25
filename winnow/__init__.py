@@ -1,0 +1,33 @@
+"""
+Winnow -- a lightweight MCP server that shrinks what you feed a chat model.
+
+Two jobs, both dependency-free (pure standard library):
+  1. Compact documents (HTML, DOCX, CSV, JSON, text) into lean Markdown, so they
+     cost far fewer context tokens than uploading the raw file.
+  2. Scan uploads for prompt-injection -- hidden instructions that try to hijack
+     the assistant reading them.
+
+It speaks the Model Context Protocol over stdio (JSON-RPC 2.0), implemented from
+scratch, so you connect it to Claude and call it as a tool.
+
+    python -m winnow.server        # run the MCP server (stdio)
+    python -m winnow.demo FILE     # try it on a file from the command line
+
+Inspired by Microsoft's MarkItDown, but with no heavy dependencies and an added
+security scan.
+"""
+
+from .convert import (convert_file, convert_text, html_to_markdown,
+                      docx_to_markdown, csv_to_markdown, json_to_markdown)
+from .estimate import estimate_tokens, savings
+from .scan import scan_text, format_report
+from .server import WinnowServer, TOOLS
+
+__version__ = "0.1.0"
+__all__ = [
+    "convert_file", "convert_text", "html_to_markdown", "docx_to_markdown",
+    "csv_to_markdown", "json_to_markdown",
+    "estimate_tokens", "savings",
+    "scan_text", "format_report",
+    "WinnowServer", "TOOLS",
+]

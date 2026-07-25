@@ -1,0 +1,296 @@
+"""
+convert.py -- turn bloated documents into compact Markdown, pure standard lib.
+
+The token-saving idea (inspired by Microsoft's MarkItDown, but dependency-free):
+the *content* of a document is small; the *encoding* is what's expensive. A .docx
+is zipped XML, an .html page is mostly tags, exported JSON is mostly whitespace
+and punctuation. Strip all that down to clean Markdown and you keep the meaning
+while cutting the token count a lot.
+
+Everything here uses only the standard library:
+  * HTML  -> Markdown via html.parser (headings, links, lists, emphasis, code)
+  * DOCX  -> Markdown by reading the zip's word/document.xml with ElementTree
+  * CSV   -> a Markdown table
+  * JSON  -> minified (same data, far fewer tokens than pretty-printed)
+  * text  -> whitespace-normalized Markdown
+
+Formats that genuinely need heavy machinery (PDF text extraction, image OCR) are
+out of scope on purpose -- Winnow degrades gracefully and says so rather than
+pulling in a large dependency tree.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import os
+import re
+import zipfile
+from html.parser import HTMLParser
+from xml.etree import ElementTree as ET
+
+
+# --------------------------------------------------------------------------
+# HTML -> Markdown
+# --------------------------------------------------------------------------
+
+class _HTMLToMarkdown(HTMLParser):
+    """A small, forgiving HTML->Markdown converter. Not a full spec engine --
+    it handles the tags that carry meaning and drops the rest, which is exactly
+    what we want for token reduction."""
+
+    _SKIP = {"script", "style", "head", "meta", "link", "noscript"}
+    _BLOCK = {"p", "div", "section", "article", "header", "footer", "br",
+              "tr", "table", "ul", "ol"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.out = []
+        self.skip_depth = 0
+        self.list_stack = []      # 'ul' or 'ol'
+        self.ol_counter = []
+        self._href = None
+        self._link_text = []
+        self._pre = 0
+
+    # -- helpers
+    def _emit(self, s):
+        if self.skip_depth:
+            return
+        if self._href is not None:
+            self._link_text.append(s)
+        else:
+            self.out.append(s)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self._SKIP:
+            self.skip_depth += 1
+            return
+        if self.skip_depth:
+            return
+        a = dict(attrs)
+        if re.fullmatch(r"h[1-6]", tag):
+            self.out.append("\n\n" + "#" * int(tag[1]) + " ")
+        elif tag == "p":
+            self.out.append("\n\n")
+        elif tag == "br":
+            self.out.append("  \n")
+        elif tag in ("strong", "b"):
+            self._emit("**")
+        elif tag in ("em", "i"):
+            self._emit("*")
+        elif tag in ("code", "tt"):
+            self._emit("`")
+        elif tag == "pre":
+            self._pre += 1
+            self.out.append("\n\n```\n")
+        elif tag == "ul":
+            self.list_stack.append("ul")
+            self.out.append("\n")
+        elif tag == "ol":
+            self.list_stack.append("ol")
+            self.ol_counter.append(0)
+            self.out.append("\n")
+        elif tag == "li":
+            indent = "  " * (len(self.list_stack) - 1)
+            if self.list_stack and self.list_stack[-1] == "ol":
+                self.ol_counter[-1] += 1
+                self.out.append(f"\n{indent}{self.ol_counter[-1]}. ")
+            else:
+                self.out.append(f"\n{indent}- ")
+        elif tag == "a":
+            self._href = a.get("href", "")
+            self._link_text = []
+        elif tag in ("tr",):
+            self.out.append("\n")
+        elif tag in ("td", "th"):
+            self.out.append(" | ")
+
+    def handle_endtag(self, tag):
+        if tag in self._SKIP:
+            self.skip_depth = max(0, self.skip_depth - 1)
+            return
+        if self.skip_depth:
+            return
+        if tag in ("strong", "b"):
+            self._emit("**")
+        elif tag in ("em", "i"):
+            self._emit("*")
+        elif tag in ("code", "tt"):
+            self._emit("`")
+        elif tag == "pre":
+            self._pre = max(0, self._pre - 1)
+            self.out.append("\n```\n")
+        elif tag in ("ul", "ol"):
+            if self.list_stack:
+                popped = self.list_stack.pop()
+                if popped == "ol" and self.ol_counter:
+                    self.ol_counter.pop()
+            self.out.append("\n")
+        elif tag == "a":
+            text = "".join(self._link_text).strip()
+            href = self._href or ""
+            self._href = None
+            if href and text:
+                self.out.append(f"[{text}]({href})")
+            else:
+                self.out.append(text)
+
+    def handle_data(self, data):
+        if self.skip_depth:
+            return
+        if self._pre:
+            self._emit(data)
+        else:
+            # collapse runs of whitespace in flowing text
+            self._emit(re.sub(r"[ \t\r\n]+", " ", data))
+
+
+def html_to_markdown(html: str) -> str:
+    p = _HTMLToMarkdown()
+    p.feed(html)
+    return _tidy("".join(p.out))
+
+
+# --------------------------------------------------------------------------
+# DOCX -> Markdown  (read the zip's XML directly, no python-docx)
+# --------------------------------------------------------------------------
+
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+
+def docx_to_markdown(path: str) -> str:
+    """Extract text from a .docx by reading word/document.xml out of the zip and
+    walking the paragraphs. Detects heading styles and list items so the result
+    is real Markdown, not a flat blob."""
+    with zipfile.ZipFile(path) as z:
+        with z.open("word/document.xml") as f:
+            xml = f.read()
+    root = ET.fromstring(xml)
+    body = root.find(f"{_W}body")
+    lines = []
+    for para in body.iter(f"{_W}p") if body is not None else []:
+        # gather the text of all runs in this paragraph
+        text = "".join(t.text or "" for t in para.iter(f"{_W}t"))
+        if not text.strip():
+            lines.append("")
+            continue
+        # heading? look at the paragraph style
+        style = para.find(f"{_W}pPr/{_W}pStyle")
+        style_val = style.get(f"{_W}val", "") if style is not None else ""
+        m = re.search(r"[Hh]eading(\d)", style_val)
+        is_list = para.find(f"{_W}pPr/{_W}numPr") is not None
+        if m:
+            level = min(int(m.group(1)), 6)
+            lines.append("#" * level + " " + text.strip())
+        elif is_list:
+            lines.append("- " + text.strip())
+        else:
+            lines.append(text.strip())
+    return _tidy("\n\n".join(lines))
+
+
+# --------------------------------------------------------------------------
+# CSV / JSON / text
+# --------------------------------------------------------------------------
+
+def csv_to_markdown(text: str, max_rows: int = 200) -> str:
+    """CSV/TSV -> a Markdown table (truncated if very long, with a note)."""
+    sniff = "\t" if text.count("\t") > text.count(",") else ","
+    rows = list(csv.reader(io.StringIO(text), delimiter=sniff))
+    rows = [r for r in rows if any(c.strip() for c in r)]
+    if not rows:
+        return ""
+    head = rows[0]
+    out = ["| " + " | ".join(head) + " |",
+           "| " + " | ".join(["---"] * len(head)) + " |"]
+    truncated = len(rows) - 1 > max_rows
+    for r in rows[1:max_rows + 1]:
+        r = r + [""] * (len(head) - len(r))
+        out.append("| " + " | ".join(c.strip() for c in r[:len(head)]) + " |")
+    if truncated:
+        out.append(f"\n_(+{len(rows) - 1 - max_rows} more rows omitted)_")
+    return "\n".join(out)
+
+
+def json_to_markdown(text: str) -> str:
+    """Minify JSON: identical data, far fewer tokens than a pretty-printed dump.
+    Falls back to the whitespace normalizer if it isn't valid JSON."""
+    try:
+        obj = json.loads(text)
+    except (ValueError, TypeError):
+        return text_to_markdown(text)
+    return "```json\n" + json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n```"
+
+
+def text_to_markdown(text: str) -> str:
+    """Plain text / already-markdown: strip trailing spaces, collapse 3+ blank
+    lines to one. Cheap, lossless-enough, always safe."""
+    return _tidy(text)
+
+
+# --------------------------------------------------------------------------
+# dispatch
+# --------------------------------------------------------------------------
+
+def _tidy(md: str) -> str:
+    md = re.sub(r"[ \t]+\n", "\n", md)          # trailing spaces
+    md = re.sub(r"\n{3,}", "\n\n", md)          # excess blank lines
+    md = re.sub(r"[ \t]{2,}", " ", md)          # runs of inline spaces
+    return md.strip() + "\n"
+
+
+EXT_MAP = {
+    ".html": "html", ".htm": "html",
+    ".docx": "docx",
+    ".csv": "csv", ".tsv": "csv",
+    ".json": "json",
+    ".md": "text", ".markdown": "text", ".txt": "text", ".text": "text",
+    ".log": "text", ".rst": "text",
+}
+
+# formats we deliberately don't handle in a stdlib-only tool
+NEEDS_HEAVY = {".pdf": "PDF text extraction", ".png": "image OCR",
+               ".jpg": "image OCR", ".jpeg": "image OCR", ".gif": "image OCR",
+               ".xlsx": "spreadsheet parsing", ".pptx": "slide parsing"}
+
+
+def detect_kind(path: str) -> str:
+    ext = os.path.splitext(path)[1].lower()
+    if ext in EXT_MAP:
+        return EXT_MAP[ext]
+    if ext in NEEDS_HEAVY:
+        return "unsupported"
+    return "text"          # unknown extension: treat as text, best effort
+
+
+def convert_text(text: str, kind: str) -> str:
+    """Convert an in-memory string of a known kind to compact Markdown."""
+    if kind == "html":
+        return html_to_markdown(text)
+    if kind == "csv":
+        return csv_to_markdown(text)
+    if kind == "json":
+        return json_to_markdown(text)
+    return text_to_markdown(text)
+
+
+def convert_file(path: str):
+    """Read a file and convert it to compact Markdown.
+    Returns (markdown, kind). Raises for unsupported/heavy formats and missing
+    files, with a message meant to be shown to the user."""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"no file at {path}")
+    ext = os.path.splitext(path)[1].lower()
+    if ext in NEEDS_HEAVY:
+        raise ValueError(
+            f"{ext} needs {NEEDS_HEAVY[ext]}, which Winnow keeps out of scope to "
+            f"stay dependency-free. Convert it to text/HTML/DOCX first, or use a "
+            f"dedicated extractor.")
+    kind = detect_kind(path)
+    if kind == "docx":
+        return docx_to_markdown(path), "docx"
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        raw = f.read()
+    return convert_text(raw, kind), kind
