@@ -1,5 +1,7 @@
 # Winnow
 
+[![CI](https://github.com/devfrankduah/winnow/actions/workflows/ci.yml/badge.svg)](https://github.com/devfrankduah/winnow/actions/workflows/ci.yml)
+
 **A lightweight MCP server that shrinks what you feed a chat model — and checks
 it isn't trying to hijack the model on the way in.** Pure Python standard
 library, no dependencies. Connect it to Claude and call it as a tool.
