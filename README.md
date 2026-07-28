@@ -21,7 +21,7 @@ Two jobs:
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
-![Tests](https://img.shields.io/badge/tests-29%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-39%20passing-brightgreen)
 ![Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-blue)
 
 ---
@@ -45,7 +45,7 @@ Winnow: [warns if injection found] + clean markdown + "~4,100 -> ~1,300 tokens (
 ```bash
 python -m winnow.demo                 # built-in bloated + injected HTML sample
 python -m winnow.demo path/to/file    # your own document
-python tests/test_winnow.py           # the test suite (29 tests)
+python tests/test_winnow.py           # the test suite (39 tests)
 ```
 
 The zero-argument demo shows compaction, the token estimate, and the injection

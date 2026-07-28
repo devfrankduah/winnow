@@ -1,6 +1,21 @@
 __pycache__/
 *.pyc
+*.egg-info/
+build/
+dist/
+
+# test / coverage
 .pytest_cache/
 .coverage
 .coverage.*
 htmlcov/
+
+# environments
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
