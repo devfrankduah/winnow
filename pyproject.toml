@@ -2,7 +2,7 @@
 name = "winnow"
 version = "0.1.0"
 description = "A lightweight MCP server that compacts documents to Markdown and scans them for prompt injection. Pure standard library."
-requires-python = ">=3.9"
+requires-python = ">=3.11"
 dependencies = []          # none: standard library only
 
 [project.scripts]

@@ -19,7 +19,7 @@ Two jobs:
    `<system>` block, an invisible-unicode payload, a request to leak its prompt.
    Winnow flags these before the file reaches the model.
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
 ![Tests](https://img.shields.io/badge/tests-39%20passing-brightgreen)
 ![Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-blue)
