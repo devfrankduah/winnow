@@ -214,7 +214,11 @@ class WinnowServer:
             # notifications/initialized, notifications/cancelled, or anything
             # else without an id: a notification never gets a reply
             return None
-        params = msg.get("params", {})
+        # null params and arguments aren't valid JSON-RPC, but lax clients send
+        # them and they can only mean "none"
+        params = msg.get("params")
+        if params is None:
+            params = {}
         if not isinstance(params, dict):
             return self._error(mid, INVALID_PARAMS, "params must be an object")
         handler = self._METHODS.get(msg["method"])
@@ -246,7 +250,9 @@ class WinnowServer:
 
     def _tools_call(self, mid, params):
         name = params.get("name")
-        args = params.get("arguments", {})
+        args = params.get("arguments")
+        if args is None:
+            args = {}
         if not isinstance(name, str):
             return self._error(mid, INVALID_PARAMS, "tools/call needs a string 'name'")
         if not isinstance(args, dict):

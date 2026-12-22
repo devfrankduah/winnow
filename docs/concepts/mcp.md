@@ -101,7 +101,13 @@ JSON-RPC error and no tool runs.
 | -32603 | internal error | an exception inside a handler; the server keeps running |
 
 A notification never gets an answer, not even an error, so winnow stays silent
-for a notification it doesn't recognise.
+for a notification it doesn't recognise. A message without an `id` that isn't
+valid JSON-RPC (no `"jsonrpc": "2.0"`, or a method that isn't a string) isn't a
+notification at all: it gets -32600 with id `null`, as in the JSON-RPC 2.0
+spec's own example of an invalid request.
+
+`params` or `arguments` set to `null` isn't valid either, but some clients send
+it, and it can only mean "none", so winnow treats it as empty.
 
 ## Why tool descriptions matter for security
 
@@ -122,4 +128,5 @@ in documents and in anything else you give it.
 | Each kind of bad message gets its error code | `test_conformance_jsonrpc_error_codes` |
 | A crash in a handler becomes -32603 | `test_conformance_internal_error_does_not_escape` |
 | Notifications never get replies | `test_conformance_notifications_never_get_replies` |
+| `null` params or arguments count as empty | `test_conformance_null_params_and_arguments_mean_none` |
 | Over real stdio, bad lines can't stop the server | `test_conformance_live_server_survives_bad_messages` |

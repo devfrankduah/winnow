@@ -748,6 +748,18 @@ def test_conformance_jsonrpc_error_codes():
     check("an invalid request still echoes a usable id", r["id"] == 5)
 
 
+def test_conformance_null_params_and_arguments_mean_none():
+    # Not strictly valid JSON-RPC, but some clients send them, and winnow
+    # accepted both before it checked params at all.
+    s = WinnowServer()
+    r = s.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": None})
+    check("params: null is treated as no params",
+          "result" in r and len(r["result"]["tools"]) == 4)
+    r = s.handle(_req("tools/call", {"name": "estimate_tokens", "arguments": None}))
+    check("arguments: null is treated as no arguments",
+          "result" in r and r["result"]["content"][0]["text"].startswith("~0 tokens"))
+
+
 def test_conformance_internal_error_does_not_escape():
     # If handling a request raises, the client gets -32603 and the server
     # keeps going.
