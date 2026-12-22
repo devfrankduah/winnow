@@ -4,7 +4,7 @@ Winnow: a lightweight MCP server that shrinks what you feed a chat model.
 Two jobs, both dependency-free (pure standard library):
   1. Compact documents (HTML, DOCX, JSON, text) into lean Markdown, so they
      cost far fewer context tokens than uploading the raw file. CSV is already
-     compact and passes through unchanged.
+     compact and passes through unchanged, cut after 200 rows.
   2. Scan uploads for prompt injection: hidden instructions that try to hijack
      the assistant reading them.
 

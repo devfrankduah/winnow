@@ -199,6 +199,23 @@ def test_csv_passes_through_unchanged():
           pasted["content"][0]["text"].endswith("\n\nx,y\n1,2\n"))
 
 
+def test_csv_passthrough_cuts_after_200_rows():
+    header = "id,note\r\n"
+    rows = [f'{i},"row {i}"\r\n' for i in range(205)]
+    rows[2] = '2,"a note\r\nover two lines"\r\n'      # one row, two lines
+    exact = header + "".join(rows[:200])
+    check("200 rows come back unchanged",
+          convert.convert_text(exact, "csv") == exact)
+    long = header + "".join(rows[:100]) + "\r\n\r\n" + "".join(rows[100:])
+    cut = convert.convert_text(long, "csv")
+    check("205 rows: the header and first 200 rows exactly as stored, then a note",
+          cut == header + "".join(rows[:100]) + "\r\n\r\n" + "".join(rows[100:200])
+          + "(+5 more rows omitted)\n")
+    check("the cap is a parameter, and blank lines don't count as rows",
+          convert.csv_passthrough("h\n\n1\n\n2\n3\n\n", max_rows=1)
+          == "h\n\n1\n\n(+2 more rows omitted)\n")
+
+
 def test_json_minified():
     pretty = '{\n  "a": 1,\n  "b": [1, 2, 3]\n}'
     md = convert.json_to_markdown(pretty)

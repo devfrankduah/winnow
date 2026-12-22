@@ -100,7 +100,8 @@ estimates on the inputs that `test_savings_table_in_readme` builds:
 
 CSV is already compact. As a Markdown table this one came to about 447 tokens,
 40% bigger, because a table adds a pipe between every cell, so winnow returns
-CSV exactly as it was.
+CSV exactly as it was. A file over 200 rows is cut there, with a note saying
+how many rows were left out.
 
 ## What the tests check
 
@@ -110,7 +111,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | ----- | ---- |
 | HTML keeps headings, emphasis, links and lists, and drops scripts and styles | `test_html_to_markdown_strips_bloat_and_keeps_content`, `test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code` |
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
-| CSV passes through unchanged, line endings included | `test_csv_passes_through_unchanged` |
+| CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
 | The savings table | `test_savings_table_in_readme` |

@@ -211,8 +211,8 @@ def csv_to_markdown(text: str, max_rows: int = 200) -> str:
     """CSV/TSV -> a Markdown table (truncated if very long, with a note).
 
     Compaction doesn't call this: a table adds a pipe between every cell and
-    measured about 40% bigger than the CSV, so convert_text passes CSV through.
-    It stays for callers who want a table anyway."""
+    measured about 40% bigger than the CSV, so convert_text uses
+    csv_passthrough. It stays for callers who want a table anyway."""
     sniff = "\t" if text.count("\t") > text.count(",") else ","
     rows = list(csv.reader(io.StringIO(text), delimiter=sniff))
     rows = [r for r in rows if any(c.strip() for c in r)]
@@ -228,6 +228,38 @@ def csv_to_markdown(text: str, max_rows: int = 200) -> str:
     if truncated:
         out.append(f"\n_(+{len(rows) - 1 - max_rows} more rows omitted)_")
     return "\n".join(out)
+
+
+def _csv_rows(lines):
+    """Yield CSV rows exactly as stored. A row ends at a line break outside
+    double quotes, so a quoted field with line breaks stays in one row."""
+    # shortcut: an unclosed quote makes the rest of the file one row, so a
+    # malformed CSV escapes the row cap; parse properly if that ever matters
+    row, in_quotes = [], False
+    for line in lines:
+        row.append(line)
+        if line.count('"') % 2:
+            in_quotes = not in_quotes
+        if not in_quotes:
+            yield "".join(row)
+            row = []
+    if row:
+        yield "".join(row)
+
+
+def csv_passthrough(text: str, max_rows: int = 200) -> str:
+    """CSV exactly as given, cut after the header and max_rows rows with a
+    note, so a huge export can't fill the context. Blank lines don't count."""
+    rows = _csv_rows(io.StringIO(text, newline=""))
+    kept, seen = [], 0
+    for row in rows:
+        if row.strip():
+            if seen > max_rows:
+                omitted = 1 + sum(1 for rest in rows if rest.strip())
+                return "".join(kept) + f"(+{omitted} more rows omitted)\n"
+            seen += 1
+        kept.append(row)
+    return text
 
 
 def json_to_markdown(text: str) -> str:
@@ -286,7 +318,7 @@ def convert_text(text: str, kind: str) -> str:
     if kind == "html":
         return html_to_markdown(text)
     if kind == "csv":
-        return text          # already compact; see csv_to_markdown
+        return csv_passthrough(text)     # already compact; see csv_to_markdown
     if kind == "json":
         return json_to_markdown(text)
     return text_to_markdown(text)

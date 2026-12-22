@@ -143,7 +143,7 @@ TOOLS = {
         "Convert a document on disk (HTML, DOCX, JSON, TXT/MD) into compact "
         "Markdown so it costs far fewer tokens than uploading the raw file, and "
         "automatically scan it for prompt injection. CSV is already compact, so "
-        "it comes back unchanged. Returns the Markdown, an "
+        "it comes back unchanged, cut after 200 rows. Returns the Markdown, an "
         "estimated token saving, and a warning if the file looks unsafe. Use this "
         "instead of attaching a large file.",
         {"type": "object",
@@ -154,7 +154,8 @@ TOOLS = {
     ),
     "compact_text": (
         "Compact pasted text/HTML/JSON into lean Markdown to save context "
-        "tokens (also scans for prompt injection); CSV comes back unchanged. "
+        "tokens (also scans for prompt injection); CSV comes back unchanged, "
+        "cut after 200 rows. "
         "Give 'text' and optionally "
         "'format' (html|csv|json|text; default auto-detect).",
         {"type": "object",
