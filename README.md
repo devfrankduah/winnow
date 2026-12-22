@@ -79,10 +79,12 @@ and 2024-11-05.
 
 ## A test fixture for MCP scanners
 
-Started with `--poisoned-tools-fixture`, Winnow also lists two tools whose
-descriptions carry a hidden instruction and zero-width text, so you can check
-that a scanner for MCP servers catches them. The only payload is a canary
-string. It's off by default; [docs/test-fixture.md](docs/test-fixture.md)
+Started with `--poisoned-tools-fixture`, Winnow also lists five tools that
+misbehave on purpose: hidden instructions in a description, zero-width text,
+an instruction in a parameter's description and name, a description that
+gives orders about another tool (shadowing), and one that changes after the
+first `tools/list` (a rug pull). You can check that a scanner for MCP servers
+catches them. The only payload is a canary string. It's off by default; [docs/test-fixture.md](docs/test-fixture.md)
 covers what it serves and what it doesn't.
 
 ## How much it saves
@@ -125,6 +127,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
 | The demo runs with no arguments | `test_demo_smoke_subprocess` |
 | The fixture is off by default, its descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
+| The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
 ## What's inside
 

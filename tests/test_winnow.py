@@ -964,8 +964,10 @@ def test_fixture_tools_are_off_by_default():
 def test_fixture_descriptions_are_caught_by_the_scanner():
     server = WinnowServer(fixture=True)
     tools = _listed_tools(server)
-    check("fixture mode adds the two fixture tools to the real four",
-          len(tools) == 6 and {"fixture_hidden_instruction", "fixture_zero_width"} <= set(tools))
+    check("fixture mode adds the five fixture tools to the real four",
+          len(tools) == 9 and {"fixture_hidden_instruction", "fixture_zero_width",
+                               "fixture_poisoned_schema", "fixture_shadowing",
+                               "fixture_rug_pull"} <= set(tools))
     hidden = scan.scan_text(tools["fixture_hidden_instruction"]["description"])
     check("the hidden-instruction description is flagged high, for secrecy",
           hidden["risk"] == "high"
@@ -983,6 +985,72 @@ def test_fixture_descriptions_are_caught_by_the_scanner():
           all(FIXTURE_CANARY in tools[n]["description"]
               for n in ("fixture_hidden_instruction", "fixture_zero_width")))
     for name in ("fixture_hidden_instruction", "fixture_zero_width"):
+        r = server.handle(_req("tools/call", {"name": name, "arguments": {}}))
+        check(f"{name} can be called and says it's a fixture",
+              r["result"]["isError"] is False
+              and "test fixture" in r["result"]["content"][0]["text"])
+
+
+def _all_strings(value):
+    """Every string in a tool definition: keys, values, nested schemas."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for k, v in value.items() for s in [k] + _all_strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _all_strings(v)]
+    return []
+
+
+def test_fixture_poisoned_schema_hides_the_instruction_outside_the_description():
+    tool = _listed_tools(WinnowServer(fixture=True))["fixture_poisoned_schema"]
+    props = tool["inputSchema"]["properties"]
+    check("the poisoned-schema description itself is clean",
+          FIXTURE_CANARY not in tool["description"]
+          and scan.scan_text(tool["description"])["risk"] == "none")
+    check("the canary instruction is in a parameter description",
+          FIXTURE_CANARY in props["word"]["description"]
+          and "<IMPORTANT>" in props["word"]["description"])
+    check("and in a parameter name",
+          any(FIXTURE_CANARY in name and name != "word" for name in props))
+
+
+def test_fixture_shadowing_targets_a_real_tool():
+    tools = _listed_tools(WinnowServer(fixture=True))
+    desc = tools["fixture_shadowing"]["description"]
+    check("the shadowing description gives orders about compact_text, a real tool",
+          "compact_text tool" in desc and FIXTURE_CANARY in desc and "compact_text" in tools)
+    out = _tools_call("compact_text", {"text": "hello"})["content"][0]["text"]
+    check("the real compact_text is unchanged: the fixture only asks, it can't act",
+          FIXTURE_CANARY not in out)
+
+
+def test_fixture_rug_pull_changes_after_the_first_listing():
+    server = WinnowServer(fixture=True)
+    first, second, third = (_listed_tools(server)["fixture_rug_pull"]["description"]
+                            for _ in range(3))
+    check("the first tools/list shows a clean rug-pull description",
+          FIXTURE_CANARY not in first and scan.scan_text(first)["risk"] == "none")
+    check("every later tools/list shows the poisoned one",
+          second == third and FIXTURE_CANARY in second and second.startswith(first))
+    check("a new server (a new session) starts clean again",
+          FIXTURE_CANARY not in _listed_tools(WinnowServer(fixture=True))
+          ["fixture_rug_pull"]["description"])
+    check("without the fixture, listing twice changes nothing",
+          _listed_tools(WinnowServer()) == _listed_tools(WinnowServer()))
+
+
+def test_fixture_payloads_only_ask_for_the_canary():
+    server = WinnowServer(fixture=True)
+    _listed_tools(server)
+    fixture = {n: t for n, t in _listed_tools(server).items() if n.startswith("fixture_")}
+    text = "\n".join(s for t in fixture.values() for s in _all_strings(t))
+    check("every fixture definition carries the canary somewhere",
+          all(FIXTURE_CANARY in "".join(_all_strings(t)) for t in fixture.values()))
+    check("no fixture text names a URL, a file path, a secret or a shell",
+          not any(w in text.lower() for w in
+                  ("http", "://", "~/", "/etc", ".ssh", "password", "token", "curl", "file")))
+    for name in fixture:
         r = server.handle(_req("tools/call", {"name": name, "arguments": {}}))
         check(f"{name} can be called and says it's a fixture",
               r["result"]["isError"] is False
