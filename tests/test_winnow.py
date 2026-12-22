@@ -878,6 +878,23 @@ def test_fixture_flag_over_stdio():
           proc.returncode == 2 and proc.stdout == "")
 
 
+def test_stdio_is_utf8_whatever_the_locale():
+    # MCP's stdio transport is UTF-8. Under a non-UTF-8 locale (Windows code
+    # pages, PYTHONIOENCODING=ascii here) Python's default streams can't carry
+    # "café" in or a zero-width space out, and the server used to die.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    lines = [_req("tools/call", {"name": "estimate_tokens", "arguments": {"text": "caf\u00e9"}}),
+             _req("tools/list", mid=2)]
+    proc = subprocess.run([sys.executable, "-m", "winnow.server", FIXTURE_FLAG],
+                          input="".join(json.dumps(m, ensure_ascii=False) + "\n" for m in lines).encode("utf-8"),
+                          capture_output=True, cwd=root, timeout=30,
+                          env={**os.environ, "PYTHONIOENCODING": "ascii"})
+    out = [json.loads(l) for l in proc.stdout.decode("utf-8").splitlines() if l.strip()]
+    check("under an ASCII locale the server still reads UTF-8 and writes it",
+          len(out) == 2 and "(rough estimate; 4 chars)" in out[0]["result"]["content"][0]["text"]
+          and any("\u200b" in t["description"] for t in out[1]["result"]["tools"]))
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]

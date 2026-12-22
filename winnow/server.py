@@ -337,6 +337,10 @@ def main(argv=None):
         help="test fixture: also list two tools with deliberately poisoned "
              "descriptions, for testing MCP scanners")
     opts = parser.parse_args(argv)
+    # MCP's stdio transport is UTF-8; the locale's encoding may not be (Windows
+    # code pages), and then any non-ASCII text in or out would crash the loop.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     server = WinnowServer(fixture=opts.fixture)
     _log("winnow MCP server started (stdio)")
     if opts.fixture:
