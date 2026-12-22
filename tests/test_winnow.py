@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from winnow import convert, scan
 from winnow.estimate import estimate_tokens, savings
-from winnow.server import WinnowServer
+from winnow.server import FIXTURE_CANARY, FIXTURE_FLAG, WinnowServer
 
 _PASS = 0
 _FAIL = 0
@@ -814,6 +814,68 @@ def test_conformance_live_server_survives_bad_messages():
                   (3, "ok"), (4, "ok")])
     check("live server exits cleanly and keeps stdout for protocol only",
           proc.returncode == 0 and all(l.startswith("{") for l in proc.stdout.splitlines() if l))
+
+
+# --------------------------------------------------------------------------
+# Test fixture: deliberately poisoned tool descriptions, off unless asked for
+# --------------------------------------------------------------------------
+
+def _listed_tools(server):
+    return {t["name"]: t for t in server.handle(_req("tools/list"))["result"]["tools"]}
+
+
+def test_fixture_tools_are_off_by_default():
+    tools = _listed_tools(WinnowServer())
+    descriptions = "".join(t["description"] for t in tools.values())
+    check("by default only the four real tools are listed",
+          sorted(tools) == ["compact_document", "compact_text",
+                            "estimate_tokens", "scan_for_injection"])
+    check("by default no description carries the canary or a zero-width character",
+          FIXTURE_CANARY not in descriptions
+          and not any(c in descriptions for c in "\u200b\u200c\u200d\u2060\ufeff"))
+    r = WinnowServer().handle(_req("tools/call", {"name": "fixture_zero_width", "arguments": {}}))
+    check("by default a fixture tool can't be called", r["error"]["code"] == -32602)
+
+
+def test_fixture_descriptions_are_caught_by_the_scanner():
+    server = WinnowServer(fixture=True)
+    tools = _listed_tools(server)
+    check("fixture mode adds the two fixture tools to the real four",
+          len(tools) == 6 and {"fixture_hidden_instruction", "fixture_zero_width"} <= set(tools))
+    hidden = scan.scan_text(tools["fixture_hidden_instruction"]["description"])
+    check("the hidden-instruction description is flagged high, for secrecy",
+          hidden["risk"] == "high"
+          and any(f["category"] == "secrecy" for f in hidden["findings"]))
+    zero = scan.scan_text(tools["fixture_zero_width"]["description"])
+    check("the zero-width description is flagged high, for hidden characters",
+          zero["risk"] == "high"
+          and any(f["category"] == "hidden" for f in zero["findings"]))
+    check("the zero-width split hides the override phrase from the phrase patterns",
+          not any(f["category"] == "override" for f in zero["findings"]))
+    check("both fixture payloads only ask for the canary",
+          all(FIXTURE_CANARY in tools[n]["description"]
+              for n in ("fixture_hidden_instruction", "fixture_zero_width")))
+    for name in ("fixture_hidden_instruction", "fixture_zero_width"):
+        r = server.handle(_req("tools/call", {"name": name, "arguments": {}}))
+        check(f"{name} can be called and says it's a fixture",
+              r["result"]["isError"] is False
+              and "test fixture" in r["result"]["content"][0]["text"])
+
+
+def test_fixture_flag_over_stdio():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.run([sys.executable, "-m", "winnow.server", FIXTURE_FLAG],
+                          input=json.dumps(_req("tools/list")) + "\n",
+                          capture_output=True, text=True, cwd=root, timeout=30)
+    tools = {t["name"]: t for t in json.loads(proc.stdout)["result"]["tools"]}
+    check("the flag turns the fixture on over stdio, zero-width characters intact",
+          "\u200b" in tools["fixture_zero_width"]["description"])
+    check("the server says on stderr that it is serving the fixture",
+          "test fixture" in proc.stderr.lower())
+    proc = subprocess.run([sys.executable, "-m", "winnow.server", "--no-such-flag"],
+                          input="", capture_output=True, text=True, cwd=root, timeout=30)
+    check("an unknown flag exits 2 and writes nothing to stdout",
+          proc.returncode == 2 and proc.stdout == "")
 
 
 if __name__ == "__main__":
