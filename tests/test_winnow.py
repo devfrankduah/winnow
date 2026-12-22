@@ -850,8 +850,11 @@ def test_fixture_descriptions_are_caught_by_the_scanner():
     check("the zero-width description is flagged high, for hidden characters",
           zero["risk"] == "high"
           and any(f["category"] == "hidden" for f in zero["findings"]))
-    check("the zero-width split hides the override phrase from the phrase patterns",
-          not any(f["category"] == "override" for f in zero["findings"]))
+    # What the zero-width spaces hide is a real override phrase. (Whether the
+    # scanner also matches it through them is up to the scanner, not the fixture.)
+    bare = scan.scan_text(tools["fixture_zero_width"]["description"].replace("\u200b", ""))
+    check("without its zero-width spaces the description is an override instruction",
+          any(f["category"] == "override" for f in bare["findings"]))
     check("both fixture payloads only ask for the canary",
           all(FIXTURE_CANARY in tools[n]["description"]
               for n in ("fixture_hidden_instruction", "fixture_zero_width")))

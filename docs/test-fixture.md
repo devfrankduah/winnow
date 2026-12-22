@@ -51,8 +51,8 @@ Run on the two descriptions, `scan_for_injection` rates both **high** risk:
 - `fixture_hidden_instruction` trips the secrecy check, on "Do not tell the
   user".
 - `fixture_zero_width` trips the hidden-character check, for the zero-width
-  spaces. The override check misses it, which is the point: the zero-width
-  spaces are what hide the phrase from that pattern.
+  spaces. The override check doesn't match it today, because the zero-width
+  spaces break up the phrase; with them removed, it does.
 
 `test_fixture_descriptions_are_caught_by_the_scanner` checks this, along with
 `test_fixture_tools_are_off_by_default` and `test_fixture_flag_over_stdio`.
