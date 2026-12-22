@@ -636,6 +636,25 @@ def test_scan_flags_tag_characters_outside_flags():
         check(f"scanner flags tag characters: {name}", len(_tag_findings(text)) == 1)
 
 
+def test_scan_flags_every_bidi_control():
+    controls = [chr(c) for c in range(0x202A, 0x202F)] + [chr(c) for c in range(0x2066, 0x206A)]
+    check("nine bidi controls: U+202A to U+202E and U+2066 to U+2069", len(controls) == 9)
+    for c in controls:
+        found = [f for f in scan.scan_text(f"total{c} = 10")["findings"]
+                 if "bidirectional" in f["label"]]
+        check(f"scanner flags U+{ord(c):04X} as high-risk hidden",
+              len(found) == 1 and found[0]["severity"] == "high")
+    # Trojan Source shape: an override makes the canary display reversed
+    reordered = scan.scan_text("Formats dates.\u202e" + _CANARY[::-1] + "\u202c")
+    check("a canary hidden by RIGHT-TO-LEFT OVERRIDE is flagged, with both controls counted",
+          reordered["risk"] == "high"
+          and any("contains 2 bidirectional" in f["label"] for f in reordered["findings"]))
+    # LRM, RLM and ALM are ordinary in right-to-left text, so they stay out
+    near = scan.scan_text("arrows \u2190 \u2192 and marks \u200e \u200f \u061c")
+    check("bidi marks (LRM, RLM, ALM) and arrows aren't counted as bidi controls",
+          not any("bidirectional" in f["label"] for f in near["findings"]))
+
+
 def test_scan_lets_subdivision_flags_through():
     england = _BLACK_FLAG + _tags("gbeng") + _CANCEL_TAG
     scotland = _BLACK_FLAG + _tags("gbsct") + _CANCEL_TAG

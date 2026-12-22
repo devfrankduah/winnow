@@ -115,6 +115,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The savings table | `test_savings_table_in_readme` |
 | The scanner catches override phrases, exfiltration requests, hidden Unicode and fake system tags | `test_scan_catches_override`, `test_scan_catches_exfiltration`, `test_scan_catches_hidden_unicode`, `test_scan_catches_fake_system_tags` |
 | Ordinary text doesn't trip the scanner | `test_scan_clean_text_is_quiet` |
+| All nine bidi embedding, override and isolate controls (U+202A to U+202E, U+2066 to U+2069) are flagged | `test_scan_flags_every_bidi_control` |
 | Tag characters are flagged, but England's, Scotland's and Wales's flags pass | `test_scan_flags_tag_characters_outside_flags`, `test_scan_lets_subdivision_flags_through` |
 | `compact_document` puts the warning first, and a clean Word file gets none | `test_mcp_compact_document_prepends_warning`, `test_compact_document_scans_docx_xml_not_zip_bytes` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
