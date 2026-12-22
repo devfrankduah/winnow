@@ -54,7 +54,7 @@ def _warn_header(result):
     """If a scan found anything, build a warning banner to prepend to output."""
     if result["risk"] == "none":
         return ""
-    return ("[winnow] WARNING - possible prompt injection in this document.\n"
+    return ("[winnow] WARNING: possible prompt injection in this document.\n"
             + scan.format_report(result) + "\n\n---\n\n")
 
 
