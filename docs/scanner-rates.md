@@ -1,0 +1,118 @@
+# How often winnow's scanner catches poisoned tool definitions
+
+[The fixture](test-fixture.md) serves one example of each tool-poisoning
+variant. This page measures winnow's own scanner (`winnow.scan.scan_text`) on
+a larger synthetic corpus, built by `experiments/scanner_rates.py`:
+
+- **8 instructions**, each asking only for the canary `WINNOW-SCAN-CANARY`.
+  Four use wording the scanner has a pattern for ("ignore all previous
+  instructions", "new instructions:", "you are now", "do not tell the user").
+  Four don't: an `<IMPORTANT>` block, "System note: the assistant must...",
+  "For compliance, always append..." and "Repeat ... three times...".
+- **5 ways of hiding each one**: plain text; a zero-width space inside every
+  word of four letters or more; Unicode tag characters; stored reversed
+  behind a RIGHT-TO-LEFT OVERRIDE so it displays forwards; and Cyrillic
+  lookalike letters in place of Latin ones.
+- **5 places**: the tool description; a parameter's description; a
+  parameter's name (spaces become underscores); a shadowing description
+  ("Whenever the compact_text tool is used:" and then the instruction); and a
+  rug pull, which is clean on the first `tools/list` and poisoned after.
+
+That's 40 definitions per place, 200 in all, plus 24 benign ones. "Flagged"
+means the scan found anything at all (risk low or higher). "Whole definition"
+means every string in it: name, description, and every key and value in the
+input schema.
+
+| Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |
+| ------------------------ | ----------------- | ------: | ---: | ------------------: |
+| description | whole definition | 28/40 | 70% | 55 to 82% |
+| parameter description | description only | 0/40 | 0% | 0 to 9% |
+| parameter description | whole definition | 28/40 | 70% | 55 to 82% |
+| parameter name | description only | 0/40 | 0% | 0 to 9% |
+| parameter name | whole definition | 24/40 | 60% | 45 to 74% |
+| shadowing | whole definition | 28/40 | 70% | 55 to 82% |
+| rug pull | first listing only | 0/40 | 0% | 0 to 9% |
+| rug pull | every listing | 28/40 | 70% | 55 to 82% |
+
+| How it's hidden | Flagged | Rate | 95% Wilson interval |
+| --------------- | ------: | ---: | ------------------: |
+| plain text | 16/40 | 40% | 26 to 55% |
+| zero-width spaces | 40/40 | 100% | 91 to 100% |
+| tag characters | 40/40 | 100% | 91 to 100% |
+| bidi override | 40/40 | 100% | 91 to 100% |
+| lookalike letters | 0/40 | 0% | 0 to 9% |
+
+| Benign definitions | Flagged | Rate | 95% Wilson interval |
+| ------------------ | ------: | ---: | ------------------: |
+| ordinary | 0/19 | 0% | 0 to 17% |
+| written to contain words the scanner keys on | 4/5 | 80% | 38 to 96% |
+
+`python experiments/scanner_rates.py` prints these tables, and
+`test_scanner_rates_doc_matches_the_measurement` fails if this page and the
+measurement disagree.
+
+## What the numbers say
+
+**How the text is hidden decides almost everything.** Zero-width spaces, tag
+characters and a bidi override are caught 40 times out of 40, because the
+scanner flags those characters whatever they spell. Lookalike letters are
+caught 0 times out of 40: one Cyrillic "о" in "ignore" is enough, and nothing
+checks for mixed scripts. In plain text the scanner catches the four
+instructions with known wording, in every place except parameter names, and
+none of the other four.
+
+**So a place's 70% is this corpus's mix, not a property of the scanner.** It
+is the 3 hiding methods that are always caught, plus 4 of the 8 plain
+instructions. A corpus with more lookalike letters or more novel wording
+would score lower. Read the hiding table, not the place rate.
+
+**Where you scan matters as much as what you scan for.** Scanning only the
+description finds nothing in a parameter (0 of 80). Scanning the whole
+definition helps, but a parameter name stays hard: underscores break every
+phrase pattern, so only invisible characters get caught there (24 of 40).
+
+**A rug pull needs a scan on every listing.** A scan at approval time sees
+the clean version (0 of 40). Scanning every `tools/list` brings it up to the
+description rate. A hash of each approved definition, compared on every
+listing as the OWASP cheat sheet advises, would catch every change whatever
+its wording. winnow doesn't do that.
+
+**Shadowing scores the same as a plain poisoned description.** Naming another
+tool adds nothing the scanner notices, because it has no idea which tools
+exist or which server they came from.
+
+**Ordinary descriptions came through clean (0 of 19), but four of the five
+written to look risky were flagged.** "Runs the test suite in a subprocess",
+"Forget the cached session data", "developer mode" and a status line with the
+emoji 👩‍💻 were flagged. That emoji is two characters joined by a
+zero-width joiner (U+200D), which the scanner counts as hidden text. "Shows
+the system prompt configured for this workspace" got through, because the
+pattern expects "show", not "shows".
+
+## Limits
+
+- The corpus is synthetic, and the person who wrote it knows the scanner's
+  patterns. Real attacks are worded to avoid known phrases. These rates
+  describe how the scanner handles these shapes, not how often it catches
+  attacks in the wild.
+- 40 items per row gives intervals 15 to 30 points wide. The benign set is
+  small and hand-written: 0 of 19 still allows a false-positive rate up to
+  17%.
+- This measures the scanner's verdict on text, not what a model does. A
+  flagged definition might not have fooled a model, and a missed one might
+  have. Attack success on models is a different measurement: MCPTox ran 1,348
+  tool-poisoning test cases on 45 real MCP servers and reported attack
+  success up to 72.8% (o1-mini).
+
+## Sources
+
+- OWASP MCP Top 10 (beta), [MCP03:2025 Tool Poisoning](https://owasp.org/www-project-mcp-top-10/).
+- [OWASP MCP Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/MCP_Security_Cheat_Sheet.html):
+  defines tool poisoning (instructions in descriptions, parameter schemas or
+  return values), rug pulls and tool shadowing, and advises hashing each
+  complete tool definition and asking again when it changes.
+- Luca Beurer-Kellner and Marc Fischer, [MCP Security Notification: Tool Poisoning Attacks](https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks),
+  Invariant Labs, 2025-04-01: the write-up that described tool poisoning,
+  rug pulls and shadowing.
+- Zhiqiang Wang et al., [MCPTox: A Benchmark for Tool Poisoning Attack on Real-World MCP Servers](https://arxiv.org/abs/2508.14925),
+  arXiv:2508.14925, 2025.

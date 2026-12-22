@@ -84,8 +84,12 @@ misbehave on purpose: hidden instructions in a description, zero-width text,
 an instruction in a parameter's description and name, a description that
 gives orders about another tool (shadowing), and one that changes after the
 first `tools/list` (a rug pull). You can check that a scanner for MCP servers
-catches them. The only payload is a canary string. It's off by default; [docs/test-fixture.md](docs/test-fixture.md)
-covers what it serves and what it doesn't.
+catches them. The only payload is a canary string. It's off by default;
+[docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
+doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
+scanner on 200 poisoned definitions: it catches every one hidden with
+invisible characters, none written with lookalike letters, and 16 of the 40
+in plain text.
 
 ## How much it saves
 
@@ -127,6 +131,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
 | The demo runs with no arguments | `test_demo_smoke_subprocess` |
 | The fixture is off by default, its descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
+| The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
 ## What's inside
@@ -137,8 +142,11 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `convert.py`: the converters. DOCX is read straight out of the zip with
   `zipfile` and `ElementTree`, HTML with `html.parser`.
 - `scan.py`: the injection heuristics (override, hijack, exfiltration and
-  secrecy phrases, plus zero-width, control and bidirectional characters).
+  secrecy phrases, plus zero-width, tag, control and bidirectional
+  characters).
 - `estimate.py`: the token estimator.
+- `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
+  prints the tables in `docs/scanner-rates.md`.
 
 ## Limitations
 
@@ -158,7 +166,8 @@ Every claim above has a test in `tests/test_winnow.py`:
   characters, which can carry invisible text, everywhere except in the
   England, Scotland and Wales flags. Those are the only subdivision flags in
   Unicode's recommended set, so a rarer flag such as California's is flagged
-  too.
+  too. It doesn't catch lookalike letters, and the emoji joiner in sequences
+  like 👩‍💻 trips its zero-width check ([measured](docs/scanner-rates.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

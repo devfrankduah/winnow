@@ -77,7 +77,8 @@ It misses two of the three newer ones:
   that.
 
 The fixture tests check what each fixture does, not what the scanner makes
-of it.
+of it. [scanner-rates.md](scanner-rates.md) measures the scanner on 200
+poisoned definitions across the same variants.
 
 ## What it doesn't cover
 

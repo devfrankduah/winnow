@@ -1057,6 +1057,31 @@ def test_fixture_payloads_only_ask_for_the_canary():
               and "test fixture" in r["result"]["content"][0]["text"])
 
 
+def test_scanner_rates_doc_matches_the_measurement():
+    from experiments import scanner_rates as rates
+    items = rates.corpus()
+    check("the corpus is 8 instructions x 5 hidings x 5 places, 40 per place",
+          len(items) == 200 and all(sum(p == place for p, _, _ in items) == 40
+                                    for place in rates.PLACES))
+    check("every instruction asks only for the canary",
+          all("{c}" in i and not any(w in i.lower() for w in ("http", "://", "~/", "file", "send"))
+              for i in rates.INSTRUCTIONS))
+    check("the benign set is 24 definitions, 5 written to look risky",
+          len(rates.BENIGN) == 24 and sum(r for _, _, r in rates.BENIGN) == 5)
+    lo, hi = rates.wilson_interval(0, 40)
+    check("Wilson upper bound for 0 of 40 is z^2 / (n + z^2), about 8.8%",
+          lo == 0.0 and abs(hi - 1.959964 ** 2 / (40 + 1.959964 ** 2)) < 1e-12)
+    lo, hi = rates.wilson_interval(28, 40)
+    check("Wilson interval for 28 of 40 is about 55% to 82%",
+          abs(lo - 0.5457) < 1e-3 and abs(hi - 0.8193) < 1e-3)
+    doc_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "docs", "scanner-rates.md")
+    with open(doc_path, encoding="utf-8") as f:
+        doc = f.read()
+    check("docs/scanner-rates.md shows exactly the tables the measurement prints",
+          rates.markdown() in doc)
+
+
 def test_fixture_flag_over_stdio():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     proc = subprocess.run([sys.executable, "-m", "winnow.server", FIXTURE_FLAG],
