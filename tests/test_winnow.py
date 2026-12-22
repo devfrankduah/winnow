@@ -604,6 +604,165 @@ def test_demo_smoke_subprocess():
           proc.returncode == 0 and "PROMPT-INJECTION SCAN" in proc.stdout)
 
 
+# --------------------------------------------------------------------------
+# MCP conformance: the handshake, tools/list, tools/call and JSON-RPC errors
+# --------------------------------------------------------------------------
+
+def _req(method, params=None, mid=1):
+    msg = {"jsonrpc": "2.0", "id": mid, "method": method}
+    if params is not None:
+        msg["params"] = params
+    return msg
+
+
+def test_conformance_initialize_negotiates_the_version():
+    # The client proposes a protocol version. A server that implements it must
+    # answer with the same one; otherwise it must answer with a version it
+    # does implement (the newest), and the client decides whether to go on.
+    from winnow.server import SUPPORTED_VERSIONS, PROTOCOL_VERSION
+    s = WinnowServer()
+    for v in SUPPORTED_VERSIONS:
+        r = s.handle(_req("initialize", {"protocolVersion": v, "capabilities": {},
+                                         "clientInfo": {"name": "t", "version": "0"}}))
+        check(f"initialize echoes the supported version {v}",
+              r["result"]["protocolVersion"] == v)
+    for v in ("1999-01-01", "2025-03-26", None):
+        params = {} if v is None else {"protocolVersion": v}
+        r = s.handle(_req("initialize", params))
+        check(f"initialize answers {v!r} with the newest supported version",
+              r["result"]["protocolVersion"] == PROTOCOL_VERSION == SUPPORTED_VERSIONS[0])
+    res = s.handle(_req("initialize", {"protocolVersion": PROTOCOL_VERSION}))["result"]
+    check("initialize declares the tools capability and names the server",
+          res["capabilities"].get("tools") == {}
+          and isinstance(res["serverInfo"].get("name"), str)
+          and isinstance(res["serverInfo"].get("version"), str))
+
+
+def test_conformance_tools_list_schemas_are_well_formed():
+    # Every tool needs a unique name, a description, and an inputSchema that
+    # is a JSON Schema object whose required fields are all declared.
+    tools = WinnowServer().handle(_req("tools/list"))["result"]["tools"]
+    names = [t["name"] for t in tools]
+    check("tool names are unique strings",
+          len(names) == len(set(names)) and all(isinstance(n, str) and n for n in names))
+    for t in tools:
+        schema = t["inputSchema"]
+        props = schema.get("properties", {})
+        check(f"{t['name']}: has a description and an object inputSchema",
+              isinstance(t["description"], str) and t["description"]
+              and schema.get("type") == "object" and isinstance(props, dict))
+        check(f"{t['name']}: every required field is declared",
+              set(schema.get("required", [])) <= set(props))
+    check("tools/list result is JSON-serializable", json.loads(json.dumps(tools)) == tools)
+
+
+def test_conformance_tools_call_result_shape():
+    # A tool result is a list of content items plus isError. A tool that
+    # fails reports isError: true in a normal result; only protocol problems
+    # (unknown tool, bad params) are JSON-RPC errors.
+    s = WinnowServer()
+    ok = s.handle(_req("tools/call", {"name": "estimate_tokens",
+                                      "arguments": {"text": "hello world"}}))["result"]
+    check("tools/call returns text content and isError false",
+          ok["isError"] is False and ok["content"]
+          and all(c["type"] == "text" and isinstance(c["text"], str) for c in ok["content"]))
+    bad = s.handle(_req("tools/call", {"name": "compact_document",
+                                       "arguments": {"path": "/no/such/file.html"}}))
+    check("a failing tool is a result with isError true, not a JSON-RPC error",
+          "error" not in bad and bad["result"]["isError"] is True)
+    r = s.handle(_req("tools/call", {"name": "estimate_tokens"}))
+    check("tools/call without arguments treats them as empty", r["result"]["isError"] is False)
+
+
+def test_conformance_jsonrpc_error_codes():
+    s = WinnowServer()
+    def code(msg):
+        r = s.handle(msg)
+        return r["error"]["code"] if r and "error" in r else None
+    check("a batch (array) is an invalid request", code([_req("ping")]) == -32600)
+    check("a bare number is an invalid request", code(42) == -32600)
+    check("a missing jsonrpc field is an invalid request",
+          code({"id": 1, "method": "ping"}) == -32600)
+    check("jsonrpc 1.0 is an invalid request",
+          code({"jsonrpc": "1.0", "id": 1, "method": "ping"}) == -32600)
+    check("a non-string method is an invalid request",
+          code({"jsonrpc": "2.0", "id": 1, "method": 7}) == -32600)
+    check("a null id is an invalid request (MCP ids are never null)",
+          code({"jsonrpc": "2.0", "id": None, "method": "ping"}) == -32600)
+    check("a boolean id is an invalid request",
+          code({"jsonrpc": "2.0", "id": True, "method": "ping"}) == -32600)
+    check("an unknown method is method-not-found", code(_req("no/such/method")) == -32601)
+    check("params that aren't an object are invalid params",
+          code(_req("tools/list", ["x"])) == -32602)
+    check("tools/call without a name is invalid params",
+          code(_req("tools/call", {"arguments": {}})) == -32602)
+    check("tools/call with non-object arguments is invalid params",
+          code(_req("tools/call", {"name": "estimate_tokens", "arguments": "hi"})) == -32602)
+    check("an unknown tool is invalid params",
+          code(_req("tools/call", {"name": "nope", "arguments": {}})) == -32602)
+    r = s.handle(_req("ping", mid="abc-1"))
+    check("responses carry jsonrpc 2.0 and echo a string id exactly",
+          r["jsonrpc"] == "2.0" and r["id"] == "abc-1" and r["result"] == {})
+    r = s.handle({"jsonrpc": "1.0", "id": 5, "method": "ping"})
+    check("an invalid request still echoes a usable id", r["id"] == 5)
+
+
+def test_conformance_internal_error_does_not_escape():
+    # If handling a request raises, the client gets -32603 and the server
+    # keeps going.
+    class Broken(WinnowServer):
+        def _ping(self, mid, params):
+            raise RuntimeError("boom")
+        _METHODS = dict(WinnowServer._METHODS, ping=_ping)
+    r = Broken().handle(_req("ping", mid=3))
+    check("an exception inside a handler becomes -32603 for that id",
+          r["error"]["code"] == -32603 and r["id"] == 3)
+
+
+def test_conformance_notifications_never_get_replies():
+    # Without an id a message is a notification, and the server must not
+    # answer it, whatever the method and even if it would fail as a request.
+    s = WinnowServer()
+    for method, params in (("notifications/initialized", None),
+                           ("notifications/cancelled", {"requestId": 1}),
+                           ("ping", None), ("initialize", {}), ("tools/list", None),
+                           ("tools/call", {"name": "nope"}), ("no/such/method", None),
+                           ("tools/list", ["not", "an", "object"])):
+        msg = {"jsonrpc": "2.0", "method": method}
+        if params is not None:
+            msg["params"] = params
+        check(f"no reply to a {method} notification", s.handle(msg) is None)
+    check("no reply to a response object from the client",
+          s.handle({"jsonrpc": "2.0", "id": 9, "result": {}}) is None)
+
+
+def test_conformance_live_server_survives_bad_messages():
+    # Over the real stdio transport: malformed and invalid messages each get
+    # their error, notifications get nothing, and the server still answers
+    # the request that comes after them, in order.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    lines = [
+        "{not json",
+        json.dumps([{"jsonrpc": "2.0", "id": 1, "method": "ping"}]),
+        "42",
+        json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": ["x"]}),
+        json.dumps({"jsonrpc": "2.0", "method": "ping"}),
+        json.dumps({"jsonrpc": "2.0", "id": 3, "method": "initialize",
+                    "params": {"protocolVersion": "1999-01-01"}}),
+        json.dumps({"jsonrpc": "2.0", "id": 4, "method": "ping"}),
+    ]
+    proc = subprocess.run([sys.executable, "-m", "winnow.server"],
+                          input="\n".join(lines) + "\n", capture_output=True,
+                          text=True, cwd=root, timeout=30)
+    out = [json.loads(l) for l in proc.stdout.splitlines() if l.strip()]
+    got = [(r.get("id"), r["error"]["code"] if "error" in r else "ok") for r in out]
+    check("live server answers each message with the right code, in order",
+          got == [(None, -32700), (None, -32600), (None, -32600), (2, -32602),
+                  (3, "ok"), (4, "ok")])
+    check("live server exits cleanly and keeps stdout for protocol only",
+          proc.returncode == 0 and all(l.startswith("{") for l in proc.stdout.splitlines() if l))
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]

@@ -7,11 +7,14 @@ line to our stdin, we write one JSON response per line to stdout. stdout is the
 protocol channel and NOTHING else may go there; all logging goes to stderr.
 
 We implement just what a tool server needs:
-    initialize                 -> announce protocol version + capabilities
+    initialize                 -> agree a protocol version, announce capabilities
     notifications/initialized  -> (no reply)
     tools/list                 -> describe our tools and their JSON-Schema inputs
     tools/call                 -> run a tool, return its text content
     ping                       -> {}
+
+Anything malformed gets the JSON-RPC error code for what's wrong with it, and
+no message, however broken, can stop the server.
 
 Message handling lives in WinnowServer.handle(msg) -> dict | None (None means a
 notification with no reply), a pure function that unit-tests without any pipes.
@@ -32,8 +35,19 @@ from . import convert
 from . import scan
 from .estimate import estimate_tokens, savings
 
-PROTOCOL_VERSION = "2024-11-05"          # a widely-supported MCP revision
+# MCP revisions this server implements, newest first. 2025-03-26 is left out on
+# purpose: it requires accepting JSON-RPC batches, which winnow doesn't (and
+# which 2025-06-18 removed again).
+SUPPORTED_VERSIONS = ("2025-06-18", "2024-11-05")
+PROTOCOL_VERSION = SUPPORTED_VERSIONS[0]
 SERVER_INFO = {"name": "winnow", "version": "0.1.0"}
+
+# JSON-RPC 2.0 error codes
+PARSE_ERROR = -32700        # the line isn't JSON
+INVALID_REQUEST = -32600    # JSON, but not a valid request object
+METHOD_NOT_FOUND = -32601
+INVALID_PARAMS = -32602     # includes an unknown tool name, as the MCP spec does
+INTERNAL_ERROR = -32603
 
 
 def _warn_header(result):
@@ -168,47 +182,86 @@ def _err(text):
     return {"content": [{"type": "text", "text": "error: " + text}], "isError": True}
 
 
+def _valid_id(mid):
+    """MCP request ids are strings or integers (never null, never a bool)."""
+    return isinstance(mid, str) or (isinstance(mid, int) and not isinstance(mid, bool))
+
+
 class WinnowServer:
     def handle(self, msg):
-        """Process one JSON-RPC message. Returns a response dict, or None if the
-        message was a notification (no id) that needs no reply."""
-        if msg.get("method") == "notifications/initialized":
+        """Process one JSON-RPC message. Returns a response dict, or None when
+        nothing may be sent back: a valid notification, or a response object
+        (winnow never sends requests, so there is nothing to match one to)."""
+        if not isinstance(msg, dict):
+            return self._error(None, INVALID_REQUEST,
+                               "a message must be a JSON object (batches are not supported)")
+        if "method" not in msg and ("result" in msg or "error" in msg):
             return None
         mid = msg.get("id")
-        method = msg.get("method")
-        params = msg.get("params") or {}
-
-        if method == "initialize":
-            pv = params.get("protocolVersion", PROTOCOL_VERSION)
-            return self._result(mid, {
-                "protocolVersion": pv,
-                "capabilities": {"tools": {}},
-                "serverInfo": SERVER_INFO,
-            })
-
-        if method == "ping":
-            return self._result(mid, {})
-
-        if method == "tools/list":
-            tools = [{"name": name, "description": desc, "inputSchema": schema}
-                     for name, (desc, schema, _) in TOOLS.items()]
-            return self._result(mid, {"tools": tools})
-
-        if method == "tools/call":
-            name = params.get("name")
-            args = params.get("arguments") or {}
-            entry = TOOLS.get(name)
-            if entry is None:
-                return self._error(mid, -32602, "unknown tool: " + str(name))
-            try:
-                result = entry[2](args)
-            except Exception as e:
-                result = _err(type(e).__name__ + ": " + str(e))
-            return self._result(mid, result)
-
-        if mid is None:
+        is_notification = "id" not in msg
+        reply_id = mid if _valid_id(mid) else None
+        if msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+            return self._error(reply_id, INVALID_REQUEST,
+                               "expected jsonrpc \"2.0\" and a string method")
+        if not is_notification and not _valid_id(mid):
+            return self._error(None, INVALID_REQUEST, "id must be a string or an integer")
+        if is_notification:
+            # notifications/initialized, notifications/cancelled, or anything
+            # else without an id: a notification never gets a reply
             return None
-        return self._error(mid, -32601, "method not found: " + str(method))
+        params = msg.get("params", {})
+        if not isinstance(params, dict):
+            return self._error(mid, INVALID_PARAMS, "params must be an object")
+        handler = self._METHODS.get(msg["method"])
+        if handler is None:
+            return self._error(mid, METHOD_NOT_FOUND, "method not found: " + msg["method"])
+        try:
+            return handler(self, mid, params)
+        except Exception as e:
+            return self._error(mid, INTERNAL_ERROR, "internal error: " + type(e).__name__)
+
+    def _initialize(self, mid, params):
+        # Answer with the client's version if we implement it, otherwise with
+        # the newest one we do; the client then decides whether to continue.
+        requested = params.get("protocolVersion")
+        version = requested if requested in SUPPORTED_VERSIONS else PROTOCOL_VERSION
+        return self._result(mid, {
+            "protocolVersion": version,
+            "capabilities": {"tools": {}},
+            "serverInfo": SERVER_INFO,
+        })
+
+    def _ping(self, mid, params):
+        return self._result(mid, {})
+
+    def _tools_list(self, mid, params):
+        tools = [{"name": name, "description": desc, "inputSchema": schema}
+                 for name, (desc, schema, _) in TOOLS.items()]
+        return self._result(mid, {"tools": tools})
+
+    def _tools_call(self, mid, params):
+        name = params.get("name")
+        args = params.get("arguments", {})
+        if not isinstance(name, str):
+            return self._error(mid, INVALID_PARAMS, "tools/call needs a string 'name'")
+        if not isinstance(args, dict):
+            return self._error(mid, INVALID_PARAMS, "'arguments' must be an object")
+        entry = TOOLS.get(name)
+        if entry is None:
+            return self._error(mid, INVALID_PARAMS, "unknown tool: " + name)
+        try:
+            result = entry[2](args)
+        except Exception as e:
+            # a failing tool is a tool result with isError, not a protocol error
+            result = _err(type(e).__name__ + ": " + str(e))
+        return self._result(mid, result)
+
+    _METHODS = {
+        "initialize": _initialize,
+        "ping": _ping,
+        "tools/list": _tools_list,
+        "tools/call": _tools_call,
+    }
 
     @staticmethod
     def _result(mid, result):
@@ -231,7 +284,7 @@ def main():
             msg = json.loads(line)
         except json.JSONDecodeError:
             _write({"jsonrpc": "2.0", "id": None,
-                    "error": {"code": -32700, "message": "parse error"}})
+                    "error": {"code": PARSE_ERROR, "message": "parse error"}})
             continue
         resp = server.handle(msg)
         if resp is not None:
