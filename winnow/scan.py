@@ -76,6 +76,18 @@ _COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label)
 _ZERO_WIDTH = {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"}
 _BIDI = {"\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
          "\u2066", "\u2067", "\u2068", "\u2069"}
+# Tag characters (U+E0000 to U+E007F) draw nothing, and U+E0020 to U+E007E
+# mirror printable ASCII, so a run of them can spell out an instruction that a
+# model reads and a person never sees. Their one current use is a subdivision
+# flag emoji: U+1F3F4, a subdivision code in tag letters and digits, then
+# CANCEL TAG (England is U+1F3F4, "gbeng" in tags, U+E007F). The code is a
+# region (2 letters or 3 digits) and then 1 to 4 letters or digits, all
+# lowercase, so at most 7 tags can ride inside a flag.
+_TAG_CHAR = re.compile("[\U000E0000-\U000E007F]")
+_TAG_LOWER, _TAG_DIGIT = "[\U000E0061-\U000E007A]", "[\U000E0030-\U000E0039]"
+_SUBDIVISION_FLAG = re.compile(
+    f"\U0001F3F4(?:{_TAG_LOWER}{{2}}|{_TAG_DIGIT}{{3}})"
+    f"(?:{_TAG_LOWER}|{_TAG_DIGIT}){{1,4}}\U000E007F")
 
 _SEV_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
@@ -89,6 +101,14 @@ def _snippet(text, start, end, width=48):
     b = min(len(text), end + width)
     s = text[a:b].replace("\n", " ").strip()
     return ("..." if a > 0 else "") + s + ("..." if b < len(text) else "")
+
+
+def _stray_tag_positions(text):
+    """Indexes of tag characters that aren't part of a well-formed flag."""
+    in_flag = set()
+    for m in _SUBDIVISION_FLAG.finditer(text):
+        in_flag.update(range(m.start(), m.end()))
+    return [m.start() for m in _TAG_CHAR.finditer(text) if m.start() not in in_flag]
 
 
 def scan_text(text: str) -> dict:
@@ -123,6 +143,17 @@ def scan_text(text: str) -> dict:
             "label": f"contains {len(bidi)} bidirectional-control character(s) "
                      f"that can visually reorder/hide text",
             "snippet": "(bidi control characters present)", "line": 0,
+        })
+    tags = _stray_tag_positions(text)
+    if tags:
+        # The snippet stays generic: decoding the hidden text into the report
+        # would hand the model the very instruction the scan is warning about.
+        findings.append({
+            "category": "hidden", "severity": "high",
+            "label": f"contains {len(tags)} Unicode tag character(s) outside a "
+                     f"flag emoji, which can carry invisible text",
+            "snippet": "(tag characters present)",
+            "line": _line_of(text, tags[0]),
         })
     # a run of many spaces can push injected text off-screen in some viewers
     m = re.search(r"[ \t]{80,}", text)
