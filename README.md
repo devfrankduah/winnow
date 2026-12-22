@@ -1,59 +1,57 @@
 # Winnow
 
 [![CI](https://github.com/devfrankduah/winnow/actions/workflows/ci.yml/badge.svg)](https://github.com/devfrankduah/winnow/actions/workflows/ci.yml)
-
-**A lightweight MCP server that shrinks what you feed a chat model — and checks
-it isn't trying to hijack the model on the way in.** Pure Python standard
-library, no dependencies. Connect it to Claude and call it as a tool.
-
-Two jobs:
-
-1. **Compact documents to Markdown.** A Word file is zipped XML, an HTML page is
-   mostly tags, exported JSON is mostly whitespace. The *content* is small; the
-   *encoding* is what costs tokens. Winnow converts HTML, DOCX, CSV, JSON, and
-   text into clean Markdown, keeping the meaning while cutting the token count —
-   typically **25–75%** on real documents.
-2. **Scan for prompt injection.** A document you got from elsewhere (an
-   assignment brief, a web page, a PDF-turned-text) can contain instructions
-   aimed at the *model*, not you: "ignore all previous instructions", a fake
-   `<system>` block, an invisible-unicode payload, a request to leak its prompt.
-   Winnow flags these before the file reaches the model.
-
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
-![Tests](https://img.shields.io/badge/tests-39%20passing-brightgreen)
 ![Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-blue)
 
----
+Winnow is a small MCP server, written with only the Python standard library,
+that does two things before a document reaches a chat model:
 
-## How it actually works (the honest version)
+1. **It converts the document to compact Markdown.** A Word file is zipped XML
+   and an HTML page is mostly tags. The text inside is usually much smaller than
+   the format around it, and the format is what you pay for in tokens. Winnow
+   handles HTML, DOCX, CSV, JSON and plain text.
+2. **It scans for prompt injection.** A file from somewhere else can carry
+   instructions aimed at the model instead of you: "ignore all previous
+   instructions", a fake `<system>` block, text hidden with zero-width
+   characters, a request to reveal the system prompt. Winnow flags these before
+   the model reads them.
 
-An MCP tool is called *by the model*, so Winnow **can't silently intercept files
-you drag into the chat UI**. It saves tokens by being the thing you use *instead*
-of uploading: point it at a file and it returns lean Markdown plus a measured
-token saving, so the compact version enters the context window rather than the
-bloated original.
+If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
+from scratch using this server as the example.
+
+## How it works
+
+The model calls an MCP tool, so Winnow can't intercept a file you drag into a
+chat window. You use it in place of uploading: give it a path, and it hands back
+the Markdown, a warning if the scan found anything, and an estimate of the
+tokens saved.
 
 ```
-You:    winnow this: /Users/me/assignment.docx
+You:    winnow this: /Users/me/report.html
 Claude: (calls compact_document)
-Winnow: [warns if injection found] + clean markdown + "~4,100 -> ~1,300 tokens (saved 68%)"
+Winnow: [winnow] WARNING: possible prompt injection in this document.
+        HIGH risk: 2 signal(s) [exfiltration, override]. ...
+        [winnow] html -> markdown | ~189 tokens -> ~55 (saved ~134, 70.9%). Estimate.
+        # Quarterly Report ...
 ```
 
 ## Try it without a client
 
 ```bash
-python -m winnow.demo                 # built-in bloated + injected HTML sample
+python -m winnow.demo                 # a built-in HTML page with a hidden injection
 python -m winnow.demo path/to/file    # your own document
-python tests/test_winnow.py           # the test suite (39 tests)
+python tests/test_winnow.py           # the test suite (pytest works too)
 ```
 
-The zero-argument demo shows compaction, the token estimate, and the injection
-scan catching a payload hidden in an HTML comment.
+The built-in demo shows the conversion, the token estimate, and the scanner
+catching an instruction hidden in an HTML comment.
 
 ## Connect it to Claude
 
-Add Winnow to your MCP client config (see `claude_desktop_config.example.json`):
+Add Winnow to your MCP client's config (there's a copy in
+`claude_desktop_config.example.json`):
 
 ```json
 {
@@ -67,44 +65,82 @@ Add Winnow to your MCP client config (see `claude_desktop_config.example.json`):
 }
 ```
 
-Restart the client and Winnow's tools appear.
+Restart the client and the tools appear. Winnow speaks MCP versions 2025-06-18
+and 2024-11-05.
 
 ## The tools
 
-- **`compact_document`** `{path}` — convert a file to compact Markdown, auto-scan
-  it, and report token savings. Prepends a warning if the file looks unsafe.
-- **`compact_text`** `{text, format?}` — same, for pasted text/HTML/CSV/JSON.
-- **`scan_for_injection`** `{text | path}` — just the security scan: returns a
-  risk level (none/low/medium/high) and the specific signals found.
-- **`estimate_tokens`** `{text}` — a rough token count.
+| Tool | Arguments | What it returns |
+| ---- | --------- | --------------- |
+| `compact_document` | `path` | Markdown for the file, a token estimate, and a warning first if the scan found anything |
+| `compact_text` | `text`, optional `format` | the same, for pasted HTML, CSV, JSON or text |
+| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and each signal it found |
+| `estimate_tokens` | `text` | a rough token count |
+
+## How much it saves
+
+Savings depend on how much of the file is format. These are Winnow's own
+estimates on the inputs that `test_savings_table_in_readme` builds:
+
+| Input | Before | After | Change |
+| ----- | ------ | ----- | ------ |
+| the demo's HTML page (scripts, styles, nested divs) | ~189 | ~55 | 71% smaller |
+| a Word file with a heading and 20 paragraphs, counted on its XML | ~1,101 | ~369 | 66% smaller |
+| pretty-printed JSON, 30 records | ~964 | ~708 | 27% smaller |
+| plain text | ~205 | ~205 | no change |
+| CSV, 30 rows | ~320 | ~447 | 40% bigger |
+
+CSV is already compact, and a Markdown table adds a pipe between every cell. If
+you're sending CSV to save tokens, send it as is.
+
+## What the tests check
+
+Every claim above has a test in `tests/test_winnow.py`:
+
+| Claim | Test |
+| ----- | ---- |
+| HTML keeps headings, emphasis, links and lists, and drops scripts and styles | `test_html_to_markdown_strips_bloat_and_keeps_content`, `test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code` |
+| DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
+| CSV becomes a table, and long tables are cut off with a note | `test_csv_to_markdown_table`, `test_csv_to_markdown_empty_truncation_and_tsv` |
+| JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
+| PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
+| The savings table | `test_savings_table_in_readme` |
+| The scanner catches override phrases, exfiltration requests, hidden Unicode and fake system tags | `test_scan_catches_override`, `test_scan_catches_exfiltration`, `test_scan_catches_hidden_unicode`, `test_scan_catches_fake_system_tags` |
+| Ordinary text doesn't trip the scanner | `test_scan_clean_text_is_quiet` |
+| `compact_document` puts the warning first, and a clean Word file gets none | `test_mcp_compact_document_prepends_warning`, `test_compact_document_scans_docx_xml_not_zip_bytes` |
+| The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
+| Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
+| A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
+| The demo runs with no arguments | `test_demo_smoke_subprocess` |
 
 ## What's inside
 
-- `server.py` — the MCP server: newline-delimited JSON-RPC 2.0 over stdio,
-  implemented from scratch (`initialize`, `tools/list`, `tools/call`, `ping`).
-  The message handler is a pure function, so it unit-tests without pipes.
-- `convert.py` — the converters. DOCX is parsed by reading `word/document.xml`
-  straight out of the zip with `ElementTree`; HTML via `html.parser`.
-- `scan.py` — the prompt-injection heuristics (override / hijack / exfiltration /
-  secrecy patterns, plus invisible-unicode and bidi-control detection).
-- `estimate.py` — the token estimator.
-- `demo.py`, `tests/`.
+- `server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over stdio, built
+  from scratch. Message handling is a pure function, so tests call it without
+  pipes.
+- `convert.py`: the converters. DOCX is read straight out of the zip with
+  `zipfile` and `ElementTree`, HTML with `html.parser`.
+- `scan.py`: the injection heuristics (override, hijack, exfiltration and
+  secrecy phrases, plus invisible Unicode and bidirectional control characters).
+- `estimate.py`: the token estimator.
 
-## Honest limitations
+## Limitations
 
-- **PDF and images are out of scope.** Reliable PDF text extraction and image OCR
-  need heavy dependencies; Winnow stays stdlib-only and returns a clear message
-  telling you to convert first. (This is the main thing MarkItDown does that
-  Winnow deliberately doesn't.)
-- **The token counts are estimates**, not a real tokenizer — good to within
-  roughly 10–20%, which is enough to see that a conversion helped. Plug in a real
-  tokenizer for exact numbers.
-- **The injection scanner is heuristic.** It catches the known shapes of attack
-  and the mechanical hiding tricks; it will occasionally fire on innocent text
-  (an essay *about* prompt injection trips it) and cannot guarantee it will catch
-  a novel, cleverly-worded attack. Treat a hit as "look closely", not a verdict.
-- **It can't auto-intercept UI uploads** — by MCP's design, it's a tool you call,
-  not a filter on the upload button (see "How it actually works" above).
+- **No PDF or images.** Extracting text from a PDF reliably, or reading an
+  image, needs heavy dependencies. Winnow says so and asks you to convert the
+  file first.
+- **Token counts are estimates.** The estimator is a heuristic and hasn't been
+  measured against a real tokenizer, so use it to compare a file before and
+  after conversion, not as an exact count.
+- **DOCX savings are an upper bound.** The "before" count is the XML the text
+  is stored in. A chat client that pulls the text out of a Word file itself
+  won't send you that much.
+- **The scanner is heuristic.** It catches the known phrasings and the
+  mechanical hiding tricks. It will sometimes fire on innocent text (an essay
+  about prompt injection trips it), and a new, cleverly worded attack can get
+  past it. Treat a hit as a reason to look closely.
+- **It can't filter uploads.** An MCP server only runs when the model calls
+  it, so it can't sit on a chat app's upload button.
 
-Inspired by Microsoft's [MarkItDown](https://github.com/microsoft/markitdown),
-rebuilt dependency-free and extended with a security scan.
+Inspired by [MarkItDown](https://github.com/microsoft/markitdown), rebuilt
+without dependencies and with a security scan added.

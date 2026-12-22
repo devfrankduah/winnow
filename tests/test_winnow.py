@@ -129,6 +129,31 @@ def test_html_conversion_saves_tokens():
     check(f"HTML compaction reduces tokens (saved {s['percent']}%)", s["saved"] > 0)
 
 
+def test_savings_table_in_readme():
+    # These are the exact estimates in the README's "How much it saves" table.
+    from winnow import demo
+    d = tempfile.mkdtemp()
+    docx = os.path.join(d, "report.docx")
+    _make_docx(docx, [("Heading1", "Title")]
+               + [(None, "A normal paragraph of text, with a few words in it.")] * 20)
+    records = [{"id": i, "name": f"user{i}", "email": f"u{i}@example.com",
+                "active": i % 2 == 0} for i in range(30)]
+    pretty = json.dumps(records, indent=2)
+    table = "id,name,email\n" + "".join(f"{i},user{i},u{i}@example.com\n" for i in range(30))
+    prose = "Plain prose. " * 50
+    rows = {
+        "html": savings(demo._SAMPLE, convert.html_to_markdown(demo._SAMPLE)),
+        "docx": savings(convert.docx_xml(docx).decode("utf-8"), convert.docx_to_markdown(docx)),
+        "json": savings(pretty, convert.json_to_markdown(pretty)),
+        "text": savings(prose, convert.text_to_markdown(prose)),
+        "csv": savings(table, convert.csv_to_markdown(table)),
+    }
+    got = {k: (v["tokens_before"], v["tokens_after"]) for k, v in rows.items()}
+    want = {"html": (189, 55), "docx": (1101, 369), "json": (964, 708),
+            "text": (205, 205), "csv": (320, 447)}
+    check(f"savings by format match the README table (got {got})", got == want)
+
+
 def test_docx_to_markdown():
     p = os.path.join(tempfile.mkdtemp(), "d.docx")
     _make_docx(p, [("Heading1", "The Title"),
