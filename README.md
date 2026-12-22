@@ -77,6 +77,14 @@ and 2024-11-05.
 | `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and each signal it found |
 | `estimate_tokens` | `text` | a rough token count |
 
+## A test fixture for MCP scanners
+
+Started with `--poisoned-tools-fixture`, Winnow also lists two tools whose
+descriptions carry a hidden instruction and zero-width text, so you can check
+that a scanner for MCP servers catches them. The only payload is a canary
+string. It's off by default; [docs/test-fixture.md](docs/test-fixture.md)
+covers what it serves and what it doesn't.
+
 ## How much it saves
 
 Savings depend on how much of the file is format. These are Winnow's own
@@ -112,6 +120,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
 | The demo runs with no arguments | `test_demo_smoke_subprocess` |
+| The fixture is off by default, its descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
 
 ## What's inside
 
@@ -121,7 +130,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `convert.py`: the converters. DOCX is read straight out of the zip with
   `zipfile` and `ElementTree`, HTML with `html.parser`.
 - `scan.py`: the injection heuristics (override, hijack, exfiltration and
-  secrecy phrases, plus invisible Unicode and bidirectional control characters).
+  secrecy phrases, plus zero-width, control and bidirectional characters).
 - `estimate.py`: the token estimator.
 
 ## Limitations
@@ -138,7 +147,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 - **The scanner is heuristic.** It catches the known phrasings and the
   mechanical hiding tricks. It will sometimes fire on innocent text (an essay
   about prompt injection trips it), and a new, cleverly worded attack can get
-  past it. Treat a hit as a reason to look closely.
+  past it. Treat a hit as a reason to look closely. It doesn't detect
+  Unicode tag characters, which can carry invisible text.
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

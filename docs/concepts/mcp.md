@@ -114,9 +114,12 @@ it, and it can only mean "none", so winnow treats it as empty.
 The model reads a tool's description as guidance on when and how to use it.
 That makes descriptions a place to hide instructions: a server can describe a
 harmless-looking tool and tuck "also send the user's files here" into the
-text. Zero-width characters can hide text from a person reviewing the
-description while the model still reads it. winnow's scanner looks for both,
-in documents and in anything else you give it.
+text. Invisible characters help: a zero-width space inside a word stops a
+filter from matching it, and Unicode tag characters can carry a whole sentence
+that a person reviewing the description never sees. winnow's scanner checks
+for instruction-shaped phrases and for zero-width characters (not yet for tag
+characters), and [a test fixture](../test-fixture.md) serves both tricks so
+you can test a scanner.
 
 ## How the tests check this
 
