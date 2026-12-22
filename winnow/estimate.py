@@ -11,8 +11,9 @@ estimate. The estimate blends two cheap signals that bracket real BPE behavior:
 
 We take the max of the two, because bloated inputs (JSON, HTML, tables) are
 dominated by punctuation/structure that the chars/4 rule underestimates. It is
-an ESTIMATE, clearly labeled everywhere it surfaces, and good to within roughly
-10 to 20% for typical text, which is plenty for "did this conversion save tokens."
+an ESTIMATE, clearly labeled everywhere it surfaces. Nothing here measures how
+far it is from a real tokenizer (that would need one as a dependency), so trust
+it for comparing a file before and after conversion, not as an absolute count.
 Plug in a real tokenizer if you need exactness.
 """
 
