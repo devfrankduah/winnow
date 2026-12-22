@@ -1,18 +1,18 @@
 """
-estimate.py -- a rough token estimator, pure standard library.
+estimate.py: a rough token estimator, pure standard library.
 
 We don't ship a full tokenizer here (that keeps Winnow standalone and tiny). We
 estimate. The estimate blends two cheap signals that bracket real BPE behavior:
 
-  * characters / 4     -- the well-known "~4 chars per token" rule of thumb for
+  * characters / 4:    the well-known "~4 chars per token" rule of thumb for
                           English prose,
-  * word-ish pieces    -- counting words and standalone punctuation, which tracks
+  * word-ish pieces:   counting words and standalone punctuation, which tracks
                           token count better on code, markup, and dense symbols.
 
 We take the max of the two, because bloated inputs (JSON, HTML, tables) are
 dominated by punctuation/structure that the chars/4 rule underestimates. It is
-an ESTIMATE, clearly labeled everywhere it surfaces -- good to within roughly
-10-20% for typical text, which is plenty for "did this conversion save tokens."
+an ESTIMATE, clearly labeled everywhere it surfaces, and good to within roughly
+10 to 20% for typical text, which is plenty for "did this conversion save tokens."
 Plug in a real tokenizer if you need exactness.
 """
 
@@ -26,8 +26,8 @@ _WORDISH = re.compile(r"\w+|\s+|[^\w\s]+", re.UNICODE)
 def estimate_tokens(text: str) -> int:
     """Rough token count for a string (see module docstring for the method).
 
-    We split into runs of three kinds -- word characters, whitespace, and
-    punctuation -- and weight them the way a real BPE tokenizer roughly behaves:
+    We split into runs of three kinds (word characters, whitespace and
+    punctuation) and weight them the way a real BPE tokenizer roughly behaves:
     a word run is about len/4 tokens (subword pieces), a whitespace run is
     usually folded into the next token (cheap), and a punctuation run is a
     fraction of its length because common symbol sequences merge. This avoids the

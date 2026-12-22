@@ -1,10 +1,10 @@
 """
-server.py -- a minimal Model Context Protocol (MCP) server, from scratch.
+server.py: a minimal Model Context Protocol (MCP) server, from scratch.
 
 MCP is how a client like Claude talks to an external tool. Over stdio the wire
 format is newline-delimited JSON-RPC 2.0: the client writes one JSON request per
 line to our stdin, we write one JSON response per line to stdout. stdout is the
-protocol channel and NOTHING else may go there -- all logging goes to stderr.
+protocol channel and NOTHING else may go there; all logging goes to stderr.
 
 We implement just what a tool server needs:
     initialize                 -> announce protocol version + capabilities

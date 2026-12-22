@@ -1,5 +1,5 @@
 """
-convert.py -- turn bloated documents into compact Markdown, pure standard lib.
+convert.py: turn bloated documents into compact Markdown, pure standard lib.
 
 The token-saving idea (inspired by Microsoft's MarkItDown, but dependency-free):
 the *content* of a document is small; the *encoding* is what's expensive. A .docx
@@ -15,7 +15,7 @@ Everything here uses only the standard library:
   * text  -> whitespace-normalized Markdown
 
 Formats that genuinely need heavy machinery (PDF text extraction, image OCR) are
-out of scope on purpose -- Winnow degrades gracefully and says so rather than
+out of scope on purpose. Winnow degrades gracefully and says so rather than
 pulling in a large dependency tree.
 """
 
@@ -36,7 +36,7 @@ from xml.etree import ElementTree as ET
 # --------------------------------------------------------------------------
 
 class _HTMLToMarkdown(HTMLParser):
-    """A small, forgiving HTML->Markdown converter. Not a full spec engine --
+    """A small, forgiving HTML->Markdown converter. Not a full spec engine:
     it handles the tags that carry meaning and drops the rest, which is exactly
     what we want for token reduction."""
 
@@ -54,7 +54,7 @@ class _HTMLToMarkdown(HTMLParser):
         self._link_text = []
         self._pre = 0
 
-    # -- helpers
+    # helpers
     def _emit(self, s):
         if self.skip_depth:
             return

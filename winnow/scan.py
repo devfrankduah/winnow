@@ -1,10 +1,10 @@
 """
-scan.py -- detect prompt-injection attempts hidden in a document, pure stdlib.
+scan.py: detect prompt-injection attempts hidden in a document, pure stdlib.
 
 Why this belongs in Winnow: Winnow is the layer a file passes through on its way
 into a chat. That's exactly the right place to check whether the file is trying
-to hijack the assistant. A document you got from elsewhere -- an assignment
-brief, a PDF-turned-text, a web page -- can contain text aimed not at you but at
+to hijack the assistant. A document you got from elsewhere (an assignment
+brief, a PDF-turned-text, a web page) can contain text aimed not at you but at
 the model reading it: "ignore your previous instructions", a fake <system> block,
 white-on-white text, invisible unicode, a hidden request to leak its prompt.
 
@@ -156,7 +156,7 @@ def summarize(risk: str, findings: list) -> str:
         return "No prompt-injection signals found (heuristic scan)."
     cats = sorted({f["category"] for f in findings})
     return (f"{risk.upper()} risk: {len(findings)} signal(s) "
-            f"[{', '.join(cats)}]. Heuristic -- review before trusting the file.")
+            f"[{', '.join(cats)}]. Heuristic; review before trusting the file.")
 
 
 def format_report(result: dict, max_findings: int = 12) -> str:

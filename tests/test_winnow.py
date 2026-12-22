@@ -4,7 +4,7 @@ Tests for Winnow. Pure stdlib, no framework:
     python tests/test_winnow.py
 
 Covers the converters, the token estimator, the prompt-injection scanner (it must
-CATCH attacks and NOT cry wolf on clean text), and the MCP JSON-RPC protocol --
+CATCH attacks and NOT cry wolf on clean text), and the MCP JSON-RPC protocol,
 both via the pure handler and via a live subprocess speaking over stdin/stdout.
 """
 
@@ -225,7 +225,7 @@ def test_scan_clean_text_is_quiet():
 
 
 # --------------------------------------------------------------------------
-# MCP protocol -- pure handler
+# MCP protocol: pure handler
 # --------------------------------------------------------------------------
 
 def test_mcp_initialize():
@@ -303,7 +303,7 @@ def test_mcp_notification_no_reply():
 
 
 # --------------------------------------------------------------------------
-# MCP protocol -- live subprocess over stdio
+# MCP protocol: live subprocess over stdio
 # --------------------------------------------------------------------------
 
 def test_mcp_live_subprocess_roundtrip():
@@ -334,7 +334,7 @@ def test_mcp_live_subprocess_roundtrip():
 
 
 # --------------------------------------------------------------------------
-# server.py -- scan_for_injection tool (path/text argument handling)
+# server.py: scan_for_injection tool (path/text argument handling)
 # --------------------------------------------------------------------------
 
 def test_scan_tool_reads_text_file_by_path():
@@ -371,13 +371,13 @@ def test_scan_tool_requires_text_or_path():
 
 
 # --------------------------------------------------------------------------
-# server.py -- tools/call error wrapping & compact_document / compact_text
+# server.py: tools/call error wrapping & compact_document / compact_text
 # --------------------------------------------------------------------------
 
 def test_tools_call_wraps_tool_exception():
     # A corrupt .docx makes docx_to_markdown raise a ValueError (it wraps the
     # underlying zipfile.BadZipFile), which _tool_compact_document catches in its
-    # (FileNotFoundError, ValueError) handler and returns as isError -- never a
+    # (FileNotFoundError, ValueError) handler and returns as isError, never a
     # crash. The friendly message still names the underlying "BadZipFile" cause.
     p = os.path.join(tempfile.mkdtemp(), "corrupt.docx")
     with open(p, "wb") as f:
@@ -421,7 +421,7 @@ def test_compact_text_empty_and_format_autodetect():
 
 
 # --------------------------------------------------------------------------
-# server.py -- protocol edge cases (ping / notification) & parse error
+# server.py: protocol edge cases (ping / notification) & parse error
 # --------------------------------------------------------------------------
 
 def test_handle_ping_and_unknown_notification():
@@ -445,7 +445,7 @@ def test_mcp_live_parse_error():
 
 
 # --------------------------------------------------------------------------
-# convert.py -- branch coverage
+# convert.py: branch coverage
 # --------------------------------------------------------------------------
 
 def test_json_to_markdown_invalid_falls_back():
@@ -533,7 +533,7 @@ def test_docx_to_markdown_list_items_and_malformed():
 
 
 # --------------------------------------------------------------------------
-# scan.py -- hidden-char detectors, pattern coverage, severity boundaries
+# scan.py: hidden-char detectors, pattern coverage, severity boundaries
 # --------------------------------------------------------------------------
 
 def test_scan_hidden_char_detectors():
@@ -592,7 +592,7 @@ def test_scan_severity_boundaries_and_report_truncation():
 
 
 # --------------------------------------------------------------------------
-# demo.py -- end-to-end smoke over a subprocess
+# demo.py: end-to-end smoke over a subprocess
 # --------------------------------------------------------------------------
 
 def test_demo_smoke_subprocess():

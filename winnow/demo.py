@@ -1,5 +1,5 @@
 """
-demo.py -- try Winnow on a file from the command line (no MCP client needed).
+demo.py: try Winnow on a file from the command line (no MCP client needed).
 
     python -m winnow.demo path/to/document.docx
     python -m winnow.demo            # runs on a built-in bloated-HTML example
@@ -43,7 +43,7 @@ def main():
             raw = f.read().decode("utf-8", errors="replace")
         source = raw
     else:
-        print("(no file given -- using a built-in bloated+injected HTML sample)\n")
+        print("(no file given, so using a built-in bloated+injected HTML sample)\n")
         source = _SAMPLE
         md, kind = convert.html_to_markdown(_SAMPLE), "html"
 

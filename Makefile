@@ -1,4 +1,4 @@
-# Winnow -- MCP server for token-shrinking + prompt-injection scanning.
+# Winnow: MCP server for token-shrinking + prompt-injection scanning.
 # Pure standard library, no dependencies.
 PY ?= python3
 
