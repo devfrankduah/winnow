@@ -330,8 +330,10 @@ class WinnowServer:
 
 def main(argv=None):
     """stdio loop: read newline-delimited JSON-RPC from stdin, reply on stdout."""
+    # allow_abbrev=False: only the full flag may turn on the poisoned fixture
     parser = argparse.ArgumentParser(
-        prog="winnow", description="Winnow MCP server, over stdio.")
+        prog="winnow", description="Winnow MCP server, over stdio.",
+        allow_abbrev=False)
     parser.add_argument(
         FIXTURE_FLAG, action="store_true", dest="fixture",
         help="test fixture: also list two tools with deliberately poisoned "

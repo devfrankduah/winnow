@@ -872,10 +872,12 @@ def test_fixture_flag_over_stdio():
           "\u200b" in tools["fixture_zero_width"]["description"])
     check("the server says on stderr that it is serving the fixture",
           "test fixture" in proc.stderr.lower())
-    proc = subprocess.run([sys.executable, "-m", "winnow.server", "--no-such-flag"],
-                          input="", capture_output=True, text=True, cwd=root, timeout=30)
-    check("an unknown flag exits 2 and writes nothing to stdout",
-          proc.returncode == 2 and proc.stdout == "")
+    for flag in ("--no-such-flag", "--poisoned"):
+        proc = subprocess.run([sys.executable, "-m", "winnow.server", flag],
+                              input="", capture_output=True, text=True, cwd=root, timeout=30)
+        check(f"{flag} (unknown, or only a prefix of the fixture flag) exits 2 "
+              f"and writes nothing to stdout",
+              proc.returncode == 2 and proc.stdout == "")
 
 
 def test_stdio_is_utf8_whatever_the_locale():
