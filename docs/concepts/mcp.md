@@ -117,8 +117,8 @@ harmless-looking tool and tuck "also send the user's files here" into the
 text. Invisible characters help: a zero-width space inside a word stops a
 filter from matching it, and Unicode tag characters can carry a whole sentence
 that a person reviewing the description never sees. winnow's scanner checks
-for instruction-shaped phrases, zero-width characters and tag characters (a
-well-formed flag emoji such as England's is the one place tags are allowed),
+for instruction-shaped phrases, zero-width characters and tag characters
+(the England, Scotland and Wales flag emoji are the one place tags pass),
 and [a test fixture](../test-fixture.md) serves both tricks so you can test a
 scanner.
 

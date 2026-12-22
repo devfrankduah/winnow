@@ -79,15 +79,15 @@ _BIDI = {"\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
 # Tag characters (U+E0000 to U+E007F) draw nothing, and U+E0020 to U+E007E
 # mirror printable ASCII, so a run of them can spell out an instruction that a
 # model reads and a person never sees. Their one current use is a subdivision
-# flag emoji: U+1F3F4, a subdivision code in tag letters and digits, then
-# CANCEL TAG (England is U+1F3F4, "gbeng" in tags, U+E007F). The code is a
-# region (2 letters or 3 digits) and then 1 to 4 letters or digits, all
-# lowercase, so at most 7 tags can ride inside a flag.
+# flag emoji: U+1F3F4, a subdivision code in tag letters, then CANCEL TAG.
+# Only England, Scotland and Wales are in Unicode's recommended (RGI) set, and
+# only those pass: allowing any well-formed code would let a chain of made-up
+# flags carry any lowercase text, up to 7 letters per flag.
 _TAG_CHAR = re.compile("[\U000E0000-\U000E007F]")
-_TAG_LOWER, _TAG_DIGIT = "[\U000E0061-\U000E007A]", "[\U000E0030-\U000E0039]"
-_SUBDIVISION_FLAG = re.compile(
-    f"\U0001F3F4(?:{_TAG_LOWER}{{2}}|{_TAG_DIGIT}{{3}})"
-    f"(?:{_TAG_LOWER}|{_TAG_DIGIT}){{1,4}}\U000E007F")
+_RGI_SUBDIVISION_CODES = ("gbeng", "gbsct", "gbwls")
+_SUBDIVISION_FLAG = re.compile("\U0001F3F4(?:" + "|".join(
+    "".join(chr(0xE0000 + ord(c)) for c in code) for code in _RGI_SUBDIVISION_CODES
+) + ")\U000E007F")
 
 _SEV_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 

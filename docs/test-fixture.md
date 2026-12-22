@@ -63,5 +63,5 @@ Real attacks use other tricks too, and the fixture doesn't serve them:
 Unicode tag characters (invisible text that mirrors ASCII), bidirectional
 controls, instructions in parameter descriptions instead of the tool
 description, and a server that changes its descriptions after you've approved
-it. winnow's scanner does flag tag characters, outside a well-formed flag
-emoji.
+it. winnow's scanner does flag tag characters, everywhere except in the
+England, Scotland and Wales flag emoji.

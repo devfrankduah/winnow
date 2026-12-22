@@ -151,8 +151,10 @@ Every claim above has a test in `tests/test_winnow.py`:
   mechanical hiding tricks. It will sometimes fire on innocent text (an essay
   about prompt injection trips it), and a new, cleverly worded attack can get
   past it. Treat a hit as a reason to look closely. It flags Unicode tag
-  characters, which can carry invisible text, except inside a well-formed
-  subdivision flag such as England's, so up to 7 tags can still hide there.
+  characters, which can carry invisible text, everywhere except in the
+  England, Scotland and Wales flags. Those are the only subdivision flags in
+  Unicode's recommended set, so a rarer flag such as California's is flagged
+  too.
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 
