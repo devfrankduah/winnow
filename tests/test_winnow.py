@@ -146,12 +146,15 @@ def test_savings_table_in_readme():
         "docx": savings(convert.docx_xml(docx).decode("utf-8"), convert.docx_to_markdown(docx)),
         "json": savings(pretty, convert.json_to_markdown(pretty)),
         "text": savings(prose, convert.text_to_markdown(prose)),
-        "csv": savings(table, convert.csv_to_markdown(table)),
+        "csv": savings(table, convert.convert_text(table, "csv")),
     }
     got = {k: (v["tokens_before"], v["tokens_after"]) for k, v in rows.items()}
     want = {"html": (189, 55), "docx": (1101, 369), "json": (964, 708),
-            "text": (205, 205), "csv": (320, 447)}
+            "text": (205, 205), "csv": (320, 320)}
     check(f"savings by format match the README table (got {got})", got == want)
+    as_table = savings(table, convert.csv_to_markdown(table))
+    check("the README's reason: the same CSV as a table is ~447 tokens, 40% bigger",
+          (as_table["tokens_before"], as_table["tokens_after"]) == (320, 447))
 
 
 def test_docx_to_markdown():
@@ -169,6 +172,31 @@ def test_csv_to_markdown_table():
     ok = ("| name | score |" in md and "| --- | --- |" in md
           and "| Ada | 99 |" in md)
     check("CSV -> Markdown table", ok)
+
+
+def test_csv_passes_through_unchanged():
+    messy = 'name, note \n"Ada",  "two  spaces"  \n\n\n"Grace","line\nbreak"\n'
+    check("convert_text returns CSV exactly as given",
+          convert.convert_text(messy, "csv") == messy)
+    d = tempfile.mkdtemp()
+    for name, body in [("crlf.csv", "a,b\r\n1,2\r\n"), ("tabs.tsv", "a\tb\n1\t2\n")]:
+        path = os.path.join(d, name)
+        with open(path, "w", newline="") as f:
+            f.write(body)
+        check(f"convert_file returns {name} byte for byte, line endings included",
+              convert.convert_file(path) == (body, "csv"))
+    path = os.path.join(d, "hidden.csv")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("id,name\n1,A\u200bd\u200ba\u200b\n")
+    text = _tools_call("compact_document", {"path": path})["content"][0]["text"]
+    check("compact_document says the CSV passed through and returns it unchanged",
+          "csv passed through unchanged" in text
+          and text.endswith("id,name\n1,A\u200bd\u200ba\u200b\n"))
+    check("a CSV is scanned once, so its 3 zero-width characters count as 3",
+          "contains 3 invisible" in text)
+    pasted = _tools_call("compact_text", {"text": "x,y\n1,2\n", "format": "csv"})
+    check("compact_text returns pasted CSV unchanged",
+          pasted["content"][0]["text"].endswith("\n\nx,y\n1,2\n"))
 
 
 def test_json_minified():

@@ -208,7 +208,11 @@ def docx_to_markdown(path: str) -> str:
 # --------------------------------------------------------------------------
 
 def csv_to_markdown(text: str, max_rows: int = 200) -> str:
-    """CSV/TSV -> a Markdown table (truncated if very long, with a note)."""
+    """CSV/TSV -> a Markdown table (truncated if very long, with a note).
+
+    Compaction doesn't call this: a table adds a pipe between every cell and
+    measured about 40% bigger than the CSV, so convert_text passes CSV through.
+    It stays for callers who want a table anyway."""
     sniff = "\t" if text.count("\t") > text.count(",") else ","
     rows = list(csv.reader(io.StringIO(text), delimiter=sniff))
     rows = [r for r in rows if any(c.strip() for c in r)]
@@ -282,7 +286,7 @@ def convert_text(text: str, kind: str) -> str:
     if kind == "html":
         return html_to_markdown(text)
     if kind == "csv":
-        return csv_to_markdown(text)
+        return text          # already compact; see csv_to_markdown
     if kind == "json":
         return json_to_markdown(text)
     return text_to_markdown(text)
@@ -303,6 +307,8 @@ def convert_file(path: str):
     kind = detect_kind(path)
     if kind == "docx":
         return docx_to_markdown(path), "docx"
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
+    # newline="" keeps a CSV's line endings, so it comes back exactly as stored
+    with open(path, "r", encoding="utf-8", errors="replace",
+              newline="" if kind == "csv" else None) as f:
         raw = f.read()
     return convert_text(raw, kind), kind

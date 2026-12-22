@@ -77,11 +77,13 @@ def _tool_compact_document(args):
                 raw = f.read().decode("utf-8", errors="replace")
     except (OSError, ValueError):
         raw = md
-    # scan the raw text AND the extracted markdown, so tricks in either surface
-    scan_result = scan.scan_text(raw + "\n" + md)
+    # scan the raw text AND the extracted markdown, so tricks in either surface;
+    # a CSV comes back unchanged, and scanning it twice would double the counts
+    scan_result = scan.scan_text(raw if md == raw else raw + "\n" + md)
     warn = _warn_header(scan_result)
     s = savings(raw, md)
-    header = ("[winnow] " + kind + " -> markdown | ~" + str(s["tokens_before"])
+    action = " passed through unchanged" if kind == "csv" else " -> markdown"
+    header = ("[winnow] " + kind + action + " | ~" + str(s["tokens_before"])
               + " tokens -> ~" + str(s["tokens_after"]) + " (saved ~"
               + str(s["saved"]) + ", " + str(s["percent"]) + "%). Estimate.\n\n")
     return _ok(warn + header + md)
@@ -138,9 +140,10 @@ def _guess_kind(text):
 
 TOOLS = {
     "compact_document": (
-        "Convert a document on disk (HTML, DOCX, CSV, JSON, TXT/MD) into compact "
+        "Convert a document on disk (HTML, DOCX, JSON, TXT/MD) into compact "
         "Markdown so it costs far fewer tokens than uploading the raw file, and "
-        "automatically scan it for prompt injection. Returns the Markdown, an "
+        "automatically scan it for prompt injection. CSV is already compact, so "
+        "it comes back unchanged. Returns the Markdown, an "
         "estimated token saving, and a warning if the file looks unsafe. Use this "
         "instead of attaching a large file.",
         {"type": "object",
@@ -150,8 +153,9 @@ TOOLS = {
         _tool_compact_document,
     ),
     "compact_text": (
-        "Compact pasted text/HTML/CSV/JSON into lean Markdown to save context "
-        "tokens (also scans for prompt injection). Give 'text' and optionally "
+        "Compact pasted text/HTML/JSON into lean Markdown to save context "
+        "tokens (also scans for prompt injection); CSV comes back unchanged. "
+        "Give 'text' and optionally "
         "'format' (html|csv|json|text; default auto-detect).",
         {"type": "object",
          "properties": {"text": {"type": "string"},

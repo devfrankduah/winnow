@@ -11,7 +11,7 @@ that does two things before a document reaches a chat model:
 1. **It converts the document to compact Markdown.** A Word file is zipped XML
    and an HTML page is mostly tags. The text inside is usually much smaller than
    the format around it, and the format is what you pay for in tokens. Winnow
-   handles HTML, DOCX, CSV, JSON and plain text.
+   handles HTML, DOCX, JSON and plain text, and passes CSV through unchanged.
 2. **It scans for prompt injection.** A file from somewhere else can carry
    instructions aimed at the model instead of you: "ignore all previous
    instructions", a fake `<system>` block, text hidden with zero-width
@@ -96,10 +96,11 @@ estimates on the inputs that `test_savings_table_in_readme` builds:
 | a Word file with a heading and 20 paragraphs, counted on its XML | ~1,101 | ~369 | 66% smaller |
 | pretty-printed JSON, 30 records | ~964 | ~708 | 27% smaller |
 | plain text | ~205 | ~205 | no change |
-| CSV, 30 rows | ~320 | ~447 | 40% bigger |
+| CSV, 30 rows | ~320 | ~320 | passed through unchanged |
 
-CSV is already compact, and a Markdown table adds a pipe between every cell. If
-you're sending CSV to save tokens, send it as is.
+CSV is already compact. As a Markdown table this one came to about 447 tokens,
+40% bigger, because a table adds a pipe between every cell, so winnow returns
+CSV exactly as it was.
 
 ## What the tests check
 
@@ -109,7 +110,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | ----- | ---- |
 | HTML keeps headings, emphasis, links and lists, and drops scripts and styles | `test_html_to_markdown_strips_bloat_and_keeps_content`, `test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code` |
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
-| CSV becomes a table, and long tables are cut off with a note | `test_csv_to_markdown_table`, `test_csv_to_markdown_empty_truncation_and_tsv` |
+| CSV passes through unchanged, line endings included | `test_csv_passes_through_unchanged` |
 | JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
 | The savings table | `test_savings_table_in_readme` |
