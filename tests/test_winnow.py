@@ -248,6 +248,15 @@ def test_convert_file_dispatch_and_unsupported():
     except ValueError as e:
         raised = "dependency-free" in str(e) or "out of scope" in str(e)
     check("unsupported format (.pdf) raises a helpful error", raised)
+    png = os.path.join(d, "x.png")
+    open(png, "wb").write(b"\x89PNG\r\n\x1a\n")
+    try:
+        convert.convert_file(png)
+        message = ""
+    except ValueError as e:
+        message = str(e)
+    check("an image (.png) is refused with a message that names OCR",
+          "image OCR" in message)
 
 
 # --------------------------------------------------------------------------
@@ -321,11 +330,20 @@ def test_mcp_tools_list():
     s = WinnowServer()
     resp = s.handle({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     names = {t["name"] for t in resp["result"]["tools"]}
-    check("tools/list advertises all four tools",
-          {"compact_document", "compact_text", "scan_for_injection",
-           "estimate_tokens"} <= names)
+    check("tools/list advertises the four tools and nothing else",
+          names == {"compact_document", "compact_text", "scan_for_injection",
+                    "estimate_tokens"})
     check("each tool has an inputSchema",
           all("inputSchema" in t for t in resp["result"]["tools"]))
+    # The README's tools table: each tool's arguments, and which are required.
+    arguments = {t["name"]: (sorted(t["inputSchema"].get("properties", {})),
+                             sorted(t["inputSchema"].get("required", [])))
+                 for t in resp["result"]["tools"]}
+    check("the arguments match the README's tools table",
+          arguments == {"compact_document": (["path"], ["path"]),
+                        "compact_text": (["format", "text"], ["text"]),
+                        "scan_for_injection": (["path", "text"], []),
+                        "estimate_tokens": (["text"], ["text"])})
 
 
 def test_mcp_tools_call_compact_text():
@@ -985,6 +1003,8 @@ def test_conformance_initialize_negotiates_the_version():
     # answer with the same one; otherwise it must answer with a version it
     # does implement (the newest), and the client decides whether to go on.
     from winnow.server import SUPPORTED_VERSIONS, PROTOCOL_VERSION
+    check("winnow speaks MCP 2025-06-18 and 2024-11-05, newest first, as the README says",
+          SUPPORTED_VERSIONS == ("2025-06-18", "2024-11-05"))
     s = WinnowServer()
     for v in SUPPORTED_VERSIONS:
         r = s.handle(_req("initialize", {"protocolVersion": v, "capabilities": {},
