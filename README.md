@@ -171,26 +171,36 @@ Every claim above has a test in `tests/test_winnow.py`:
 
 ## What's inside
 
-- `server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over stdio, built
-  from scratch. Message handling is a pure function, so tests call it without
-  pipes.
-- `convert.py`: the converters. DOCX is read straight out of the zip with
-  `zipfile` and `ElementTree`, HTML with `html.parser`.
-- `scan.py`: the injection heuristics (override, hijack, exfiltration,
-  secrecy phrases, `<IMPORTANT>`-style tags, lookalike letters, plus zero-width,
-  tag, control and bidirectional characters).
-- `confusables.py`: Unicode TR39 confusable skeletons and mixed-script
-  detection, on four Unicode 18.0.0 files vendored unmodified in
+- `winnow/server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over
+  stdio, built from scratch. Message handling is a pure function, so tests
+  call it without pipes.
+- `winnow/convert.py`: the converters. DOCX is read straight out of the zip
+  with `zipfile` and `ElementTree`, HTML with `html.parser`.
+- `winnow/scan.py`: the injection heuristics (override, hijack,
+  exfiltration and secrecy phrases, `<IMPORTANT>`-style tags, lookalike
+  letters, plus zero-width, tag, control and bidirectional characters).
+- `winnow/confusables.py`: Unicode TR39 confusable skeletons and
+  mixed-script detection, on four Unicode 18.0.0 files vendored unmodified in
   `winnow/data` (sources and sha256 sums in the module and the tests,
   license in `winnow/data/UNICODE-LICENSE.txt`).
-- `pins.py`: pins each approved tool definition by its sha256 and flags
-  changed, new and lookalike-named tools on later listings, with a small
-  command line.
-- `estimate.py`: the token estimator.
+- `winnow/pins.py`: pins each approved tool definition by its sha256 and
+  flags changed, new and lookalike-named tools on later listings, with a
+  small command line.
+- `winnow/estimate.py`: the token estimator.
+- `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
+  own file.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
   prints the tables in `docs/scanner-rates.md`.
 - `experiments/benign_tools.json`: 222 benign tool definitions in 16
   languages, for the false-positive rate.
+- `docs/concepts/mcp.md`: MCP from scratch, using this server as the
+  example. `docs/test-fixture.md`: what the fixture serves and what it
+  doesn't. `docs/scanner-rates.md`: the scanner's detection and
+  false-positive rates.
+- `tests/test_winnow.py`: every test the claims table names, and more; runs
+  with or without pytest.
+- `claude_desktop_config.example.json`: the client config shown above.
+  `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 
 ## Limitations
 
