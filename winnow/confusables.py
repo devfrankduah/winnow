@@ -33,7 +33,8 @@ Where this differs from TR39, as its conformance clauses ask:
   reordering only changes strings that contain right-to-left characters.
 - NFD comes from Python's unicodedata, which can be older than 18.0.0
   (Python 3.11 ships Unicode 14.0). A character newer than that is left
-  undecomposed.
+  undecomposed, and mixed_script_words() reads it as a non-letter that ends
+  a word.
 - Mixed-number detection (TR39 section 5.3) isn't done.
 """
 
@@ -178,13 +179,15 @@ def script_names(text: str) -> list:
 
 
 def _words(token, offset):
-    """(word, index) for each run of letters, marks and digits in token."""
+    """(word, index) for each run of letters, marks and digits in token. A
+    default-ignorable character (a zero-width space, a soft hyphen) draws
+    nothing, so it doesn't end a word."""
     start = None
     for i, ch in enumerate(token + " "):
         if ch != " " and unicodedata.category(ch)[0] in "LMN":
             if start is None:
                 start = i
-        elif start is not None:
+        elif start is not None and (ch == " " or not _is_default_ignorable(ch)):
             yield token[start:i], offset + start
             start = None
 
@@ -192,7 +195,8 @@ def _words(token, offset):
 def mixed_script_words(text: str) -> list:
     """(word, index) for every word that fails the script part of TR39's
     Highly Restrictive level. A word is a run of letters, marks and digits, so
-    "Ignore_all" is two words and a zero-width space splits one."""
+    "Ignore_all" is two words, and invisible characters inside one don't split
+    it."""
     found = []
     if text.isascii():
         return found
