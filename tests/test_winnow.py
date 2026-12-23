@@ -8,6 +8,7 @@ CATCH attacks and NOT cry wolf on clean text), and the MCP JSON-RPC protocol,
 both via the pure handler and via a live subprocess speaking over stdin/stdout.
 """
 
+import hashlib
 import io
 import json
 import os
@@ -715,6 +716,28 @@ def test_scan_lets_subdivision_flags_through():
     found = _tag_findings(mixed)
     check("only the stray tags are counted next to a flag",
           len(found) == 1 and f"contains {len(_CANARY)} " in found[0]["label"])
+
+
+_UNICODE_DATA_SHA256 = {
+    "confusables.txt": "6ed3ee967c9dfdf6677d563c9985182fbc50a2efb7d6059cd57b2e2ce18f5b92",
+    "Scripts.txt": "0071fd81b6aeae25f6e8bce8efec3066a6476a91b49bdb2f52dc76e817862a6a",
+    "ScriptExtensions.txt": "5c9d34a922f687726f2a8bcf57d49f905987e51f1b21b58c95a00fbe255cec23",
+    "PropertyValueAliases.txt": "06c4c8eaf7b0bf34abe73b113da1215bd784ac254d4c223600b90267caa4bbbd",
+    "UNICODE-LICENSE.txt": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+}
+
+
+def test_unicode_data_is_the_pinned_18_0_0_release():
+    data = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "winnow", "data")
+    for name, digest in _UNICODE_DATA_SHA256.items():
+        with open(os.path.join(data, name), "rb") as f:
+            raw = f.read()
+        check(f"{name} is byte for byte the copy downloaded from unicode.org",
+              hashlib.sha256(raw).hexdigest() == digest)
+        if name != "UNICODE-LICENSE.txt":
+            check(f"{name} says it is version 18.0.0",
+                  b"18.0.0" in raw[:400])
 
 
 def test_scan_injection_patterns_and_severities():

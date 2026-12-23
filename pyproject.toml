@@ -10,3 +10,6 @@ winnow = "winnow.server:main"
 
 [tool.setuptools]
 packages = ["winnow"]
+
+[tool.setuptools.package-data]
+winnow = ["data/*.txt"]   # the pinned Unicode data confusables.py reads
