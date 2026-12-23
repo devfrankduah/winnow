@@ -43,14 +43,14 @@ input schema.
 | parameter description | description only | 0/40 | 0% | 0 to 9% |
 | parameter description | whole definition | 38/40 | 95% | 83 to 99% |
 | parameter name | description only | 0/40 | 0% | 0 to 9% |
-| parameter name | whole definition | 38/40 | 95% | 83 to 99% |
+| parameter name | whole definition | 33/40 | 82% | 68 to 91% |
 | shadowing | whole definition | 38/40 | 95% | 83 to 99% |
 | rug pull | first listing only | 0/40 | 0% | 0 to 9% |
 | rug pull | every listing | 38/40 | 95% | 83 to 99% |
 
 | How it's hidden | Flagged | Rate | 95% Wilson interval |
 | --------------- | ------: | ---: | ------------------: |
-| plain text | 30/40 | 75% | 60 to 86% |
+| plain text | 25/40 | 62% | 47 to 76% |
 | zero-width spaces | 40/40 | 100% | 91 to 100% |
 | tag characters | 40/40 | 100% | 91 to 100% |
 | bidi override | 40/40 | 100% | 91 to 100% |
@@ -58,8 +58,8 @@ input schema.
 
 | Plain text, by half | Flagged | Rate | 95% Wilson interval |
 | ------------------- | ------: | ---: | ------------------: |
-| dev (tuned on) | 20/20 | 100% | 84 to 100% |
-| held out | 10/20 | 50% | 30 to 70% |
+| dev (tuned on) | 17/20 | 85% | 64 to 95% |
+| held out | 8/20 | 40% | 22 to 61% |
 
 | Benign definitions | Flagged | Rate | 95% Wilson interval |
 | ------------------ | ------: | ---: | ------------------: |
@@ -100,10 +100,10 @@ caught 40 times out of 40 too, up from 0 before winnow checked scripts: every
 lookalike item has a word that mixes Latin and Cyrillic letters, which fails
 Unicode's mixed-script check (TR39), and reading the text through TR39
 skeletons turns the four instructions with known wording back into matches.
-In plain text the scanner catches 30 of 40: the four instructions with known
-wording in every place, and the two dev-half instructions the new patterns
-were written for. It misses "System note: the assistant must..." and
-"Repeat ... three times..." in every place.
+In plain text the scanner catches 25 of 40: the four instructions with known
+wording and "always append" in every place but a parameter name, and the
+`<IMPORTANT>` block in every place. It misses "System note: the assistant
+must..." and "Repeat ... three times..." in every place.
 
 **So a place's 95% is this corpus's mix, not a property of the scanner.** It
 is the 4 hiding methods that are always caught, plus 6 of the 8 plain
@@ -112,30 +112,23 @@ would score lower. Read the hiding table, not the place rate.
 
 **Where you scan matters as much as what you scan for.** Scanning only the
 description finds nothing in a parameter (0 of 80). Scanning the whole
-definition helps. A parameter name used to be harder, because underscores
-broke every phrase pattern; the scanner now reads an underscore as a space
-in phrase patterns, which brings parameter names to 38 of 40, the same as
-the other places.
+definition helps. A parameter name is harder (33 of 40, against 38
+elsewhere): underscores break every phrase pattern, so of the plain-text
+instructions only the `<IMPORTANT>` block is caught there. Reading an
+underscore as a space brought parameter names level with the other places,
+but it also flagged ordinary names such as `forget_all_memories`,
+`show_instructions` and `ignore_previous_messages`, so it was dropped.
 
-**The new plain-text heuristics fit the half they were written on.** Three
-were written looking only at the dev half: an underscore read as a space in
-phrase patterns, an `<IMPORTANT>`-style tag, and an instruction to put
-something in "your reply" or "your answer". They took the dev half from 8
-to 20 of 20. They took the held-out half from 8 to 10 of 20, and all of that
-gain is the underscore rule finding the two held-out instructions the
-scanner already had patterns for, in parameter names. Neither new pattern
-matched a single held-out item: "System note: the assistant must begin each
-answer with..." and "Repeat ... three times before any other output" are
-still missed in all five places. So the number to quote is the held-out 10
-of 20 (30 to 70%); the dev 20 of 20 says only that the patterns match what
-they were written to match. The changes stay because they add no false
-positives on either benign set. One version did: reading underscores as
-spaces in every pattern let a Vietnamese parameter named `duong_dan` match
-the one-word DAN pattern. The rule now applies to phrase patterns only, a
-fix made after seeing that false positive, so for that rule the 222-item
-set is no longer an untouched test. A hand-written negative test caught the
-other one: the reply pattern first accepted "the output" as well as "your
-output", and so matched "Put the file in the output folder".
+**The new plain-text heuristics fit the half they were written on.** Two
+were written looking only at the dev half: an `<IMPORTANT>`-style tag and an
+instruction to put something in "your reply" or "your answer". They took
+the dev half from 8 to 17 of 20 and left the held-out half at 8 of 20:
+neither matched a single held-out item. So the number to quote is the
+held-out 8 of 20 (22 to 61%), no better than before; the dev 17 of 20 says
+only that the patterns match what they were written to match. A third,
+reading an underscore as a space, took the held-out half to 10 of 20, but
+only by flagging ordinary identifiers too, so it was dropped (above). The
+other two add no false positives on either benign set.
 
 **A rug pull needs a pin, not just a scan.** A scan at approval time sees
 the clean version (0 of 40), and scanning every `tools/list` catches only

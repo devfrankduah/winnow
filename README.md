@@ -88,8 +88,9 @@ catches them. The only payload is a canary string. It's off by default;
 [docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
 doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions: it catches every one hidden with
-invisible characters or lookalike letters, and 30 of the 40 in plain text,
-though only 10 of the 20 in the half its newest patterns weren't written on.
+invisible characters or lookalike letters, and 25 of the 40 in plain text,
+though only 8 of the 20 in the half its newest patterns weren't written on,
+no more than before.
 On 222 benign definitions in 16 languages it flags 3, each for a Greek
 letter in a Latin word, like "μs" written with a Greek mu.
 
@@ -159,7 +160,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Pins catch the fixture's rug pull, name the field that changed, and scan its new version; approving it again clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and the pin file is written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
-| Phrase patterns read an underscore as a space, so they match parameter names, and one-word patterns don't match pieces of identifiers | `test_scan_reads_underscores_as_spaces_in_phrases_only` |
+| Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags and instructions to put something in "your reply" are flagged, and ordinary usage notes aren't | `test_scan_flags_emphasis_tags_and_reply_steering` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
