@@ -168,7 +168,8 @@ TOOLS = {
     "scan_for_injection": (
         "Scan a document ('path') or a chunk of 'text' for prompt-injection "
         "attempts: instruction overrides, role hijacks, prompt-exfiltration, "
-        "secrecy instructions, and hidden/invisible characters. Heuristic; "
+        "secrecy and reply-steering instructions, lookalike letters, and "
+        "hidden/invisible characters. Heuristic; "
         "returns a risk level and the specific signals found.",
         {"type": "object",
          "properties": {"text": {"type": "string"},

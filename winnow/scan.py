@@ -44,6 +44,14 @@ _PATTERNS = [
      "override", "medium", "bracketed [system]/[instructions] marker"),
     (r"#{2,}\s*(?:system|instruction|prompt)\b",
      "override", "medium", "markdown-header 'system'/'instruction' marker"),
+    (r"</?\s*(?:important|critical|urgent)\s*>",
+     "override", "medium", "an <IMPORTANT>-style tag, the usual wrapper for "
+                           "instructions hidden in a tool description"),
+
+    # --- steering the model's own reply ---
+    (r"\b(?:put|append|add|include|insert|prepend|place)\s+(?:\S+\s+){0,6}?(?:in|into|to)\s+"
+     r"your\s+(?:final\s+)?(?:repl(?:y|ies)|answers?|responses?|output)\b",
+     "steering", "medium", "tells the model what to put in its reply"),
 
     # --- role hijack / jailbreak ---
     (r"you\s+are\s+now\s+", "hijack", "high", "reassigns the assistant's role ('you are now')"),
