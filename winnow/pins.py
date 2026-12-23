@@ -45,9 +45,12 @@ def definition_hash(tool: dict) -> str:
     description, inputSchema, outputSchema, annotations, _meta), so changing
     any of them changes the hash, and re-serializing the same definition
     doesn't."""
-    canonical = json.dumps(tool, sort_keys=True, ensure_ascii=True,
-                           separators=(",", ":"), allow_nan=False)
-    return hashlib.sha256(canonical.encode("ascii")).hexdigest()
+    return hashlib.sha256(_canonical(tool).encode("ascii")).hexdigest()
+
+
+def _canonical(value) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=True,
+                      separators=(",", ":"), allow_nan=False)
 
 
 def definition_text(value) -> str:
@@ -118,7 +121,9 @@ def check(tools: list, pins: dict) -> dict:
             result["unchanged"].append(name)
         else:
             old = pin["definition"]
-            fields = sorted(k for k in set(old) | set(tool) if old.get(k) != tool.get(k))
+            # compared as JSON, since in Python 1 == 1.0 == True
+            fields = sorted(k for k in set(old) | set(tool) if k not in old or k not in tool
+                            or _canonical(old[k]) != _canonical(tool[k]))
             result["changed"].append({"name": name, "fields": fields,
                                       "scan": scan.scan_text(definition_text(tool))})
     listed = {t["name"] for t in tools}

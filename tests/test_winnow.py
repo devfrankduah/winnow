@@ -1501,6 +1501,18 @@ def test_pins_file_holds_any_definition_json_allows():
               checked.returncode == 1 and "NEW new\\ud800: needs approval" in checked.stdout)
 
 
+def test_pins_name_a_field_that_changed_only_in_type():
+    tool = {"name": "t", "inputSchema": {"type": "object", "properties": {
+        "n": {"type": "integer", "default": 1}}}}
+    flipped = json.loads(json.dumps(tool))
+    flipped["inputSchema"]["properties"]["n"]["default"] = True
+    unset = dict(tool, description=None)
+    approved = pins.approve([tool])
+    check("a default that goes from 1 to true, or a field that appears as null, is named",
+          [c["fields"] for c in pins.check([flipped], approved)["changed"]] == [["inputSchema"]]
+          and [c["fields"] for c in pins.check([unset], approved)["changed"]] == [["description"]])
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]
