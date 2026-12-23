@@ -1277,6 +1277,26 @@ def test_fixture_payloads_only_ask_for_the_canary():
               and "test fixture" in r["result"]["content"][0]["text"])
 
 
+def test_readme_scanner_numbers_match_the_measurement():
+    from experiments import scanner_rates as rates
+    _, hiding, _ = rates.measure()
+    held = sum(rates.flagged_whole(d) for _, d in rates.plain_text_items(rates.HELD_OUT))
+    benign = rates.benign_set_rates()[-1][1]
+    before = {label: "none" if k == 0 else str(k) for label, k in rates.BEFORE.items()}
+    readme_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                               "README.md")
+    with open(readme_path, encoding="utf-8") as f:
+        readme = " ".join(f.read().split())
+    for claim in (f"all {hiding['lookalike letters'][0]} with lookalike letters "
+                  f"({before['lookalike letters']} before)",
+                  f"{hiding['plain text'][0]} of the 40 in plain text ({before['plain text']} before)",
+                  f"only {held} of the 20 in the half its newest pattern wasn't written on, "
+                  f"the same as before",
+                  f"flags {benign} ({before['all']} before)"):
+        check(f"the README says {claim!r}", claim in readme)
+    check("the held-out count really is the same as before", held == rates.BEFORE["held out"])
+
+
 def test_scanner_rates_doc_matches_the_measurement():
     from experiments import scanner_rates as rates
     items = rates.corpus()
