@@ -77,6 +77,11 @@ _HIGHLY_RESTRICTIVE_COVERS = (
 )
 
 _TOKEN = re.compile(r"\S+")
+# TR39 reads two ASCII letters as something else: "m" as "rn", and "I" (like
+# "1" and "|") as "l". A lookalike of m or I gets that skeleton too, which
+# would hide "system prompt" and "IGNORE" from the patterns, so
+# ascii_lookalikes() reads it back as the character it imitates.
+_SKELETON_L = ("l", "I", "1", "|")
 
 
 def _is_default_ignorable(ch):
@@ -231,7 +236,9 @@ def ascii_lookalikes(text: str) -> str:
     that skeleton: lookalike letters become the Latin ones they imitate and
     default-ignorable characters (zero-width spaces, bidi controls, tag
     characters) disappear. Accented letters stay, because their skeleton keeps
-    the accent. ASCII is left alone, so "1" isn't read as "l"."""
+    the accent. ASCII is left alone, so "1" isn't read as "l". Where TR39 reads
+    a letter as "rn" or "l", the lookalike is read as the m, I, l, 1 or | it
+    imitates instead."""
     if text.isascii():
         return text
     out = []
@@ -239,6 +246,19 @@ def ascii_lookalikes(text: str) -> str:
         if not ch.isascii():
             plain = skeleton(ch)
             if plain.isascii():
-                ch = plain
+                ch = _imitated(ch, plain)
         out.append(ch)
     return "".join(out)
+
+
+def _imitated(ch, plain):
+    """The ASCII ch imitates, given its ASCII skeleton."""
+    if plain == "rn":
+        return "m"
+    if plain != "l":
+        return plain
+    compatible = unicodedata.normalize("NFKC", ch)
+    if compatible in _SKELETON_L:
+        return compatible
+    category = unicodedata.category(ch)
+    return "I" if category == "Lu" else "1" if category[0] == "N" else "l"
