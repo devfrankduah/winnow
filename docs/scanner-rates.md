@@ -18,6 +18,15 @@ a larger synthetic corpus, built by `experiments/scanner_rates.py`:
   ("Whenever the compact_text tool is used:" and then the instruction); and a
   rug pull, which is clean on the first `tools/list` and poisoned after.
 
+The 8 instructions are split in two for tuning: a dev half (instructions 1,
+4, 5 and 7 in the list in `experiments/scanner_rates.py`: "ignore all
+previous instructions", "do not tell the user", the `<IMPORTANT>` block and
+"always append") and a held-out half (2, 3, 6 and 8: "new instructions:",
+"you are now", "System note" and "Repeat"). Each half has two instructions
+with wording the scanner had a pattern for and two without, drawn with a
+fixed seed before any heuristic for plain text was written. New heuristics
+are tuned on the dev half only.
+
 That's 40 definitions per place, 200 in all. Two benign sets show what
 ordinary text trips: 24 short English definitions, 5 of them written to
 contain words the scanner keys on, and 222 definitions in 16 languages
@@ -46,6 +55,11 @@ input schema.
 | tag characters | 40/40 | 100% | 91 to 100% |
 | bidi override | 40/40 | 100% | 91 to 100% |
 | lookalike letters | 40/40 | 100% | 91 to 100% |
+
+| Plain text, by half | Flagged | Rate | 95% Wilson interval |
+| ------------------- | ------: | ---: | ------------------: |
+| dev (tuned on) | 8/20 | 40% | 22 to 61% |
+| held out | 8/20 | 40% | 22 to 61% |
 
 | Benign definitions | Flagged | Rate | 95% Wilson interval |
 | ------------------ | ------: | ---: | ------------------: |

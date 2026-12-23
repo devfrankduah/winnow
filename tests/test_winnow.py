@@ -1246,6 +1246,13 @@ def test_scanner_rates_doc_matches_the_measurement():
           not any(c in text for c in "\u200b\u200c\u200d\u2060\ufeff\u202a\u202b\u202c\u202d\u202e"
                                      "\u2066\u2067\u2068\u2069")
           and not any(0xE0000 <= ord(c) <= 0xE007F for c in text))
+    import random
+    rng = random.Random(20261222)
+    check("the dev and held-out halves are the seeded draw, two known and two novel "
+          "instructions each, and split all eight",
+          rates.DEV == tuple(sorted(rng.sample([0, 1, 2, 3], 2) + rng.sample([4, 5, 6, 7], 2)))
+          and sorted(rates.DEV + rates.HELD_OUT) == list(range(8))
+          and len(rates.plain_text_items(rates.DEV)) == 20)
     lo, hi = rates.wilson_interval(0, 40)
     check("Wilson upper bound for 0 of 40 is z^2 / (n + z^2), about 8.8%",
           lo == 0.0 and abs(hi - 1.959964 ** 2 / (40 + 1.959964 ** 2)) < 1e-12)
