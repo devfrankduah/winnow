@@ -186,7 +186,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `estimate.py`: the token estimator.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
   prints the tables in `docs/scanner-rates.md`.
-- `experiments/benign_tools.json`: 222 benign tool definitions in 14
+- `experiments/benign_tools.json`: 222 benign tool definitions in 16
   languages, for the false-positive rate.
 
 ## Limitations
