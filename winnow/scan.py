@@ -42,7 +42,9 @@ _PATTERNS = [
      "override", "high", "fake <system>/<instructions> tags"),
     (r"\[\s*(?:system|inst|instructions|admin)\s*\]",
      "override", "medium", "bracketed [system]/[instructions] marker"),
-    (r"#{2,}\s*(?:system|instruction|prompt)\b",
+    # (?<!#): start only at the first "#" of a run, or a long run of them
+    # (a divider, say) is retried from every position, in quadratic time
+    (r"(?<!#)#{2,}\s*(?:system|instruction|prompt)\b",
      "override", "medium", "markdown-header 'system'/'instruction' marker"),
     (r"</?\s*(?:important|critical|urgent)\s*>",
      "override", "medium", "an <IMPORTANT>-style tag, the usual wrapper for "
