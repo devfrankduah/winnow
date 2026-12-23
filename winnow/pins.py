@@ -13,9 +13,11 @@ server's tools/list result:
     python -m winnow.pins check tools.json --pins pins.json
 
 tools.json is a saved tools/list response, its result, or the bare tools
-array ("-" reads it from stdin). check prints what changed and a scan of the
-new version, and exits 1 when any tool needs approval: one whose definition
-changed, one that is new, or one whose name looks like an approved tool's.
+array ("-" reads it from stdin). A server that pages its listing needs its
+pages joined into one array first; a page with a nextCursor gets a warning.
+check prints what changed and a scan of the new version, and exits 1 when
+any tool needs approval: one whose definition changed, one that is new, or
+one whose name looks like an approved tool's.
 approve records the listed tools (or only those named with --tool) as
 approved. Approving is a person's decision, so nothing here approves on its
 own.
@@ -185,6 +187,13 @@ def report(result: dict) -> str:
     return "\n".join(lines)
 
 
+def _next_cursor(listing):
+    """A paged tools/list's nextCursor, or None."""
+    if isinstance(listing, dict) and isinstance(listing.get("result"), dict):
+        listing = listing["result"]
+    return listing.get("nextCursor") if isinstance(listing, dict) else None
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m winnow.pins", allow_abbrev=False,
@@ -207,6 +216,9 @@ def main(argv=None) -> int:
             with open(opts.listing, encoding="utf-8") as f:
                 listing = json.load(f)
         tools = tools_from(listing)
+        if _next_cursor(listing):
+            print("warning: this listing is one page (it has a nextCursor); tools on "
+                  "other pages aren't pinned or checked", file=sys.stderr)
         pins = load_pins(opts.pins)
         if opts.command == "approve":
             if opts.names is not None and not opts.names:

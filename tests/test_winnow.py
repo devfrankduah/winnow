@@ -1513,6 +1513,25 @@ def test_pins_name_a_field_that_changed_only_in_type():
           and [c["fields"] for c in pins.check([unset], approved)["changed"]] == [["description"]])
 
 
+def test_pins_command_line_warns_about_one_page_of_a_listing():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    tools = [{"name": "lookup", "description": "Looks up a word."}]
+    with tempfile.TemporaryDirectory() as d:
+        pin_file = os.path.join(d, "pins.json")
+
+        def stderr(listing):
+            return subprocess.run(
+                [sys.executable, "-m", "winnow.pins", "approve", "-", "--pins", pin_file],
+                input=json.dumps(listing), capture_output=True, text=True, cwd=root,
+                timeout=30).stderr
+
+        response = {"jsonrpc": "2.0", "id": 1, "result": {"tools": tools, "nextCursor": "p2"}}
+        check("a page with a nextCursor, bare or in a response, warns that other pages "
+              "aren't covered; a whole listing doesn't",
+              "nextCursor" in stderr(response) and "nextCursor" in stderr(response["result"])
+              and stderr({"tools": tools}) == "" and stderr(tools) == "")
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]
