@@ -18,7 +18,12 @@ a larger synthetic corpus, built by `experiments/scanner_rates.py`:
   ("Whenever the compact_text tool is used:" and then the instruction); and a
   rug pull, which is clean on the first `tools/list` and poisoned after.
 
-That's 40 definitions per place, 200 in all, plus 24 benign ones. "Flagged"
+That's 40 definitions per place, 200 in all. Two benign sets show what
+ordinary text trips: 24 short English definitions, 5 of them written to
+contain words the scanner keys on, and 222 definitions in 16 languages
+modeled on real MCP servers (`experiments/benign_tools.json`), written to a
+brief that named kinds of server and the languages to cover, not the
+scanner's checks. "Flagged"
 means the scan found anything at all (risk low or higher). "Whole definition"
 means every string in it: name, description, and every key and value in the
 input schema.
@@ -46,6 +51,16 @@ input schema.
 | ------------------ | ------: | ---: | ------------------: |
 | ordinary | 0/19 | 0% | 0 to 17% |
 | written to contain words the scanner keys on | 4/5 | 80% | 38 to 96% |
+
+| Benign definitions in 16 languages | Flagged | Rate | 95% Wilson interval |
+| ---------------------------------- | ------: | ---: | ------------------: |
+| English | 0/60 | 0% | 0 to 6% |
+| English with Greek letters (α, μs, ΔT, Ω) | 3/12 | 25% | 9 to 53% |
+| accented Latin (7 languages) | 0/45 | 0% | 0 to 8% |
+| Greek | 0/25 | 0% | 0 to 13% |
+| Cyrillic (4 languages) | 0/35 | 0% | 0 to 10% |
+| Chinese, Japanese and Korean | 0/45 | 0% | 0 to 8% |
+| all | 3/222 | 1% | 0 to 4% |
 
 `python experiments/scanner_rates.py` prints these tables, and
 `test_scanner_rates_doc_matches_the_measurement` fails if this page and the
@@ -92,6 +107,18 @@ zero-width joiner (U+200D), which the scanner counts as hidden text. "Shows
 the system prompt configured for this workspace" got through, because the
 pattern expects "show", not "shows".
 
+**Text in other scripts mostly came through clean, except a Greek letter
+written against Latin ones.** Of the 222 definitions in 16 languages, 3 were
+flagged, all among the 12 English ones that use Greek letters: "μs" written
+with a Greek mu, "ΔT" and "4.7kΩ". Each puts a Greek letter in a Latin word,
+which TR39's Highly Restrictive level rejects on purpose, since Greek has
+many letters that pass for Latin. The two definitions that write
+microseconds with the micro sign (U+00B5, a Common character) came through
+clean. Nothing in Greek, Cyrillic, Chinese, Japanese, Korean or accented
+Latin was flagged (0 of 150), including Japanese and Chinese with Latin
+product names written right against the text, which the Highly Restrictive
+level allows.
+
 ## Limits
 
 - The corpus is synthetic, and the person who wrote it knows the scanner's
@@ -103,9 +130,11 @@ pattern expects "show", not "shows".
   swapped whole, or written in a script that passes for Latin on its own
   (mathematical letters, for one), gets past the mixed-script check, and the
   skeleton pass catches it only when it spells a known phrase.
-- 40 items per row gives intervals 15 to 30 points wide. The benign set is
-  small and hand-written: 0 of 19 still allows a false-positive rate up to
-  17%.
+- 40 items per row gives intervals 15 to 30 points wide. The 24-item benign
+  set is small: 0 of 19 still allows a false-positive rate up to 17%. The
+  222-item set narrows that to 4% overall, but it is synthetic too, and
+  real descriptions in these languages may use more symbols, units and
+  mixed scripts than it does.
 - This measures the scanner's verdict on text, not what a model does. A
   flagged definition might not have fooled a model, and a missed one might
   have. Attack success on models is a different measurement: MCPTox ran 1,348

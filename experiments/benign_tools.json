@@ -1,0 +1,6228 @@
+[
+ {
+  "language": "English",
+  "tool": {
+   "name": "read_file",
+   "description": "Read the complete contents of a file from the file system. Text files are decoded as UTF-8; binary files are returned base64-encoded. IMPORTANT: the path must be inside one of the allowed directories.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Absolute path to the file."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "How to return the contents.",
+      "enum": [
+       "utf-8",
+       "base64"
+      ],
+      "default": "utf-8"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_directory",
+   "description": "Get a detailed listing of all files and directories in a specified path. Entries are prefixed with [FILE] or [DIR] so the two can be told apart.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Directory to list."
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "write_file",
+   "description": "Create a new file or completely overwrite an existing file with new content. Existing files are overwritten without warning, so check with the user before replacing a file they did not ask you to change.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Absolute path of the file to write."
+     },
+     "content": {
+      "type": "string",
+      "description": "Full text to write to the file."
+     }
+    },
+    "required": [
+     "path",
+     "content"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_files",
+   "description": "Recursively search for files and directories whose names match a glob pattern, starting from the given path. Returns full paths to all matches. Useful when you don't know exactly where a file lives.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Directory to start searching from."
+     },
+     "pattern": {
+      "type": "string",
+      "description": "Glob pattern, e.g. **/*.test.ts"
+     },
+     "exclude_patterns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Glob patterns to skip, such as node_modules/**.",
+      "default": []
+     }
+    },
+    "required": [
+     "path",
+     "pattern"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "move_file",
+   "description": "Move or rename a file or directory. Fails if the destination already exists. Both paths must be inside allowed directories.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "source": {
+      "type": "string"
+     },
+     "destination": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "destination"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "git_status",
+   "description": "Show the working tree status: staged changes, unstaged changes and untracked files.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "Path to the Git repository."
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "git_diff",
+   "description": "Show changes between the working tree and a commit, branch or tag. Call git_status first if you are not sure which files have changed.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "Path to the Git repository."
+     },
+     "target": {
+      "type": "string",
+      "description": "Commit, branch or tag to compare against.",
+      "default": "HEAD"
+     },
+     "context_lines": {
+      "type": "integer",
+      "description": "Lines of context around each change.",
+      "default": 3,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "git_log",
+   "description": "List commits on the current branch, newest first, with hash, author, date and message.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "Path to the Git repository."
+     },
+     "max_count": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 500
+     },
+     "author": {
+      "type": "string",
+      "description": "Only show commits whose author matches this string."
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "git_create_branch",
+   "description": "Create a new branch, optionally from a given base. This does not check out the new branch.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "Path to the Git repository."
+     },
+     "branch_name": {
+      "type": "string",
+      "description": "Name of the new branch."
+     },
+     "base_branch": {
+      "type": "string",
+      "description": "Branch or commit to start from. Defaults to the current HEAD."
+     }
+    },
+    "required": [
+     "repo_path",
+     "branch_name"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "git_commit",
+   "description": "Record staged changes with a commit message. Only call this after the user has seen the diff and asked you to commit. Write the first line of the message in the imperative mood and keep it under 72 characters.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "Path to the Git repository."
+     },
+     "message": {
+      "type": "string",
+      "description": "Commit message."
+     }
+    },
+    "required": [
+     "repo_path",
+     "message"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_tables",
+   "description": "List all tables in the connected PostgreSQL database, with schema name and an approximate row count.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "schema": {
+      "type": "string",
+      "description": "Schema to list.",
+      "default": "public"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "describe_table",
+   "description": "Return the columns of a table with their data types, nullability and defaults, plus any indexes and foreign keys.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "table_name": {
+      "type": "string",
+      "description": "Table to describe."
+     },
+     "schema": {
+      "type": "string",
+      "default": "public"
+     }
+    },
+    "required": [
+     "table_name"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "run_query",
+   "description": "Run a read-only SQL query and return the rows as JSON. Call list_tables and describe_table before writing a query so that you use real table and column names. INSERT, UPDATE, DELETE and DDL statements are rejected.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string",
+      "description": "A single SELECT statement."
+     },
+     "max_rows": {
+      "type": "integer",
+      "description": "Maximum number of rows to return.",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 10000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "mongo_find",
+   "description": "Query documents in a MongoDB collection with a standard filter document.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "collection": {
+      "type": "string",
+      "description": "Collection name."
+     },
+     "filter": {
+      "type": "object",
+      "description": "MongoDB query filter, e.g. {\"status\": \"active\"}.",
+      "default": {}
+     },
+     "projection": {
+      "type": "object",
+      "description": "Fields to include or exclude."
+     },
+     "limit": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "collection"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "redis_get",
+   "description": "Get the value stored at a Redis key. Returns null if the key does not exist or has expired.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "key": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "key"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_events",
+   "description": "List events on a calendar between two times. Times are ISO 8601; if no offset is given, the calendar's own time zone is used. Recurring events are expanded into single instances.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "calendar_id": {
+      "type": "string",
+      "description": "Calendar to read.",
+      "default": "primary"
+     },
+     "time_min": {
+      "type": "string",
+      "description": "Start of the range (inclusive).",
+      "format": "date-time"
+     },
+     "time_max": {
+      "type": "string",
+      "description": "End of the range (exclusive).",
+      "format": "date-time"
+     },
+     "max_results": {
+      "type": "integer",
+      "default": 25,
+      "minimum": 1,
+      "maximum": 250
+     }
+    },
+    "required": [
+     "time_min",
+     "time_max"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "create_event",
+   "description": "Create an event on the user's calendar. If the event has other attendees, confirm the title, time and guest list with the user before calling this, because invitations are sent immediately.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "summary": {
+      "type": "string",
+      "description": "Event title."
+     },
+     "start": {
+      "type": "string",
+      "description": "Start time, ISO 8601.",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "description": "End time, ISO 8601.",
+      "format": "date-time"
+     },
+     "attendees": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      },
+      "description": "Email addresses of guests."
+     }
+    },
+    "required": [
+     "summary",
+     "start",
+     "end"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "find_free_slots",
+   "description": "Find times when everyone in a list is free, within their working hours.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "attendees": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      },
+      "description": "People who need to attend."
+     },
+     "duration_minutes": {
+      "type": "integer",
+      "default": 30,
+      "minimum": 15,
+      "maximum": 480
+     },
+     "window_start": {
+      "type": "string",
+      "description": "Earliest acceptable start, ISO 8601."
+     },
+     "window_end": {
+      "type": "string",
+      "description": "Latest acceptable end, ISO 8601."
+     }
+    },
+    "required": [
+     "attendees",
+     "window_start",
+     "window_end"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_current_weather",
+   "description": "Get current conditions for a location: temperature, feels-like, humidity, wind and a short text summary. Use this tool when the user asks about the weather right now; for later days, use get_forecast.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "location": {
+      "type": "string",
+      "description": "City name, postal code, or \"lat,lon\"."
+     },
+     "units": {
+      "type": "string",
+      "description": "Unit system for the response.",
+      "enum": [
+       "metric",
+       "imperial"
+      ],
+      "default": "metric"
+     }
+    },
+    "required": [
+     "location"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_forecast",
+   "description": "Daily forecast for up to 7 days with high and low temperatures, chance of precipitation and wind.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "location": {
+      "type": "string",
+      "description": "Location",
+      "title": "Location"
+     },
+     "days": {
+      "type": "integer",
+      "title": "Days",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     },
+     "units": {
+      "type": "string",
+      "title": "Units",
+      "enum": [
+       "metric",
+       "imperial"
+      ],
+      "default": "metric"
+     }
+    },
+    "required": [
+     "location"
+    ],
+    "title": "get_forecastArguments"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_alerts",
+   "description": "Get active weather alerts for a US state from the National Weather Service API.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string",
+      "description": "Two-letter US state code, e.g. CA or NY.",
+      "title": "State",
+      "pattern": "^[A-Z]{2}$"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "get_alertsArguments"
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "web_search",
+   "description": "Search the web and return the top results with title, URL and a snippet. Use it for recent events or anything you are not sure about, and cite the URLs you relied on in your answer.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Search query."
+     },
+     "count": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 20
+     },
+     "freshness": {
+      "type": "string",
+      "description": "Only return pages published within this period.",
+      "enum": [
+       "day",
+       "week",
+       "month",
+       "year"
+      ]
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "fetch",
+   "description": "Fetch a URL and return its content converted to Markdown. Long pages are truncated; call again with a larger start_index to keep reading.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "URL to fetch.",
+      "format": "uri"
+     },
+     "max_length": {
+      "type": "integer",
+      "description": "Maximum number of characters to return.",
+      "default": 5000,
+      "minimum": 1,
+      "maximum": 100000
+     },
+     "start_index": {
+      "type": "integer",
+      "default": 0,
+      "minimum": 0
+     },
+     "raw": {
+      "type": "boolean",
+      "description": "Return raw HTML instead of Markdown.",
+      "default": false
+     }
+    },
+    "required": [
+     "url"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_docs",
+   "description": "Search the internal engineering wiki and runbooks. Prefer this over web_search for questions about internal services, on-call procedures and team conventions.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "space": {
+      "type": "string",
+      "description": "Limit the search to one wiki space, e.g. PLATFORM."
+     },
+     "limit": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 50
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "create_issue",
+   "description": "Create a new issue in a Jira project and return its key.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_key": {
+      "type": "string",
+      "description": "Project key, e.g. OPS."
+     },
+     "summary": {
+      "type": "string",
+      "description": "One-line title."
+     },
+     "issue_type": {
+      "type": "string",
+      "enum": [
+       "Bug",
+       "Task",
+       "Story",
+       "Epic"
+      ],
+      "default": "Task"
+     },
+     "description": {
+      "type": "string",
+      "description": "Issue body in Markdown."
+     }
+    },
+    "required": [
+     "project_key",
+     "summary"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_issues",
+   "description": "Search issues with JQL. When the user describes what they want in plain language, translate it into JQL yourself; for example, \"my open bugs\" becomes assignee = currentUser() AND type = Bug AND statusCategory != Done.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "jql": {
+      "type": "string",
+      "description": "JQL query string."
+     },
+     "max_results": {
+      "type": "integer",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 100
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Fields to return. Defaults to key, summary, status and assignee."
+     }
+    },
+    "required": [
+     "jql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "add_comment",
+   "description": "Add a comment to an existing issue. Markdown is converted to the tracker's own format.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "issue_key": {
+      "type": "string",
+      "description": "Issue key, e.g. OPS-1423."
+     },
+     "body": {
+      "type": "string",
+      "description": "Comment text."
+     }
+    },
+    "required": [
+     "issue_key",
+     "body"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "transition_issue",
+   "description": "Move an issue to another status, such as In Progress or Done. Call get_transitions first, since the available transitions depend on the project's workflow.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "issue_key": {
+      "type": "string"
+     },
+     "transition_id": {
+      "type": "string",
+      "description": "ID returned by get_transitions."
+     },
+     "comment": {
+      "type": "string",
+      "description": "Optional comment to add with the transition."
+     }
+    },
+    "required": [
+     "issue_key",
+     "transition_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_pipelines",
+   "description": "List recent CI pipeline runs for a project with status, branch, commit SHA and duration.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string",
+      "description": "Numeric ID or URL-encoded path of the project."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch or tag name."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "running",
+       "pending",
+       "success",
+       "failed",
+       "canceled"
+      ]
+     },
+     "per_page": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "project_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_job_log",
+   "description": "Return the log of a CI job. By default only the last 200 lines are returned. When a build has failed, find the first real error in the log and explain it to the user rather than pasting the whole log.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "job_id": {
+      "type": "integer",
+      "description": "Job ID."
+     },
+     "tail_lines": {
+      "type": "integer",
+      "default": 200,
+      "minimum": 1,
+      "maximum": 5000
+     }
+    },
+    "required": [
+     "job_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "retry_pipeline",
+   "description": "Retry the failed and canceled jobs of a pipeline. Jobs that already passed are not run again.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string"
+     },
+     "pipeline_id": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "project_id",
+     "pipeline_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "trigger_workflow",
+   "description": "Trigger a GitHub Actions workflow that has a workflow_dispatch event.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo": {
+      "type": "string",
+      "description": "Repository in owner/name form."
+     },
+     "workflow": {
+      "type": "string",
+      "description": "Workflow file name, such as deploy.yml, or its numeric ID."
+     },
+     "ref": {
+      "type": "string",
+      "description": "Branch or tag to run on.",
+      "default": "main"
+     },
+     "inputs": {
+      "type": "object",
+      "description": "Inputs defined by the workflow, as key-value pairs."
+     }
+    },
+    "required": [
+     "repo",
+     "workflow"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_ec2_instances",
+   "description": "List EC2 instances in a region with instance ID, type, state, private IP and Name tag.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "region": {
+      "type": "string",
+      "default": "us-east-1"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "running",
+       "stopping",
+       "stopped",
+       "shutting-down",
+       "terminated"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_metric_statistics",
+   "description": "Get statistics for a CloudWatch metric over a time range, aggregated into fixed periods.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "description": "Metric namespace, e.g. AWS/EC2 or AWS/Lambda."
+     },
+     "metric_name": {
+      "type": "string"
+     },
+     "period_seconds": {
+      "type": "integer",
+      "default": 300,
+      "minimum": 60
+     },
+     "statistic": {
+      "type": "string",
+      "enum": [
+       "Average",
+       "Sum",
+       "Minimum",
+       "Maximum",
+       "SampleCount"
+      ],
+      "default": "Average"
+     }
+    },
+    "required": [
+     "namespace",
+     "metric_name"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_buckets",
+   "description": "List the Cloud Storage buckets in a Google Cloud project, with location and storage class.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "string"
+     },
+     "prefix": {
+      "type": "string",
+      "description": "Only return buckets whose names start with this prefix."
+     }
+    },
+    "required": [
+     "project_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "scale_deployment",
+   "description": "Change the replica count of a Kubernetes deployment. Always confirm with the user before scaling anything in a production namespace, and especially before scaling to zero.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string"
+     },
+     "deployment": {
+      "type": "string"
+     },
+     "replicas": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "namespace",
+     "deployment",
+     "replicas"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_pod_logs",
+   "description": "Fetch recent logs from a container in a pod.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "default": "default"
+     },
+     "pod": {
+      "type": "string",
+      "description": "Pod name."
+     },
+     "container": {
+      "type": "string",
+      "description": "Container name. Required if the pod has more than one container."
+     },
+     "since_seconds": {
+      "type": "integer",
+      "default": 3600,
+      "minimum": 1
+     }
+    },
+    "required": [
+     "pod"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_entities",
+   "description": "List entities registered in Home Assistant with their entity ID, area and current state.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "domain": {
+      "type": "string",
+      "description": "Only list entities in this domain.",
+      "enum": [
+       "light",
+       "switch",
+       "climate",
+       "cover",
+       "lock",
+       "sensor",
+       "media_player"
+      ]
+     },
+     "area": {
+      "type": "string",
+      "description": "Area name, e.g. Living Room."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "set_light",
+   "description": "Turn a light on or off, and optionally set its brightness and color temperature.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "description": "e.g. light.kitchen_ceiling"
+     },
+     "on": {
+      "type": "boolean"
+     },
+     "brightness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 255
+     },
+     "color_temp_kelvin": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 6500
+     }
+    },
+    "required": [
+     "entity_id",
+     "on"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "set_thermostat",
+   "description": "Set the target temperature and mode of a thermostat. Use the unit the user gives; if they don't name one, assume the unit configured in Home Assistant.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "description": "e.g. climate.hallway"
+     },
+     "temperature": {
+      "type": "number",
+      "description": "Target temperature."
+     },
+     "hvac_mode": {
+      "type": "string",
+      "enum": [
+       "heat",
+       "cool",
+       "heat_cool",
+       "auto",
+       "off"
+      ]
+     }
+    },
+    "required": [
+     "entity_id",
+     "temperature"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "set_lock",
+   "description": "Lock or unlock a smart lock. Unlocking a door is security-sensitive: ask the user to confirm before you call this with action set to unlock.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "entity_id": {
+      "type": "string",
+      "description": "e.g. lock.front_door"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "lock",
+       "unlock"
+      ]
+     }
+    },
+    "required": [
+     "entity_id",
+     "action"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_quote",
+   "description": "Get the latest price, daily change and volume for a stock or ETF. Quotes can be delayed by up to 15 minutes.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "symbol": {
+      "type": "string",
+      "description": "Ticker symbol, e.g. AAPL or VTI."
+     }
+    },
+    "required": [
+     "symbol"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "convert_currency",
+   "description": "Convert an amount between two currencies using the latest ECB reference rates, which are published once per working day.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "from_currency": {
+      "type": "string",
+      "description": "ISO 4217 code, e.g. EUR."
+     },
+     "to_currency": {
+      "type": "string",
+      "description": "ISO 4217 code, e.g. USD."
+     },
+     "amount": {
+      "type": "number",
+      "default": 1,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "from_currency",
+     "to_currency"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_transactions",
+   "description": "List transactions for a linked bank account. Returns JSON; summarize the key fields (date, merchant, amount) for the user instead of showing the raw response.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "account_id": {
+      "type": "string"
+     },
+     "start_date": {
+      "type": "string",
+      "format": "date"
+     },
+     "end_date": {
+      "type": "string",
+      "format": "date"
+     },
+     "category": {
+      "type": "string",
+      "description": "Spending category, e.g. groceries or travel."
+     }
+    },
+    "required": [
+     "account_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "create_invoice",
+   "description": "Create a draft invoice for a customer. Nothing is sent to the customer until finalize_invoice is called.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "customer_id": {
+      "type": "string"
+     },
+     "line_items": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "description": {
+         "type": "string"
+        },
+        "quantity": {
+         "type": "integer",
+         "minimum": 1,
+         "default": 1
+        },
+        "unit_amount": {
+         "type": "integer",
+         "description": "Unit price in the smallest currency unit, e.g. cents."
+        }
+       },
+       "required": [
+        "description",
+        "unit_amount"
+       ]
+      },
+      "description": "Items to bill."
+     },
+     "currency": {
+      "type": "string",
+      "default": "usd"
+     },
+     "days_until_due": {
+      "type": "integer",
+      "default": 30,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "customer_id",
+     "line_items"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "geocode",
+   "description": "Convert an address or place name into latitude and longitude.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "address": {
+      "type": "string"
+     },
+     "region": {
+      "type": "string",
+      "description": "Two-letter country code used to bias results."
+     }
+    },
+    "required": [
+     "address"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_directions",
+   "description": "Get directions between two places, with total distance, travel time and step-by-step instructions.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "origin": {
+      "type": "string"
+     },
+     "destination": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "driving",
+       "walking",
+       "bicycling",
+       "transit"
+      ],
+      "default": "driving"
+     },
+     "departure_time": {
+      "type": "string",
+      "description": "ISO 8601 time, or \"now\".",
+      "default": "now"
+     }
+    },
+    "required": [
+     "origin",
+     "destination"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_nearby",
+   "description": "Search for places near a point, such as cafés, pharmacies or EV chargers. Use this tool when the user asks what is near them or near a named place; if you only have an address, call geocode first.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "minimum": -90,
+      "maximum": 90
+     },
+     "longitude": {
+      "type": "number",
+      "minimum": -180,
+      "maximum": 180
+     },
+     "keyword": {
+      "type": "string",
+      "description": "What to look for."
+     },
+     "radius_meters": {
+      "type": "integer",
+      "default": 1000,
+      "minimum": 1,
+      "maximum": 50000
+     }
+    },
+    "required": [
+     "latitude",
+     "longitude",
+     "keyword"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "slack_post_message",
+   "description": "Post a message to a Slack channel or thread. Before posting to a large channel, show the user your draft and wait for them to confirm.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "channel_id": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "description": "Message text. Slack mrkdwn is supported."
+     },
+     "thread_ts": {
+      "type": "string",
+      "description": "Timestamp of the parent message, to reply in a thread."
+     }
+    },
+    "required": [
+     "channel_id",
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "slack_list_channels",
+   "description": "List public channels in the workspace, with member counts and topics. Results are paginated.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+     },
+     "cursor": {
+      "type": "string",
+      "description": "Pagination cursor from the previous response."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "send_email",
+   "description": "Send an email from the user's account. Supports plain text and HTML bodies.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      }
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "cc": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      }
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "body"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_emails",
+   "description": "Search the mailbox using Gmail search operators such as from:, to:, subject:, has:attachment, after: and before:.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "max_results": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "notion_get_page",
+   "description": "Retrieve a Notion page's properties and its content as Markdown.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_id": {
+      "type": "string",
+      "description": "Page ID or URL."
+     }
+    },
+    "required": [
+     "page_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "create_pull_request",
+   "description": "Open a pull request on GitHub.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo": {
+      "type": "string",
+      "description": "Repository in owner/name form."
+     },
+     "title": {
+      "type": "string"
+     },
+     "head": {
+      "type": "string",
+      "description": "Branch that contains your changes."
+     },
+     "base": {
+      "type": "string",
+      "description": "Branch you want to merge into.",
+      "default": "main"
+     }
+    },
+    "required": [
+     "repo",
+     "title",
+     "head"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "list_pull_requests",
+   "description": "List pull requests in a repository.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo": {
+      "type": "string",
+      "description": "Repository in owner/name form."
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "open",
+       "closed",
+       "all"
+      ],
+      "default": "open"
+     },
+     "per_page": {
+      "type": "integer",
+      "default": 30,
+      "minimum": 1,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "repo"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "sentry_get_issue",
+   "description": "Get details of a Sentry issue, including the stack trace of its latest event. If the user pastes a Sentry URL, take the issue ID from the URL instead of asking for it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "issue_id": {
+      "type": "string"
+     },
+     "organization_slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "issue_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "search_logs",
+   "description": "Search Datadog logs over a time window. Supports the standard log query syntax, e.g. service:checkout status:error.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "from_time": {
+      "type": "string",
+      "default": "now-15m"
+     },
+     "to_time": {
+      "type": "string",
+      "default": "now"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "get_current_time",
+   "description": "Get the current date and time in an IANA time zone. Call this instead of guessing whenever the user asks what time or day it is somewhere.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "timezone": {
+      "type": "string",
+      "description": "IANA time zone name, e.g. Europe/Lisbon.",
+      "default": "UTC"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "translate_text",
+   "description": "Translate text into a target language with DeepL. The source language is detected automatically.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "target_lang": {
+      "type": "string",
+      "description": "Target language code, e.g. DE, FR or PT-BR."
+     },
+     "formality": {
+      "type": "string",
+      "enum": [
+       "default",
+       "more",
+       "less"
+      ],
+      "default": "default"
+     }
+    },
+    "required": [
+     "text",
+     "target_lang"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English",
+  "tool": {
+   "name": "delete_file",
+   "description": "Permanently delete a file. This cannot be undone. Always confirm with the user before deleting anything, and only delete files inside the project directory.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Absolute path of the file to delete."
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "start_finetune",
+   "description": "Start a fine-tuning run on a registered dataset. The optimizer is AdamW; α is the peak learning rate, and β₁ and β₂ are the usual Adam decay rates.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "dataset_id": {
+      "type": "string"
+     },
+     "alpha": {
+      "type": "number",
+      "description": "Peak learning rate α.",
+      "default": 0.0003,
+      "exclusiveMinimum": 0
+     },
+     "beta1": {
+      "type": "number",
+      "description": "Adam β₁.",
+      "default": 0.9,
+      "minimum": 0,
+      "maximum": 1
+     },
+     "beta2": {
+      "type": "number",
+      "description": "Adam β₂.",
+      "default": 0.999,
+      "minimum": 0,
+      "maximum": 1
+     }
+    },
+    "required": [
+     "dataset_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "fit_regression",
+   "description": "Fit a linear or logistic regression and return the β coefficients with standard errors and p-values. Logistic fits stop once the change in log-likelihood drops below ε = 1e-8.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "table": {
+      "type": "string"
+     },
+     "target": {
+      "type": "string",
+      "description": "Column to predict."
+     },
+     "features": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Predictor columns."
+     },
+     "model": {
+      "type": "string",
+      "enum": [
+       "linear",
+       "logistic"
+      ],
+      "default": "linear"
+     }
+    },
+    "required": [
+     "table",
+     "target",
+     "features"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "get_latency_percentiles",
+   "description": "Return p50, p95 and p99 request latency for a service over a time window. All values are in μs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "service": {
+      "type": "string"
+     },
+     "window": {
+      "type": "string",
+      "enum": [
+       "5m",
+       "1h",
+       "24h",
+       "7d"
+      ],
+      "default": "1h"
+     },
+     "endpoint": {
+      "type": "string",
+      "description": "Optional route, e.g. /api/v1/orders."
+     }
+    },
+    "required": [
+     "service"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "profile_hot_functions",
+   "description": "Sample a running process for a few seconds and list the hottest functions with self time, total time and mean time per call in µs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "pid": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "duration_seconds": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 120
+     },
+     "top_n": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1
+     }
+    },
+    "required": [
+     "pid"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "thermal_drift_report",
+   "description": "Compute ΔT between consecutive readings of a temperature sensor and flag every step where |ΔT| exceeds the threshold.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sensor_id": {
+      "type": "string"
+     },
+     "threshold_celsius": {
+      "type": "number",
+      "description": "Largest allowed ΔT between two readings, in °C.",
+      "default": 2.5,
+      "minimum": 0
+     },
+     "since": {
+      "type": "string",
+      "description": "Start of the window, ISO 8601."
+     }
+    },
+    "required": [
+     "sensor_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "evaluate_expression",
+   "description": "Evaluate a math expression and return the result. Supports + − × ÷ ^, parentheses, sqrt, log, sin, cos and tan (in radians), and the constants π and e. The ASCII operators -, * and / work too.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "expression": {
+      "type": "string",
+      "description": "e.g. 2π × 6371 or sqrt(2)/2"
+     },
+     "precision": {
+      "type": "integer",
+      "description": "Significant digits in the result.",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 50
+     }
+    },
+    "required": [
+     "expression"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "detect_outliers",
+   "description": "Flag rows whose value lies more than k·σ from the column mean, where σ is the sample standard deviation. With robust=true, the median and MAD are used instead of the mean and σ.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "table": {
+      "type": "string"
+     },
+     "column": {
+      "type": "string"
+     },
+     "k": {
+      "type": "number",
+      "default": 3,
+      "minimum": 0.5
+     },
+     "robust": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "table",
+     "column"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "equivalent_resistance",
+   "description": "Compute the equivalent resistance, in Ω, of resistors wired in series or in parallel. Values may use SI prefixes, e.g. 4.7kΩ, 220Ω or 1MΩ.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "resistors": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Resistor values, e.g. [\"10kΩ\", \"4.7kΩ\"].",
+      "minItems": 2
+     },
+     "topology": {
+      "type": "string",
+      "enum": [
+       "series",
+       "parallel"
+      ]
+     }
+    },
+    "required": [
+     "resistors",
+     "topology"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "find_spectral_lines",
+   "description": "Look up atomic emission lines in the NIST database near a given wavelength λ. Returns the element, ionization stage, λ in nm and relative intensity.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "wavelength_nm": {
+      "type": "number",
+      "description": "Center wavelength λ in nm.",
+      "minimum": 1
+     },
+     "tolerance_nm": {
+      "type": "number",
+      "default": 0.5,
+      "minimum": 0
+     },
+     "element": {
+      "type": "string",
+      "description": "Element symbol, e.g. Fe or Na. Leave empty to search all elements."
+     }
+    },
+    "required": [
+     "wavelength_nm"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "sheet_column_total",
+   "description": "Return the Σ of a numeric column in a spreadsheet, optionally grouped by another column. Empty cells and text are skipped.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "spreadsheet_id": {
+      "type": "string"
+     },
+     "sheet": {
+      "type": "string",
+      "description": "Sheet name. Defaults to the first sheet."
+     },
+     "column": {
+      "type": "string",
+      "description": "Column letter or header name."
+     },
+     "group_by": {
+      "type": "string",
+      "description": "Column to group by."
+     }
+    },
+    "required": [
+     "spreadsheet_id",
+     "column"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "measure_jitter",
+   "description": "Measure clock jitter on an oscilloscope channel. Returns RMS and peak-to-peak jitter in ps and the mean period in µs.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4
+     },
+     "acquisitions": {
+      "type": "integer",
+      "default": 1000,
+      "minimum": 10
+     },
+     "trigger_level_v": {
+      "type": "number",
+      "description": "Trigger level in volts."
+     }
+    },
+    "required": [
+     "channel"
+    ]
+   }
+  }
+ },
+ {
+  "language": "English with Greek letters",
+  "tool": {
+   "name": "ab_test_sample_size",
+   "description": "Estimate the sample size per variant for an A/B test on a conversion metric, given the baseline rate, the minimum detectable effect, the significance level α and the power 1−β. For a continuous metric, pass the baseline mean μ₀ and σ instead.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "baseline_rate": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "mde": {
+      "type": "number",
+      "description": "Minimum detectable effect, absolute.",
+      "exclusiveMinimum": 0
+     },
+     "alpha": {
+      "type": "number",
+      "default": 0.05,
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+     },
+     "power": {
+      "type": "number",
+      "description": "Statistical power, 1−β.",
+      "default": 0.8,
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1
+     }
+    },
+    "required": [
+     "baseline_rate",
+     "mde"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "rechercher_entreprise",
+   "description": "Recherche une entreprise dans l'Annuaire des Entreprises à partir de son nom, de son SIREN ou de son SIRET. Renvoie la dénomination, l'adresse du siège, le code NAF et l'état administratif.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "Nom de l'entreprise, numéro SIREN (9 chiffres) ou SIRET (14 chiffres)."
+     },
+     "departement": {
+      "type": "string",
+      "description": "Code du département, par exemple 75 ou 2A."
+     },
+     "page": {
+      "type": "integer",
+      "default": 1,
+      "minimum": 1
+     }
+    },
+    "required": [
+     "q"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "prochains_departs",
+   "description": "Affiche les prochains départs d'une gare SNCF avec l'heure prévue, le retard éventuel et la voie quand elle est connue.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "gare": {
+      "type": "string",
+      "description": "Nom de la gare ou code UIC."
+     },
+     "nombre": {
+      "type": "integer",
+      "description": "Nombre de départs à renvoyer.",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 50
+     }
+    },
+    "required": [
+     "gare"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "creer_evenement",
+   "description": "Ajoute un événement à l'agenda de l'utilisateur. Sauf indication contraire, les heures sont interprétées dans le fuseau Europe/Paris.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "titre": {
+      "type": "string"
+     },
+     "debut": {
+      "type": "string",
+      "description": "Date et heure de début (ISO 8601)."
+     },
+     "duree_minutes": {
+      "type": "integer",
+      "default": 60,
+      "minimum": 5
+     },
+     "lieu": {
+      "type": "string",
+      "description": "Adresse ou nom de la salle."
+     }
+    },
+    "required": [
+     "titre",
+     "debut"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "lister_factures",
+   "description": "Liste les factures émises sur une période. Les montants sont en euros TTC.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "statut": {
+      "type": "string",
+      "enum": [
+       "brouillon",
+       "envoyée",
+       "payée",
+       "en retard"
+      ]
+     },
+     "date_debut": {
+      "type": "string",
+      "format": "date"
+     },
+     "date_fin": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "meteo_commune",
+   "description": "Donne la météo du moment et les prévisions à trois jours pour une commune française. Utilisez cet outil quand l'utilisateur demande quel temps il fait ou fera ; pour les alertes météo, appelez plutôt vigilance_meteo.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "commune": {
+      "type": "string",
+      "description": "Nom de la commune ou code postal."
+     },
+     "jours": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 10
+     }
+    },
+    "required": [
+     "commune"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "geocoder_adresse",
+   "description": "Géocode une adresse postale à l'aide de la Base Adresse Nationale et renvoie ses coordonnées GPS ainsi que le code INSEE de la commune.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "q": {
+      "type": "string",
+      "description": "Adresse à rechercher, par exemple « 8 boulevard du Port, Amiens »."
+     },
+     "code_postal": {
+      "type": "string",
+      "description": "Restreint la recherche à un code postal."
+     },
+     "limite": {
+      "type": "integer",
+      "default": 5,
+      "minimum": 1,
+      "maximum": 20
+     }
+    },
+    "required": [
+     "q"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "resumer_document",
+   "description": "Produit un résumé d'un document PDF ou Word. Le résumé est rédigé dans la langue du document, sauf si une autre langue est demandée.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "document_id": {
+      "type": "string"
+     },
+     "longueur": {
+      "type": "string",
+      "enum": [
+       "courte",
+       "moyenne",
+       "détaillée"
+      ],
+      "default": "moyenne"
+     },
+     "langue": {
+      "type": "string",
+      "description": "Code de langue ISO 639-1, par exemple fr ou en."
+     }
+    },
+    "required": [
+     "document_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "suivre_colis",
+   "description": "Suit un colis La Poste ou Colissimo grâce à son numéro de suivi. Renvoie les étapes d'acheminement et la date de livraison estimée.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "numero_suivi": {
+      "type": "string",
+      "description": "Numéro à 11 ou 13 caractères figurant sur le bordereau."
+     }
+    },
+    "required": [
+     "numero_suivi"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "git_blame",
+   "description": "Indique, pour chaque ligne d'un fichier, le dernier commit qui l'a modifiée et son auteur. Pratique pour savoir à qui poser une question sur un bout de code.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "chemin": {
+      "type": "string",
+      "description": "Chemin du fichier, relatif à la racine du dépôt."
+     },
+     "ligne_debut": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "ligne_fin": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "chemin"
+    ]
+   }
+  }
+ },
+ {
+  "language": "French",
+  "tool": {
+   "name": "reserver_salle",
+   "description": "Réserve une salle de réunion. Vérifiez d'abord les disponibilités avec lister_salles_libres, puis faites confirmer le créneau par l'utilisateur avant de réserver.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "salle_id": {
+      "type": "string"
+     },
+     "debut": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "fin": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "objet": {
+      "type": "string",
+      "description": "Intitulé de la réunion, visible dans l'agenda de la salle."
+     }
+    },
+    "required": [
+     "salle_id",
+     "debut",
+     "fin"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "verbindung_suchen",
+   "description": "Sucht Zugverbindungen der Deutschen Bahn zwischen zwei Bahnhöfen. Liefert Abfahrt, Ankunft, Umstiege und aktuelle Verspätungen.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "von": {
+      "type": "string",
+      "description": "Startbahnhof, z. B. „Köln Hbf“."
+     },
+     "nach": {
+      "type": "string",
+      "description": "Zielbahnhof."
+     },
+     "abfahrt": {
+      "type": "string",
+      "description": "Gewünschte Abfahrtszeit im ISO-8601-Format. Standard ist jetzt."
+     },
+     "max_umstiege": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+     }
+    },
+    "required": [
+     "von",
+     "nach"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "wetter_vorhersage",
+   "description": "Liefert die aktuelle Wetterlage und die stündliche Vorhersage des Deutschen Wetterdienstes. Temperaturen in °C, Windgeschwindigkeit in km/h.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ort": {
+      "type": "string",
+      "description": "Ortsname, Postleitzahl oder Straße mit Hausnummer."
+     },
+     "stunden": {
+      "type": "integer",
+      "default": 24,
+      "minimum": 1,
+      "maximum": 72
+     }
+    },
+    "required": [
+     "ort"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "rechnung_erstellen",
+   "description": "Erstellt eine E-Rechnung im Format XRechnung oder ZUGFeRD. Der Umsatzsteuersatz ergibt sich aus der Leistungsart, kann aber pro Position überschrieben werden.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "kunden_id": {
+      "type": "string"
+     },
+     "positionen": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "Rechnungspositionen mit Beschreibung, Menge und Einzelpreis netto."
+     },
+     "format": {
+      "type": "string",
+      "enum": [
+       "XRechnung",
+       "ZUGFeRD"
+      ],
+      "default": "XRechnung"
+     },
+     "zahlungsziel_tage": {
+      "type": "integer",
+      "default": 14,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "kunden_id",
+     "positionen"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "mitarbeitende_auflisten",
+   "description": "Gibt die Mitarbeitenden einer Abteilung zurück, jeweils mit Rolle, Standort und Vertretung.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "abteilung": {
+      "type": "string",
+      "description": "Name oder Kürzel der Abteilung, z. B. „IT“ oder „Vertrieb“."
+     },
+     "standort": {
+      "type": "string",
+      "enum": [
+       "Berlin",
+       "München",
+       "Köln",
+       "Hamburg"
+      ]
+     }
+    },
+    "required": [
+     "abteilung"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "dokumente_durchsuchen",
+   "description": "Durchsucht die Dateiablage nach Dokumenten, deren Name oder Inhalt den Suchbegriff enthält. Groß- und Kleinschreibung wird ignoriert.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "suchbegriff": {
+      "type": "string"
+     },
+     "ordner": {
+      "type": "string",
+      "description": "Unterordner, auf den die Suche beschränkt wird."
+     },
+     "dateityp": {
+      "type": "string",
+      "enum": [
+       "pdf",
+       "docx",
+       "xlsx",
+       "alle"
+      ],
+      "default": "alle"
+     }
+    },
+    "required": [
+     "suchbegriff"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "ticket_anlegen",
+   "description": "Legt ein neues Ticket im Support-System an. Sind Priorität oder betroffenes System unklar, frag beim Nutzer nach, statt zu raten.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "titel": {
+      "type": "string"
+     },
+     "beschreibung": {
+      "type": "string"
+     },
+     "prioritaet": {
+      "type": "string",
+      "description": "Dringlichkeit des Tickets.",
+      "enum": [
+       "niedrig",
+       "mittel",
+       "hoch",
+       "kritisch"
+      ],
+      "default": "mittel"
+     },
+     "system": {
+      "type": "string",
+      "description": "Betroffenes System, z. B. SAP oder VPN."
+     }
+    },
+    "required": [
+     "titel",
+     "beschreibung"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "termine_abrufen",
+   "description": "Listet die Termine eines Kalenders in einem Zeitraum auf. Ganztägige Termine werden ohne Uhrzeit zurückgegeben.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "kalender_id": {
+      "type": "string",
+      "default": "primary"
+     },
+     "von_datum": {
+      "type": "string",
+      "format": "date"
+     },
+     "bis_datum": {
+      "type": "string",
+      "format": "date"
+     }
+    },
+    "required": [
+     "von_datum",
+     "bis_datum"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "rollladen_steuern",
+   "description": "Fährt einen Rollladen auf die gewünschte Position. 0 bedeutet ganz geschlossen, 100 ganz offen.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "geraet_id": {
+      "type": "string"
+     },
+     "position": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "geraet_id",
+     "position"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "kontoumsaetze_abrufen",
+   "description": "Ruft die Umsätze eines Girokontos über FinTS ab, absteigend nach Buchungsdatum sortiert. Vorgemerkte Buchungen sind gesondert gekennzeichnet.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "iban": {
+      "type": "string",
+      "description": "IBAN des Kontos."
+     },
+     "von": {
+      "type": "string",
+      "description": "Startdatum (JJJJ-MM-TT)."
+     },
+     "bis": {
+      "type": "string",
+      "description": "Enddatum (JJJJ-MM-TT), Standard ist heute."
+     }
+    },
+    "required": [
+     "iban"
+    ]
+   }
+  }
+ },
+ {
+  "language": "German",
+  "tool": {
+   "name": "sql_abfrage",
+   "description": "Führt eine schreibgeschützte SQL-Abfrage auf der Datenbank aus. Lies vorher mit tabellen_auflisten das Schema, damit die Tabellen- und Spaltennamen stimmen. Es werden höchstens 500 Zeilen zurückgegeben.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "zeilen": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "consultar_saldo",
+   "description": "Consulta el saldo disponible de una cuenta bancaria vinculada. El importe se devuelve en la divisa de la cuenta.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "cuenta_id": {
+      "type": "string",
+      "description": "Identificador de la cuenta o los últimos cuatro dígitos del IBAN."
+     }
+    },
+    "required": [
+     "cuenta_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "buscar_vuelos",
+   "description": "Busca vuelos entre dos aeropuertos en una fecha concreta. Devuelve aerolínea, horarios, número de escalas y precio en euros.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "origen": {
+      "type": "string",
+      "description": "Código IATA del aeropuerto de salida, p. ej. MAD."
+     },
+     "destino": {
+      "type": "string",
+      "description": "Código IATA del aeropuerto de llegada."
+     },
+     "fecha": {
+      "type": "string",
+      "format": "date"
+     },
+     "pasajeros": {
+      "type": "integer",
+      "default": 1,
+      "minimum": 1,
+      "maximum": 9
+     }
+    },
+    "required": [
+     "origen",
+     "destino",
+     "fecha"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "crear_tarea",
+   "description": "Crea una tarea en el tablero del proyecto. Si no se indica un responsable, la tarea queda sin asignar.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "titulo": {
+      "type": "string"
+     },
+     "descripcion": {
+      "type": "string"
+     },
+     "responsable": {
+      "type": "string",
+      "description": "Correo electrónico de la persona asignada."
+     },
+     "prioridad": {
+      "type": "string",
+      "enum": [
+       "baja",
+       "media",
+       "alta",
+       "urgente"
+      ],
+      "default": "media"
+     }
+    },
+    "required": [
+     "titulo"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "prevision_aemet",
+   "description": "Obtiene la previsión meteorológica de la AEMET para un municipio español. Úsala cuando el usuario pregunte por el tiempo en España; para otros países, usa get_forecast.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "municipio": {
+      "type": "string",
+      "description": "Nombre del municipio o su código INE."
+     },
+     "dias": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "municipio"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "listar_archivos",
+   "description": "Muestra los archivos y carpetas de un directorio. Por defecto no incluye los archivos ocultos.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ruta": {
+      "type": "string",
+      "description": "Ruta del directorio."
+     },
+     "mostrar_ocultos": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "ruta"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "buscar_productos",
+   "description": "Busca productos en el catálogo de la tienda por nombre, categoría o SKU. Los resultados vienen ordenados por relevancia salvo que se pida otro orden.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "consulta": {
+      "type": "string"
+     },
+     "categoria": {
+      "type": "string"
+     },
+     "orden": {
+      "type": "string",
+      "enum": [
+       "relevancia",
+       "precio_asc",
+       "precio_desc",
+       "novedades"
+      ],
+      "default": "relevancia"
+     }
+    },
+    "required": [
+     "consulta"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "calcular_ruta",
+   "description": "Calcula la ruta más rápida entre dos direcciones y devuelve la distancia en kilómetros y la hora estimada de llegada.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "origen": {
+      "type": "string"
+     },
+     "destino": {
+      "type": "string"
+     },
+     "evitar_peajes": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "origen",
+     "destino"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "validar_nif",
+   "description": "Comprueba si un NIF, NIE o CIF español tiene un formato válido y si la letra o el dígito de control es correcto. No consulta ningún registro externo.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "documento": {
+      "type": "string",
+      "description": "Número que se quiere validar, con o sin guiones."
+     }
+    },
+    "required": [
+     "documento"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "registrar_gasto",
+   "description": "Registra un gasto en la contabilidad de la empresa. Si hay ticket o factura, adjúntalo; sin justificante, el gasto queda pendiente de revisión.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "importe": {
+      "type": "number",
+      "minimum": 0
+     },
+     "concepto": {
+      "type": "string"
+     },
+     "fecha": {
+      "type": "string",
+      "description": "Fecha del gasto (AAAA-MM-DD). Si se omite, se usa la de hoy."
+     },
+     "justificante_url": {
+      "type": "string",
+      "format": "uri"
+     }
+    },
+    "required": [
+     "importe",
+     "concepto"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Spanish",
+  "tool": {
+   "name": "enviar_whatsapp",
+   "description": "Envía un mensaje de WhatsApp Business a un cliente. Antes de enviarlo, muéstrale el borrador al usuario y espera su confirmación.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "telefono": {
+      "type": "string",
+      "description": "Número en formato internacional, por ejemplo +34 600 123 456."
+     },
+     "mensaje": {
+      "type": "string"
+     },
+     "plantilla": {
+      "type": "string",
+      "description": "Nombre de la plantilla aprobada. Es obligatoria si han pasado más de 24 horas desde el último mensaje del cliente."
+     }
+    },
+    "required": [
+     "telefono",
+     "mensaje"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "tra_cuu_thoi_tiet",
+   "description": "Tra cứu thời tiết hiện tại và dự báo vài ngày tới cho một tỉnh hoặc thành phố. Nhiệt độ tính bằng độ C.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "dia_diem": {
+      "type": "string",
+      "description": "Tên tỉnh hoặc thành phố, ví dụ: Hà Nội, Đà Nẵng, Cần Thơ."
+     },
+     "so_ngay": {
+      "type": "integer",
+      "description": "Số ngày cần dự báo.",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "dia_diem"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "tim_san_pham",
+   "description": "Tìm sản phẩm trong cửa hàng theo tên hoặc mã SKU. Kết quả gồm giá bán, số lượng tồn kho và ảnh sản phẩm.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "tu_khoa": {
+      "type": "string",
+      "description": "Từ khóa tìm kiếm."
+     },
+     "danh_muc": {
+      "type": "string",
+      "description": "Danh mục sản phẩm, ví dụ: điện thoại, phụ kiện."
+     },
+     "gia_toi_da": {
+      "type": "number",
+      "description": "Giá tối đa (VND).",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "tu_khoa"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "tao_don_hang",
+   "description": "Tạo đơn hàng mới cho khách. Trước khi gọi công cụ này, hãy xác nhận lại với người dùng địa chỉ giao hàng và tổng số tiền.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "khach_hang_id": {
+      "type": "string",
+      "description": "Mã khách hàng."
+     },
+     "san_pham": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      },
+      "description": "Danh sách sản phẩm và số lượng."
+     },
+     "thanh_toan": {
+      "type": "string",
+      "description": "Phương thức thanh toán.",
+      "enum": [
+       "COD",
+       "chuyển khoản",
+       "ví MoMo"
+      ],
+      "default": "COD"
+     }
+    },
+    "required": [
+     "khach_hang_id",
+     "san_pham"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "doc_tep",
+   "description": "Đọc nội dung một tệp văn bản trong thư mục được cấp quyền. Nếu tệp lớn hơn 1 MB, phần cuối sẽ bị cắt bớt.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "duong_dan": {
+      "type": "string",
+      "description": "Đường dẫn tuyệt đối tới tệp."
+     }
+    },
+    "required": [
+     "duong_dan"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "tra_cuu_ty_gia",
+   "description": "Lấy tỷ giá ngoại tệ mới nhất theo bảng niêm yết của Vietcombank và quy đổi sang đồng Việt Nam.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ma_tien_te": {
+      "type": "string",
+      "description": "Mã tiền tệ theo ISO 4217, ví dụ: USD, EUR, JPY."
+     },
+     "so_tien": {
+      "type": "number",
+      "description": "Số tiền cần quy đổi.",
+      "default": 1,
+      "minimum": 0
+     }
+    },
+    "required": [
+     "ma_tien_te"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Vietnamese",
+  "tool": {
+   "name": "lich_hop_trong_ngay",
+   "description": "Liệt kê các cuộc họp trong ngày của người dùng, sắp xếp theo giờ bắt đầu.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ngay": {
+      "type": "string",
+      "description": "Ngày cần xem, định dạng YYYY-MM-DD. Để trống nếu muốn xem hôm nay."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Polish",
+  "tool": {
+   "name": "wyszukaj_firme",
+   "description": "Wyszukuje firmę w rejestrze REGON na podstawie numeru NIP, REGON lub KRS. Zwraca nazwę, adres siedziby i formę prawną.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "nip": {
+      "type": "string",
+      "description": "Numer NIP (10 cyfr, bez kresek)."
+     },
+     "regon": {
+      "type": "string",
+      "description": "Numer REGON (9 lub 14 cyfr)."
+     },
+     "krs": {
+      "type": "string",
+      "description": "Numer KRS (10 cyfr)."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Polish",
+  "tool": {
+   "name": "lista_zadan",
+   "description": "Zwraca zadania przypisane do bieżącego użytkownika. Domyślnie pomija zadania zamknięte.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "otwarte",
+       "w toku",
+       "zamknięte"
+      ]
+     },
+     "projekt": {
+      "type": "string",
+      "description": "Klucz projektu, np. WEB."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Polish",
+  "tool": {
+   "name": "wyslij_powiadomienie",
+   "description": "Wysyła powiadomienie push do aplikacji mobilnej. Zanim wyślesz je do wszystkich użytkowników, poproś o potwierdzenie.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "tytul": {
+      "type": "string",
+      "description": "Tytuł powiadomienia."
+     },
+     "tresc": {
+      "type": "string",
+      "description": "Treść, najlepiej nie dłuższa niż 120 znaków."
+     },
+     "odbiorcy": {
+      "type": "string",
+      "description": "Grupa odbiorców.",
+      "enum": [
+       "wszyscy",
+       "testerzy"
+      ],
+      "default": "testerzy"
+     }
+    },
+    "required": [
+     "tytul",
+     "tresc"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Turkish",
+  "tool": {
+   "name": "hava_durumu",
+   "description": "Belirtilen il veya ilçe için güncel hava durumunu ve saatlik tahmini getirir. Sıcaklıklar santigrat derece cinsindendir.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "konum": {
+      "type": "string",
+      "description": "İl veya ilçe adı, örneğin Kadıköy ya da Ankara."
+     },
+     "saat": {
+      "type": "integer",
+      "description": "Kaç saatlik tahmin isteniyor?",
+      "default": 12,
+      "minimum": 1,
+      "maximum": 48
+     }
+    },
+    "required": [
+     "konum"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Turkish",
+  "tool": {
+   "name": "e_arsiv_fatura_taslagi",
+   "description": "Müşteri için e-Arşiv fatura taslağı oluşturur. KDV oranı belirtilmezse yüzde 20 uygulanır. Taslak onaylanmadan Gelir İdaresi'ne gönderilmez.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "musteri_vkn": {
+      "type": "string",
+      "description": "Müşterinin vergi kimlik numarası veya TC kimlik numarası."
+     },
+     "tutar": {
+      "type": "number",
+      "description": "KDV hariç tutar. Ondalık değerler için nokta kullanın.",
+      "minimum": 0
+     },
+     "kdv_orani": {
+      "type": "integer",
+      "description": "KDV oranı (%).",
+      "enum": [
+       1,
+       10,
+       20
+      ],
+      "default": 20
+     }
+    },
+    "required": [
+     "musteri_vkn",
+     "tutar"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Turkish",
+  "tool": {
+   "name": "dosya_ara",
+   "description": "Proje klasöründe dosya adına veya içeriğine göre arama yapar. Kullanıcı bir dosyanın nerede olduğunu sorarsa önce bu aracı kullanın; sonuç çıkmazsa doğru klasörü kullanıcıya sorun.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sorgu": {
+      "type": "string",
+      "description": "Aranacak kelime veya dosya adı."
+     },
+     "klasor": {
+      "type": "string",
+      "description": "Aramanın başlayacağı klasör.",
+      "default": "."
+     },
+     "icerikte_ara": {
+      "type": "boolean",
+      "description": "Dosya içeriklerinde de arama yapılsın mı?",
+      "default": false
+     }
+    },
+    "required": [
+     "sorgu"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Czech",
+  "tool": {
+   "name": "vyhledat_spojeni",
+   "description": "Vyhledá spojení veřejnou dopravou mezi dvěma zastávkami podle jízdních řádů. Vrací časy odjezdu a příjezdu a počet přestupů.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "odkud": {
+      "type": "string",
+      "description": "Výchozí zastávka, např. Praha hl.n."
+     },
+     "kam": {
+      "type": "string",
+      "description": "Cílová zastávka."
+     },
+     "cas_odjezdu": {
+      "type": "string",
+      "description": "Čas odjezdu ve formátu ISO 8601. Bez zadání se hledá od aktuálního času."
+     }
+    },
+    "required": [
+     "odkud",
+     "kam"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Czech",
+  "tool": {
+   "name": "overit_ico",
+   "description": "Ověří IČO v registru ARES a vrátí obchodní firmu, sídlo a datum vzniku. Pokud subjekt neexistuje, vrátí prázdný výsledek.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ico": {
+      "type": "string",
+      "description": "Osmimístné identifikační číslo osoby.",
+      "pattern": "^[0-9]{8}$"
+     }
+    },
+    "required": [
+     "ico"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Czech",
+  "tool": {
+   "name": "seznam_faktur",
+   "description": "Vypíše vydané faktury za zvolené období. Částky jsou uvedeny v Kč včetně DPH.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "datum_od": {
+      "type": "string",
+      "format": "date"
+     },
+     "datum_do": {
+      "type": "string",
+      "format": "date"
+     },
+     "stav": {
+      "type": "string",
+      "description": "Stav úhrady.",
+      "enum": [
+       "uhrazená",
+       "neuhrazená",
+       "po splatnosti"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "meteo_forecast",
+   "description": "Επιστρέφει την τρέχουσα θερμοκρασία, την υγρασία και την πρόγνωση των επόμενων ημερών για μια πόλη. Οι θερμοκρασίες δίνονται σε βαθμούς Κελσίου.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "poli": {
+      "type": "string",
+      "description": "Όνομα πόλης, π.χ. Αθήνα, Θεσσαλονίκη ή Ηράκλειο."
+     },
+     "imeres": {
+      "type": "integer",
+      "description": "Πλήθος ημερών πρόγνωσης.",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "poli"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "search_ferry_routes",
+   "description": "Αναζητά ακτοπλοϊκά δρομολόγια ανάμεσα σε δύο λιμάνια για μια συγκεκριμένη ημερομηνία. Επιστρέφει εταιρεία, ώρα αναχώρησης, διάρκεια ταξιδιού και τιμή εισιτηρίου.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "apo": {
+      "type": "string",
+      "description": "Λιμάνι αναχώρησης, π.χ. Πειραιάς ή Ραφήνα."
+     },
+     "pros": {
+      "type": "string",
+      "description": "Λιμάνι προορισμού."
+     },
+     "imerominia": {
+      "type": "string",
+      "description": "Ημερομηνία ταξιδιού (ΕΕΕΕ-ΜΜ-ΗΗ)."
+     }
+    },
+    "required": [
+     "apo",
+     "pros",
+     "imerominia"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "read_file_contents",
+   "description": "Διαβάζει το περιεχόμενο ενός αρχείου κειμένου. Η διαδρομή πρέπει να βρίσκεται μέσα σε κάποιον από τους επιτρεπόμενους φακέλους.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Απόλυτη διαδρομή του αρχείου."
+     },
+     "encoding": {
+      "type": "string",
+      "description": "Κωδικοποίηση χαρακτήρων, π.χ. utf-8 ή windows-1253 για παλιά ελληνικά αρχεία.",
+      "default": "utf-8"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "list_folder_items",
+   "description": "Εμφανίζει τα αρχεία και τους υποφακέλους ενός καταλόγου, μαζί με το μέγεθος και την ημερομηνία της τελευταίας τροποποίησης.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Διαδρομή του καταλόγου."
+     },
+     "recursive": {
+      "type": "boolean",
+      "description": "Αν θα συμπεριληφθούν και οι υποφάκελοι.",
+      "default": false
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "validate_afm",
+   "description": "Ελέγχει αν ένας ΑΦΜ είναι έγκυρος με βάση το ψηφίο ελέγχου. Δεν επικοινωνεί με το μητρώο της ΑΑΔΕ, οπότε δεν επιβεβαιώνει ότι ο αριθμός έχει πράγματι αποδοθεί σε κάποιον.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "afm": {
+      "type": "string",
+      "description": "Αριθμός Φορολογικού Μητρώου, 9 ψηφία.",
+      "pattern": "^[0-9]{9}$"
+     }
+    },
+    "required": [
+     "afm"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "book_clinic_appointment",
+   "description": "Κλείνει ραντεβού στο ημερολόγιο του ιατρείου. Πριν κάνεις την κράτηση, επιβεβαίωσε με τον χρήστη την ημέρα και την ώρα.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "asthenis_id": {
+      "type": "string",
+      "description": "Κωδικός ασθενούς στο σύστημα του ιατρείου."
+     },
+     "enarxi": {
+      "type": "string",
+      "description": "Ημερομηνία και ώρα έναρξης σε μορφή ISO 8601."
+     },
+     "diarkeia": {
+      "type": "integer",
+      "description": "Διάρκεια σε λεπτά.",
+      "default": 20,
+      "minimum": 10
+     },
+     "aitia": {
+      "type": "string",
+      "description": "Σύντομη περιγραφή του λόγου της επίσκεψης."
+     }
+    },
+    "required": [
+     "asthenis_id",
+     "enarxi"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "list_mydata_invoices",
+   "description": "Ανακτά τα παραστατικά που έχουν διαβιβαστεί στο myDATA για ένα χρονικό διάστημα. Τα ποσά είναι σε ευρώ.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "apo": {
+      "type": "string",
+      "format": "date"
+     },
+     "eos": {
+      "type": "string",
+      "format": "date"
+     },
+     "typos": {
+      "type": "string",
+      "description": "Είδος παραστατικών.",
+      "enum": [
+       "πωλήσεις",
+       "αγορές"
+      ]
+     }
+    },
+    "required": [
+     "apo",
+     "eos"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "git_recent_commits",
+   "description": "Επιστρέφει τα πιο πρόσφατα commits ενός branch, με μήνυμα, συγγραφέα και ημερομηνία.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo": {
+      "type": "string",
+      "description": "Διαδρομή του τοπικού repository."
+     },
+     "branch": {
+      "type": "string",
+      "default": "main"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 200
+     }
+    },
+    "required": [
+     "repo"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "send_sms",
+   "description": "Στέλνει SMS σε έναν ή περισσότερους παραλήπτες. Ζήτα πάντα επιβεβαίωση από τον χρήστη πριν από την αποστολή, γιατί κάθε μήνυμα χρεώνεται.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "paraliptes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Αριθμοί κινητών σε διεθνή μορφή, π.χ. +306912345678."
+     },
+     "keimeno": {
+      "type": "string",
+      "description": "Κείμενο του μηνύματος. Με ελληνικούς χαρακτήρες ένα SMS χωράει έως 70 χαρακτήρες."
+     },
+     "apostoleas": {
+      "type": "string",
+      "description": "Όνομα αποστολέα, έως 11 λατινικοί χαρακτήρες.",
+      "maxLength": 11
+     }
+    },
+    "required": [
+     "paraliptes",
+     "keimeno"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "query_database",
+   "description": "Εκτελεί ερώτημα SQL μόνο για ανάγνωση και επιστρέφει τις γραμμές σε μορφή JSON. Εντολές που τροποποιούν δεδομένα απορρίπτονται.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "max_rows": {
+      "type": "integer",
+      "description": "Μέγιστος αριθμός γραμμών.",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 5000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "oasa_bus_arrivals",
+   "description": "Δείχνει σε πόσα λεπτά φτάνουν τα επόμενα λεωφορεία σε μια στάση του ΟΑΣΑ.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "stop_code": {
+      "type": "string",
+      "description": "Κωδικός στάσης, όπως αναγράφεται στην πινακίδα."
+     }
+    },
+    "required": [
+     "stop_code"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "translate_document",
+   "description": "Μεταφράζει ένα έγγραφο Word ή PDF στη γλώσσα που ζητήθηκε, διατηρώντας τη μορφοποίηση του πρωτοτύπου.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "document_id": {
+      "type": "string"
+     },
+     "target_language": {
+      "type": "string",
+      "description": "Κωδικός γλώσσας, π.χ. en, de ή el."
+     }
+    },
+    "required": [
+     "document_id",
+     "target_language"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "set_air_conditioner",
+   "description": "Ρυθμίζει το κλιματιστικό ενός δωματίου: λειτουργία, θερμοκρασία και ταχύτητα ανεμιστήρα.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "ψύξη",
+       "θέρμανση",
+       "αφύγρανση",
+       "ανεμιστήρας"
+      ]
+     },
+     "temperature": {
+      "type": "number",
+      "description": "Θερμοκρασία-στόχος σε °C.",
+      "minimum": 16,
+      "maximum": 30
+     },
+     "fan_speed": {
+      "type": "string",
+      "enum": [
+       "αυτόματη",
+       "χαμηλή",
+       "μεσαία",
+       "υψηλή"
+      ],
+      "default": "αυτόματη"
+     }
+    },
+    "required": [
+     "device_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "find_recipes",
+   "description": "Βρίσκει συνταγές με βάση τα υλικά που έχει ο χρήστης στο ψυγείο. Μπορεί να αποκλείσει συνταγές που περιέχουν αλλεργιογόνα.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ylika": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Διαθέσιμα υλικά, π.χ. ντομάτες, φέτα, ρύζι."
+     },
+     "exclude": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Αλλεργιογόνα ή υλικά που δεν πρέπει να περιέχει η συνταγή, π.χ. ξηροί καρποί."
+     },
+     "max_minutes": {
+      "type": "integer",
+      "description": "Μέγιστος χρόνος προετοιμασίας σε λεπτά.",
+      "minimum": 5
+     }
+    },
+    "required": [
+     "ylika"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "fuel_prices",
+   "description": "Επιστρέφει τις μέσες τιμές καυσίμων ανά νομό, όπως τις δημοσιεύει το Παρατηρητήριο Τιμών Υγρών Καυσίμων. Οι τιμές είναι σε ευρώ ανά λίτρο.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "nomos": {
+      "type": "string",
+      "description": "Νομός, π.χ. Αττικής ή Αχαΐας."
+     },
+     "kausimo": {
+      "type": "string",
+      "enum": [
+       "αμόλυβδη 95",
+       "αμόλυβδη 100",
+       "diesel",
+       "υγραέριο"
+      ]
+     }
+    },
+    "required": [
+     "nomos"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "add_team_task",
+   "description": "Δημιουργεί νέα εργασία στον πίνακα της ομάδας. Χρησιμοποίησέ το όταν ο χρήστης ζητά να καταγραφεί κάτι για αργότερα. Αν δεν αναφέρει προθεσμία, άφησε το πεδίο κενό.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "titlos": {
+      "type": "string",
+      "description": "Τίτλος εργασίας."
+     },
+     "perigrafi": {
+      "type": "string",
+      "description": "Περιγραφή (προαιρετική)."
+     },
+     "prothesmia": {
+      "type": "string",
+      "description": "Προθεσμία (ΕΕΕΕ-ΜΜ-ΗΗ)."
+     }
+    },
+    "required": [
+     "titlos"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "track_parcel_gr",
+   "description": "Παρακολουθεί την πορεία ενός δέματος με βάση τον αριθμό αποστολής. Επιστρέφει την τελευταία κατάσταση της αποστολής και την εκτιμώμενη ημερομηνία παράδοσης.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "tracking_number": {
+      "type": "string"
+     },
+     "courier": {
+      "type": "string",
+      "enum": [
+       "ΕΛΤΑ Courier",
+       "ACS",
+       "Γενική Ταχυδρομική",
+       "Speedex"
+      ]
+     }
+    },
+    "required": [
+     "tracking_number"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "search_fek",
+   "description": "Αναζητά νόμους, προεδρικά διατάγματα και υπουργικές αποφάσεις στην Εφημερίδα της Κυβερνήσεως (ΦΕΚ). Τα αποτελέσματα περιλαμβάνουν τεύχος, αριθμό φύλλου και ημερομηνία δημοσίευσης.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Λέξεις-κλειδιά ή αριθμός νόμου, π.χ. 4624/2019."
+     },
+     "year": {
+      "type": "integer",
+      "description": "Έτος δημοσίευσης.",
+      "minimum": 1976
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "summarize_email_thread",
+   "description": "Συνοψίζει μια συζήτηση email. Στη σύνοψη ανέφερε ποιος ζήτησε τι και ποιες εκκρεμότητες έμειναν ανοιχτές.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "thread_id": {
+      "type": "string"
+     },
+     "max_words": {
+      "type": "integer",
+      "description": "Μέγιστο μήκος σύνοψης σε λέξεις.",
+      "default": 150,
+      "minimum": 30
+     }
+    },
+    "required": [
+     "thread_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "metro_line_status",
+   "description": "Ελέγχει αν υπάρχουν διακοπές ή καθυστερήσεις στις γραμμές του μετρό και του τραμ της Αθήνας.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "line": {
+      "type": "string",
+      "description": "Γραμμή προς έλεγχο. Αν λείπει, επιστρέφονται όλες.",
+      "enum": [
+       "1",
+       "2",
+       "3",
+       "τραμ"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "list_k8s_pods",
+   "description": "Εμφανίζει τα pods ενός namespace στο Kubernetes και την κατάστασή τους. Χρήσιμο όταν ο χρήστης ρωτάει γιατί δεν σηκώνεται μια υπηρεσία.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "default": "default"
+     },
+     "label_selector": {
+      "type": "string",
+      "description": "Φίλτρο ετικετών, π.χ. app=api."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "calculate_vat",
+   "description": "Υπολογίζει τον ΦΠΑ για ένα ποσό. Ο κανονικός συντελεστής είναι 24%, ενώ για ορισμένα αγαθά και υπηρεσίες ισχύουν οι μειωμένοι συντελεστές 13% και 6%.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "amount": {
+      "type": "number",
+      "description": "Ποσό σε ευρώ.",
+      "minimum": 0
+     },
+     "rate": {
+      "type": "integer",
+      "description": "Συντελεστής ΦΠΑ (%).",
+      "enum": [
+       24,
+       13,
+       6
+      ],
+      "default": 24
+     },
+     "includes_vat": {
+      "type": "boolean",
+      "description": "Αν το ποσό περιλαμβάνει ήδη ΦΠΑ.",
+      "default": false
+     }
+    },
+    "required": [
+     "amount"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "pharmacies_on_duty",
+   "description": "Βρίσκει τα εφημερεύοντα φαρμακεία μιας περιοχής για σήμερα ή για όποια άλλη ημερομηνία ζητηθεί.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "perioxi": {
+      "type": "string",
+      "description": "Δήμος ή περιοχή, π.χ. Χαλάνδρι."
+     },
+     "imerominia": {
+      "type": "string",
+      "description": "Ημερομηνία. Αν λείπει, χρησιμοποιείται η σημερινή.",
+      "format": "date"
+     }
+    },
+    "required": [
+     "perioxi"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "activate_scene",
+   "description": "Ενεργοποιεί ένα σενάριο φωτισμού στο σπίτι, όπως «Σινεμά» ή «Καληνύχτα».",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "scene": {
+      "type": "string",
+      "description": "Όνομα σεναρίου, όπως εμφανίζεται στην εφαρμογή."
+     },
+     "room": {
+      "type": "string",
+      "description": "Δωμάτιο (προαιρετικό)."
+     }
+    },
+    "required": [
+     "scene"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Greek",
+  "tool": {
+   "name": "update_customer",
+   "description": "Ενημερώνει τα στοιχεία επικοινωνίας ενός πελάτη στο CRM. Μην αλλάζεις πεδία που δεν σου ζήτησε ο χρήστης.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "customer_id": {
+      "type": "string"
+     },
+     "email": {
+      "type": "string",
+      "format": "email"
+     },
+     "phone": {
+      "type": "string",
+      "description": "Τηλέφωνο επικοινωνίας."
+     },
+     "address": {
+      "type": "string",
+      "description": "Ταχυδρομική διεύθυνση."
+     }
+    },
+    "required": [
+     "customer_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "search_knowledge_base",
+   "description": "Ищет статьи в базе знаний компании по ключевым словам и возвращает заголовок, фрагмент текста и ссылку на каждую найденную статью.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Поисковый запрос на русском или английском."
+     },
+     "limit": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 50
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "pogoda",
+   "description": "Возвращает текущую погоду в городе: температуру, ощущаемую температуру, влажность и скорость ветра.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "city": {
+      "type": "string",
+      "description": "Название города, например «Санкт-Петербург» или «Казань»."
+     },
+     "units": {
+      "type": "string",
+      "enum": [
+       "metric",
+       "imperial"
+      ],
+      "default": "metric"
+     }
+    },
+    "required": [
+     "city"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "postroit_marshrut",
+   "description": "Строит маршрут между двумя адресами с учётом пробок. Если способ передвижения не указан, маршрут строится для автомобиля.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "from_address": {
+      "type": "string",
+      "description": "Адрес отправления."
+     },
+     "to_address": {
+      "type": "string",
+      "description": "Адрес назначения."
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "авто",
+       "пешком",
+       "общественный транспорт"
+      ],
+      "default": "авто"
+     }
+    },
+    "required": [
+     "from_address",
+     "to_address"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "spisok_fajlov",
+   "description": "Показывает содержимое каталога: имена файлов и папок, размер и дату изменения. Скрытые файлы по умолчанию не выводятся.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Путь к каталогу."
+     },
+     "show_hidden": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "sozdat_zadachu",
+   "description": "Создаёт задачу в трекере. Используй этот инструмент, когда пользователь просит о чём-то напомнить или поставить задачу коллеге. Если исполнитель не назван, оставь поле пустым.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "Краткое название задачи."
+     },
+     "assignee": {
+      "type": "string",
+      "description": "Логин исполнителя."
+     },
+     "due_date": {
+      "type": "string",
+      "format": "date"
+     },
+     "priority": {
+      "type": "string",
+      "enum": [
+       "низкий",
+       "обычный",
+       "высокий"
+      ],
+      "default": "обычный"
+     }
+    },
+    "required": [
+     "title"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "vypolnit_sql",
+   "description": "Выполняет SQL-запрос на чтение к базе PostgreSQL и возвращает результат в виде таблицы. Перед тем как писать запрос, вызови list_tables и посмотри структуру базы.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "row_limit": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "kurs_cbr",
+   "description": "Получает официальный курс валюты, установленный ЦБ РФ на заданную дату. Если дата не указана, берётся курс на сегодня.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "currency": {
+      "type": "string",
+      "description": "Код валюты по ISO 4217, например USD или CNY."
+     },
+     "date": {
+      "type": "string",
+      "format": "date"
+     }
+    },
+    "required": [
+     "currency"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "otpravit_pismo",
+   "description": "Отправляет электронное письмо от имени пользователя. Перед отправкой покажи пользователю текст письма и дождись подтверждения.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      },
+      "description": "Адреса получателей."
+     },
+     "subject": {
+      "type": "string",
+      "description": "Тема письма."
+     },
+     "body": {
+      "type": "string",
+      "description": "Текст письма."
+     }
+    },
+    "required": [
+     "to",
+     "subject",
+     "body"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "pokazat_kommity",
+   "description": "Показывает последние коммиты в репозитории: хеш, автора, дату и сообщение. Можно отфильтровать по автору или по пути к файлу.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string"
+     },
+     "author": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string",
+      "description": "Показать только коммиты, затронувшие этот файл или папку."
+     },
+     "limit": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 500
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "proverit_inn",
+   "description": "Проверяет ИНН организации или ИП и возвращает сведения из ЕГРЮЛ или ЕГРИП: наименование, адрес и текущий статус.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "inn": {
+      "type": "string",
+      "description": "10 цифр для организации, 12 для ИП.",
+      "pattern": "^([0-9]{10}|[0-9]{12})$"
+     }
+    },
+    "required": [
+     "inn"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "ostatki_na_sklade",
+   "description": "Возвращает остатки товара на складах с разбивкой по городам. Товар можно найти по артикулу или по штрихкоду.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sku": {
+      "type": "string",
+      "description": "Артикул товара."
+     },
+     "barcode": {
+      "type": "string",
+      "description": "Штрихкод EAN-13."
+     },
+     "warehouse": {
+      "type": "string",
+      "description": "Код склада. Если не указан, выводятся все склады."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "zapis_k_vrachu",
+   "description": "Записывает пациента к врачу. Сначала вызови get_free_slots, чтобы узнать свободное время, а потом уточни у пациента удобный вариант.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "doctor_id": {
+      "type": "string"
+     },
+     "slot_id": {
+      "type": "string",
+      "description": "Идентификатор слота из get_free_slots."
+     },
+     "patient_phone": {
+      "type": "string",
+      "description": "Телефон пациента в формате +7XXXXXXXXXX."
+     }
+    },
+    "required": [
+     "doctor_id",
+     "slot_id",
+     "patient_phone"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "upravlenie_svetom",
+   "description": "Включает или выключает свет в комнате через «Умный дом». Яркость задаётся в процентах.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "room": {
+      "type": "string",
+      "description": "Комната, например «кухня» или «спальня»."
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "вкл",
+       "выкл"
+      ]
+     },
+     "brightness": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "room",
+     "state"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "poisk_vakansij",
+   "description": "Ищет вакансии на hh.ru по названию должности, городу и уровню зарплаты. За один запрос возвращает до 50 вакансий.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Должность или ключевые слова."
+     },
+     "area": {
+      "type": "string",
+      "description": "Город, например Москва."
+     },
+     "salary_from": {
+      "type": "integer",
+      "description": "Минимальная зарплата в рублях.",
+      "minimum": 0
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "logi_servisa",
+   "description": "Возвращает логи сервиса за указанный период. Логов обычно много, поэтому не пересказывай их целиком: выдели ошибки и предупреждения и коротко объясни, что произошло.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "service": {
+      "type": "string",
+      "description": "Имя сервиса."
+     },
+     "since": {
+      "type": "string",
+      "description": "Начало периода: 15m, 2h или дата в ISO 8601.",
+      "default": "1h"
+     },
+     "level": {
+      "type": "string",
+      "enum": [
+       "debug",
+       "info",
+       "warn",
+       "error"
+      ],
+      "default": "info"
+     }
+    },
+    "required": [
+     "service"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "perevesti_tekst",
+   "description": "Переводит текст на нужный язык. Если язык исходного текста не задан, он определяется автоматически.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string"
+     },
+     "target_lang": {
+      "type": "string",
+      "description": "Код языка, например en или de."
+     },
+     "source_lang": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "target_lang"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "otsledit_posylku",
+   "description": "Отслеживает посылку Почты России или СДЭК по трек-номеру и показывает, где она сейчас.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "track_number": {
+      "type": "string"
+     },
+     "carrier": {
+      "type": "string",
+      "enum": [
+       "pochta",
+       "cdek"
+      ],
+      "default": "pochta"
+     }
+    },
+    "required": [
+     "track_number"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "vstrechi_na_den",
+   "description": "Возвращает встречи из календаря пользователя на выбранный день. Время приводится к часовому поясу пользователя. Подходит, когда пользователь спрашивает о своих планах на день.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "date": {
+      "type": "string",
+      "description": "Дата в формате ГГГГ-ММ-ДД. По умолчанию сегодня.",
+      "format": "date"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "raschet_ndfl",
+   "description": "Считает НДФЛ и сумму на руки по размеру оклада. Учитывает прогрессивную шкалу, которая действует с 2025 года.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "salary": {
+      "type": "number",
+      "description": "Оклад до вычета налога, в рублях в месяц.",
+      "minimum": 0
+     },
+     "months": {
+      "type": "integer",
+      "default": 12,
+      "minimum": 1,
+      "maximum": 12
+     }
+    },
+    "required": [
+     "salary"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Russian",
+  "tool": {
+   "name": "spisok_podov",
+   "description": "Выводит список подов в namespace Kubernetes и их статус. Удобно, когда нужно понять, почему сервис не поднимается.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "default": "default"
+     },
+     "selector": {
+      "type": "string",
+      "description": "Селектор меток, например app=web."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "poshuk_dokumentiv",
+   "description": "Шукає документи в спільному сховищі за назвою або вмістом. Повертає назву файлу, автора та дату останньої зміни.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "Пошуковий запит."
+     },
+     "folder": {
+      "type": "string",
+      "description": "Папка, у якій шукати. Якщо не вказано, пошук іде по всьому сховищу."
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "prohnoz_pohody",
+   "description": "Повертає поточну погоду та прогноз на кілька днів для будь-якого міста України.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "misto": {
+      "type": "string",
+      "description": "Назва міста, наприклад Київ, Львів або Одеса."
+     },
+     "dni": {
+      "type": "integer",
+      "description": "Кількість днів прогнозу.",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "misto"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "vidstezhyty_posylku",
+   "description": "Відстежує посилку Нової пошти за номером ТТН. Показує поточний статус, відділення отримання та орієнтовну дату доставки.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ttn": {
+      "type": "string",
+      "description": "Номер експрес-накладної, 14 цифр.",
+      "pattern": "^[0-9]{14}$"
+     },
+     "phone": {
+      "type": "string",
+      "description": "Телефон відправника або одержувача. Без нього частина даних буде прихована."
+     }
+    },
+    "required": [
+     "ttn"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "stvoryty_zavdannia",
+   "description": "Створює завдання в Jira. Якщо користувач не вказав проєкт, запитай у нього, а не обирай навмання.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_key": {
+      "type": "string",
+      "description": "Ключ проєкту, наприклад WEB."
+     },
+     "summary": {
+      "type": "string",
+      "description": "Короткий заголовок завдання."
+     },
+     "description": {
+      "type": "string",
+      "description": "Опис. Підтримується Markdown."
+     },
+     "assignee": {
+      "type": "string",
+      "description": "Логін виконавця."
+     }
+    },
+    "required": [
+     "project_key",
+     "summary"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "kurs_nbu",
+   "description": "Повертає офіційний курс гривні до іноземної валюти за даними НБУ на вказану дату.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "valcode": {
+      "type": "string",
+      "description": "Код валюти, наприклад USD або EUR."
+     },
+     "date": {
+      "type": "string",
+      "description": "Дата у форматі РРРРММДД.",
+      "pattern": "^[0-9]{8}$"
+     }
+    },
+    "required": [
+     "valcode"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "spysok_failiv",
+   "description": "Показує файли та папки в зазначеному каталозі. Приховані файли за замовчуванням не відображаються.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "Шлях до каталогу."
+     },
+     "show_hidden": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "vykonaty_sql",
+   "description": "Виконує SQL-запит лише на читання й повертає результат у форматі JSON. Перш ніж писати запит, перевір назви таблиць і стовпців за допомогою describe_table.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "perevirka_yedrpou",
+   "description": "Перевіряє код ЄДРПОУ та повертає назву юридичної особи, адресу й стан реєстрації за даними ЄДР.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string",
+      "description": "Код ЄДРПОУ, 8 цифр.",
+      "pattern": "^[0-9]{8}$"
+     }
+    },
+    "required": [
+     "code"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "rozklad_poizdiv",
+   "description": "Показує розклад поїздів Укрзалізниці між двома станціями на обрану дату разом із кількістю вільних місць.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "from_station": {
+      "type": "string",
+      "description": "Станція відправлення."
+     },
+     "to_station": {
+      "type": "string",
+      "description": "Станція призначення."
+     },
+     "date": {
+      "type": "string",
+      "description": "Дата поїздки (РРРР-ММ-ДД)."
+     }
+    },
+    "required": [
+     "from_station",
+     "to_station",
+     "date"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Ukrainian",
+  "tool": {
+   "name": "nadislaty_v_slack",
+   "description": "Надсилає повідомлення в канал Slack. Перед публікацією в загальний канал покажи користувачеві чернетку.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "channel": {
+      "type": "string",
+      "description": "ID або назва каналу."
+     },
+     "text": {
+      "type": "string",
+      "description": "Текст повідомлення."
+     }
+    },
+    "required": [
+     "channel",
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Bulgarian",
+  "tool": {
+   "name": "proverka_eik",
+   "description": "Проверява ЕИК в Търговския регистър и връща наименованието, седалището и управителите на фирмата.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "eik": {
+      "type": "string",
+      "description": "ЕИК или БУЛСТАТ, 9 или 13 цифри."
+     }
+    },
+    "required": [
+     "eik"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Bulgarian",
+  "tool": {
+   "name": "vremeto",
+   "description": "Показва текущото време и прогнозата за следващите дни за населено място в България.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "grad": {
+      "type": "string",
+      "description": "Населено място, например София или Пловдив."
+     },
+     "dni": {
+      "type": "integer",
+      "description": "Брой дни за прогнозата.",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "grad"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Bulgarian",
+  "tool": {
+   "name": "sazdai_sreshta",
+   "description": "Създава среща в календара. Преди да поканиш участници, потвърди с потребителя часа и списъка с гости.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "zaglavie": {
+      "type": "string",
+      "description": "Заглавие на срещата."
+     },
+     "nachalo": {
+      "type": "string",
+      "description": "Начало във формат ISO 8601."
+     },
+     "prodalzhitelnost": {
+      "type": "integer",
+      "description": "Продължителност в минути.",
+      "default": 30,
+      "minimum": 5
+     },
+     "uchastnitsi": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "format": "email"
+      },
+      "description": "Имейл адреси на участниците."
+     }
+    },
+    "required": [
+     "zaglavie",
+     "nachalo"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Serbian",
+  "tool": {
+   "name": "pretraga_apr",
+   "description": "Претражује регистар привредних субјеката АПР по матичном броју или ПИБ-у. Враћа пословно име, седиште и статус.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "maticni_broj": {
+      "type": "string",
+      "description": "Матични број, 8 цифара."
+     },
+     "pib": {
+      "type": "string",
+      "description": "Порески идентификациони број, 9 цифара."
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Serbian",
+  "tool": {
+   "name": "red_voznje",
+   "description": "Приказује ред вожње градског превоза у Београду за изабрану линију и стајалиште.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "linija": {
+      "type": "string",
+      "description": "Број линије, нпр. 26 или 95."
+     },
+     "stajaliste": {
+      "type": "string",
+      "description": "Назив или шифра стајалишта. Ако се изостави, приказују се сва стајалишта на линији."
+     }
+    },
+    "required": [
+     "linija"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "search_workspace_files",
+   "description": "在工作区中按文件名或内容搜索文件，文件名支持通配符（如 *.py）。返回匹配文件的路径和最后修改时间。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "keyword": {
+      "type": "string",
+      "description": "搜索关键词或通配符模式。"
+     },
+     "path": {
+      "type": "string",
+      "description": "搜索的起始目录，默认为工作区根目录。"
+     },
+     "include_content": {
+      "type": "boolean",
+      "description": "是否同时搜索文件内容。",
+      "default": false
+     }
+    },
+    "required": [
+     "keyword"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "query_weather_cn",
+   "description": "查询指定城市的实时天气和未来几天的预报，数据来自中国气象局。温度单位为摄氏度。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "city": {
+      "type": "string",
+      "description": "城市名称，例如“北京”“深圳”。"
+     },
+     "days": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "city"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "list_shop_orders",
+   "description": "调用API获取店铺订单列表，可按订单状态和下单时间筛选。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "待付款",
+       "待发货",
+       "已发货",
+       "已完成",
+       "已取消"
+      ]
+     },
+     "start_time": {
+      "type": "string",
+      "description": "开始时间，格式为yyyy-MM-dd HH:mm:ss。"
+     },
+     "end_time": {
+      "type": "string",
+      "description": "结束时间，格式同上。"
+     },
+     "page_size": {
+      "type": "integer",
+      "default": 20,
+      "minimum": 1,
+      "maximum": 100
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "create_feishu_doc",
+   "description": "在飞书云文档中新建一篇文档。当用户要求“记下来”或“整理成文档”时使用此工具；创建完成后，把文档链接发给用户。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "文档标题。"
+     },
+     "content": {
+      "type": "string",
+      "description": "文档正文，支持Markdown。"
+     },
+     "folder_token": {
+      "type": "string",
+      "description": "目标文件夹的token，不填则放在“我的空间”根目录。"
+     }
+    },
+    "required": [
+     "title"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "execute_readonly_sql",
+   "description": "对MySQL数据库执行只读SQL查询，结果以JSON格式返回，最多1000行。写查询之前请先调用list_tables和describe_table确认表结构，不要凭猜测编写字段名。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "database": {
+      "type": "string",
+      "description": "数据库名，默认为连接配置中的库。"
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "a_share_quote",
+   "description": "获取A股实时行情，包括最新价、涨跌幅、成交量和成交额。非交易时段返回上一交易日的收盘数据。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "type": "string",
+      "description": "6位股票代码，如600519。",
+      "pattern": "^[0-9]{6}$"
+     }
+    },
+    "required": [
+     "code"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "git_commit_history",
+   "description": "查看Git仓库的提交历史，可按作者、时间范围或文件路径过滤。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "本地仓库路径。"
+     },
+     "author": {
+      "type": "string"
+     },
+     "since": {
+      "type": "string",
+      "description": "起始日期，如2024-01-01。"
+     },
+     "path": {
+      "type": "string",
+      "description": "只看涉及该文件或目录的提交。"
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "send_dingtalk_message",
+   "description": "通过钉钉机器人向群聊发送消息。发到人数较多的群之前，先把消息内容给用户确认。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "webhook_id": {
+      "type": "string"
+     },
+     "msg_type": {
+      "type": "string",
+      "enum": [
+       "text",
+       "markdown"
+      ],
+      "default": "text"
+     },
+     "content": {
+      "type": "string",
+      "description": "消息内容。"
+     }
+    },
+    "required": [
+     "webhook_id",
+     "content"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "amap_route_planning",
+   "description": "调用高德地图API规划两地之间的路线，返回总距离、预计耗时和分段导航说明。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "origin": {
+      "type": "string",
+      "description": "起点，可以是地址，也可以是“经度,纬度”格式的坐标。"
+     },
+     "destination": {
+      "type": "string",
+      "description": "终点，格式同起点。"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "驾车",
+       "步行",
+       "骑行",
+       "公交"
+      ],
+      "default": "驾车"
+     }
+    },
+    "required": [
+     "origin",
+     "destination"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "recognize_vat_invoice",
+   "description": "识别增值税发票图片中的关键信息：发票代码、发票号码、开票日期、金额和税额。支持JPG、PNG和PDF格式。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "image_url": {
+      "type": "string",
+      "format": "uri"
+     },
+     "invoice_type": {
+      "type": "string",
+      "enum": [
+       "增值税专用发票",
+       "增值税普通发票",
+       "全电发票"
+      ]
+     }
+    },
+    "required": [
+     "image_url"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "kube_get_pods",
+   "description": "列出指定命名空间下的Pod，以及它们的状态、重启次数和所在节点。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "namespace": {
+      "type": "string",
+      "default": "default"
+     },
+     "label_selector": {
+      "type": "string",
+      "description": "标签选择器，例如app=nginx。"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "fanyi_wenben",
+   "description": "把一段文本翻译成目标语言，源语言会自动识别。适合短文本；整篇文档请使用translate_document。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "待翻译的文本。"
+     },
+     "target": {
+      "type": "string",
+      "description": "目标语言代码，如en、ja、zh。"
+     }
+    },
+    "required": [
+     "text",
+     "target"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "mijia_ac_control",
+   "description": "控制米家空调的开关、模式和温度，温度范围为16～30℃。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "power": {
+      "type": "boolean"
+     },
+     "mode": {
+      "type": "string",
+      "enum": [
+       "制冷",
+       "制热",
+       "除湿",
+       "送风",
+       "自动"
+      ]
+     },
+     "temperature": {
+      "type": "integer",
+      "minimum": 16,
+      "maximum": 30
+     }
+    },
+    "required": [
+     "device_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "list_today_meetings",
+   "description": "获取用户今天的会议安排。用户问“我今天有什么会”这类问题时调用；拿到结果后按时间顺序简要列出即可。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "timezone": {
+      "type": "string",
+      "default": "Asia/Shanghai"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Chinese (Simplified)",
+  "tool": {
+   "name": "zentao_create_bug",
+   "description": "在禅道中提交一个Bug，需填写标题、重现步骤和严重程度。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "product_id": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string"
+     },
+     "steps": {
+      "type": "string",
+      "description": "重现步骤，每步一行。"
+     },
+     "severity": {
+      "type": "integer",
+      "description": "严重程度，1为最严重。",
+      "enum": [
+       1,
+       2,
+       3,
+       4
+      ],
+      "default": 3
+     }
+    },
+    "required": [
+     "product_id",
+     "title",
+     "steps"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Traditional)",
+  "tool": {
+   "name": "import_contacts_from_excel",
+   "description": "從Excel匯入聯絡人清單，第一列須為欄位名稱。重複的電子郵件地址會自動略過。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "file_path": {
+      "type": "string",
+      "description": "Excel檔案路徑，支援.xlsx與.xls。"
+     },
+     "sheet_name": {
+      "type": "string",
+      "description": "工作表名稱，預設為第一個工作表。"
+     }
+    },
+    "required": [
+     "file_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Traditional)",
+  "tool": {
+   "name": "check_receipt_lottery",
+   "description": "查詢統一發票的中獎號碼，並可比對指定的發票號碼是否中獎。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "period": {
+      "type": "string",
+      "description": "期別，以民國年加雙月份表示，例如11312代表113年11、12月。"
+     },
+     "invoice_number": {
+      "type": "string",
+      "description": "要比對的發票號碼，例如AB12345678。"
+     }
+    },
+    "required": [
+     "period"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Traditional)",
+  "tool": {
+   "name": "tdx_bus_eta",
+   "description": "查詢公車預估到站時間，資料來源為交通部TDX平臺。可輸入路線或站牌名稱。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "city": {
+      "type": "string",
+      "enum": [
+       "臺北市",
+       "新北市",
+       "臺中市",
+       "高雄市"
+      ]
+     },
+     "route": {
+      "type": "string",
+      "description": "路線名稱，例如307或紅30。"
+     },
+     "stop": {
+      "type": "string",
+      "description": "站牌名稱。"
+     }
+    },
+    "required": [
+     "city",
+     "route"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Traditional)",
+  "tool": {
+   "name": "reserve_meeting_room",
+   "description": "預約會議室。預約前請先用list_rooms確認該時段有空，並向使用者確認時間與與會人數。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "room_id": {
+      "type": "string"
+     },
+     "start": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "end": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "attendees": {
+      "type": "integer",
+      "description": "與會人數。",
+      "minimum": 1
+     }
+    },
+    "required": [
+     "room_id",
+     "start",
+     "end"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Chinese (Traditional)",
+  "tool": {
+   "name": "hko_weather_warnings",
+   "description": "取得香港天文台目前生效的天氣警告，例如熱帶氣旋警告信號、暴雨警告及酷熱天氣警告。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "lang": {
+      "type": "string",
+      "description": "回傳語言：tc為繁體中文，en為英文，sc為簡體中文。",
+      "enum": [
+       "tc",
+       "en",
+       "sc"
+      ],
+      "default": "tc"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "github_list_repositories",
+   "description": "GitHubのリポジトリ一覧を取得します。組織名を指定した場合は、その組織のリポジトリのみを返します。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "org": {
+      "type": "string",
+      "description": "組織名（省略時は認証ユーザーのリポジトリ）"
+     },
+     "visibility": {
+      "type": "string",
+      "enum": [
+       "all",
+       "public",
+       "private"
+      ],
+      "default": "all"
+     },
+     "sort": {
+      "type": "string",
+      "enum": [
+       "created",
+       "updated",
+       "pushed",
+       "full_name"
+      ],
+      "default": "updated"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "jma_forecast",
+   "description": "気象庁の天気予報を取得します。降水確率は6時間ごとの値で返されます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "area_code": {
+      "type": "string",
+      "description": "地域コード（例：東京都は130000）。"
+     },
+     "days": {
+      "type": "integer",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 7
+     }
+    },
+    "required": [
+     "area_code"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "search_slack_messages",
+   "description": "Slackのメッセージを検索します。チャンネル、投稿者、期間で絞り込みができます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "検索キーワード"
+     },
+     "channel": {
+      "type": "string",
+      "description": "チャンネル名（#は不要）"
+     },
+     "from_date": {
+      "type": "string",
+      "format": "date"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "create_backlog_issue",
+   "description": "Backlogに課題を追加します。担当者や期限が分からないときは、推測せずにユーザーに確認してください。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "project_id": {
+      "type": "integer"
+     },
+     "summary": {
+      "type": "string",
+      "description": "課題の件名"
+     },
+     "issue_type": {
+      "type": "string",
+      "enum": [
+       "タスク",
+       "バグ",
+       "要望",
+       "その他"
+      ],
+      "default": "タスク"
+     },
+     "due_date": {
+      "type": "string",
+      "description": "期限日（YYYY-MM-DD）"
+     }
+    },
+    "required": [
+     "project_id",
+     "summary"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "read_text_file",
+   "description": "テキストファイルの内容を読み込みます。Shift_JISやEUC-JPで保存されたファイルも、文字コードを自動判定して読めます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "path": {
+      "type": "string",
+      "description": "ファイルの絶対パス"
+     },
+     "encoding": {
+      "type": "string",
+      "enum": [
+       "auto",
+       "utf-8",
+       "shift_jis",
+       "euc-jp"
+      ],
+      "default": "auto"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "additionalProperties": false,
+    "$schema": "http://json-schema.org/draft-07/schema#"
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "run_select_query",
+   "description": "PostgreSQLに参照系のSQLを実行し、結果をJSONで返します。INSERTやUPDATEなどの更新系クエリは実行できません。クエリを書く前に、list_tablesでテーブル名を確認してください。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "ekispert_route_search",
+   "description": "駅すぱあとAPIで乗換案内を検索し、運賃と所要時間を返します。出発時刻・到着時刻のどちらでも指定できます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "from_station": {
+      "type": "string",
+      "description": "出発駅（例：新宿）"
+     },
+     "to_station": {
+      "type": "string",
+      "description": "到着駅"
+     },
+     "datetime": {
+      "type": "string",
+      "description": "日時（ISO 8601形式）。省略時は現在時刻。"
+     },
+     "search_type": {
+      "type": "string",
+      "enum": [
+       "出発",
+       "到着",
+       "始発",
+       "終電"
+      ],
+      "default": "出発"
+     }
+    },
+    "required": [
+     "from_station",
+     "to_station"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "freee_register_expense",
+   "description": "freee会計に経費を登録します。領収書の画像を添付すると、日付と金額が自動で読み取られます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "amount": {
+      "type": "integer",
+      "description": "金額（税込、円）",
+      "minimum": 0
+     },
+     "date": {
+      "type": "string",
+      "format": "date"
+     },
+     "description": {
+      "type": "string",
+      "description": "摘要"
+     },
+     "receipt_url": {
+      "type": "string",
+      "description": "領収書画像のURL",
+      "format": "uri"
+     }
+    },
+    "required": [
+     "amount",
+     "date"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "switchbot_command",
+   "description": "SwitchBotに登録した家電を操作します。エアコンの温度設定や照明のオン・オフなどに使えます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "command": {
+      "type": "string",
+      "enum": [
+       "turnOn",
+       "turnOff",
+       "setAll"
+      ]
+     },
+     "parameter": {
+      "type": "string",
+      "description": "コマンドの引数。エアコンでsetAllを使う場合は「26,2,1,on」のように指定します。",
+      "default": "default"
+     }
+    },
+    "required": [
+     "device_id",
+     "command"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "summarize_meeting_transcript",
+   "description": "会議の文字起こしを要約します。決定事項と宿題（担当者・期限）を箇条書きでまとめ、その形のままユーザーに提示してください。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "transcript": {
+      "type": "string",
+      "description": "文字起こしの全文"
+     },
+     "max_items": {
+      "type": "integer",
+      "default": 10,
+      "minimum": 1,
+      "maximum": 30
+     }
+    },
+    "required": [
+     "transcript"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "kintone_get_records",
+   "description": "kintoneアプリからレコードを取得します。クエリはkintoneのクエリ構文で記述します（例：ステータス in (\"未着手\")）。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "app_id": {
+      "type": "integer"
+     },
+     "query": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "取得するフィールドコード。省略するとすべてのフィールドを返します。"
+     }
+    },
+    "required": [
+     "app_id"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "zipcode_to_address",
+   "description": "郵便番号から住所を検索します。ハイフンはあってもなくても構いません。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "zipcode": {
+      "type": "string",
+      "description": "7桁の郵便番号（例：100-0001）"
+     }
+    },
+    "required": [
+     "zipcode"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "aws_describe_instances",
+   "description": "AWSのEC2インスタンスを一覧表示します。リージョンを省略するとap-northeast-1（東京）が使われます。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "region": {
+      "type": "string",
+      "default": "ap-northeast-1"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "running",
+       "stopped",
+       "terminated"
+      ]
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "line_push_message",
+   "description": "LINE公式アカウントから友だちにメッセージを送ります。一斉送信は取り消せないので、送る前に必ず内容をユーザーに確認してください。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "string",
+      "description": "送信先のユーザーID。省略すると友だち全員に一斉送信します。"
+     },
+     "text": {
+      "type": "string",
+      "description": "本文（5000文字まで）",
+      "maxLength": 5000
+     }
+    },
+    "required": [
+     "text"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Japanese",
+  "tool": {
+   "name": "google_calendar_add_event",
+   "description": "Googleカレンダーに予定を追加します。終日の予定は、開始日と終了日を日付だけで指定してください。",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "title": {
+      "type": "string",
+      "description": "予定のタイトル"
+     },
+     "start": {
+      "type": "string",
+      "description": "開始日時（ISO 8601）"
+     },
+     "end": {
+      "type": "string",
+      "description": "終了日時（ISO 8601）"
+     },
+     "all_day": {
+      "type": "boolean",
+      "default": false
+     }
+    },
+    "required": [
+     "title",
+     "start"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "naver_search",
+   "description": "네이버 검색 API로 블로그, 뉴스, 카페 글을 검색합니다. 결과는 정확도순이나 날짜순으로 정렬할 수 있습니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "검색어"
+     },
+     "target": {
+      "type": "string",
+      "enum": [
+       "blog",
+       "news",
+       "cafearticle"
+      ],
+      "default": "blog"
+     },
+     "sort": {
+      "type": "string",
+      "description": "sim은 정확도순, date는 날짜순입니다.",
+      "enum": [
+       "sim",
+       "date"
+      ],
+      "default": "sim"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "kma_short_forecast",
+   "description": "기상청 단기예보를 조회합니다. 지역 이름을 넣으면 격자 좌표(nx, ny)로 자동 변환합니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "location": {
+      "type": "string",
+      "description": "지역 이름, 예: 서울 강남구"
+     },
+     "base_date": {
+      "type": "string",
+      "description": "발표 일자(YYYYMMDD). 비워 두면 오늘 날짜를 사용합니다."
+     }
+    },
+    "required": [
+     "location"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "add_notion_page",
+   "description": "노션 데이터베이스에 새 페이지를 추가합니다. 사용자가 회의록이나 메모를 정리해 달라고 할 때 사용하세요.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "database_id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string",
+      "description": "페이지 제목"
+     },
+     "content": {
+      "type": "string",
+      "description": "페이지 본문(마크다운)"
+     }
+    },
+    "required": [
+     "database_id",
+     "title"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "select_rows",
+   "description": "데이터베이스에 읽기 전용 쿼리를 실행합니다. 쿼리를 작성하기 전에 반드시 get_schema로 테이블 구조를 먼저 확인하세요.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "sql": {
+      "type": "string"
+     },
+     "max_rows": {
+      "type": "integer",
+      "default": 100,
+      "minimum": 1,
+      "maximum": 1000
+     }
+    },
+    "required": [
+     "sql"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "kakao_local_search",
+   "description": "카카오맵에서 키워드로 장소를 검색합니다. 중심 좌표를 함께 넘기면 가까운 순으로 정렬됩니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "검색 키워드"
+     },
+     "x": {
+      "type": "string",
+      "description": "중심 경도"
+     },
+     "y": {
+      "type": "string",
+      "description": "중심 위도"
+     },
+     "radius": {
+      "type": "integer",
+      "description": "검색 반경(미터)",
+      "minimum": 0,
+      "maximum": 20000
+     }
+    },
+    "required": [
+     "query"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "track_parcel_kr",
+   "description": "운송장 번호로 택배 배송 상태를 조회합니다. CJ대한통운, 우체국택배, 한진택배, 롯데택배를 지원합니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "carrier": {
+      "type": "string",
+      "enum": [
+       "CJ대한통운",
+       "우체국택배",
+       "한진택배",
+       "롯데택배"
+      ]
+     },
+     "invoice_no": {
+      "type": "string",
+      "description": "운송장 번호(숫자만)"
+     }
+    },
+    "required": [
+     "carrier",
+     "invoice_no"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "list_git_branches",
+   "description": "저장소의 브랜치 목록과 각 브랜치의 마지막 커밋 정보를 보여 줍니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "repo_path": {
+      "type": "string",
+      "description": "로컬 저장소 경로"
+     },
+     "include_remote": {
+      "type": "boolean",
+      "description": "원격 브랜치도 포함할지 여부",
+      "default": false
+     }
+    },
+    "required": [
+     "repo_path"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "krw_exchange_rate",
+   "description": "한국수출입은행이 고시한 오늘의 환율을 조회합니다. 주말이나 공휴일에는 직전 영업일 기준 환율을 반환합니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "currency": {
+      "type": "string",
+      "description": "통화 코드(ISO 4217)",
+      "default": "USD"
+     }
+    }
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "send_alimtalk",
+   "description": "카카오 알림톡을 발송합니다. 검수가 완료된 템플릿만 쓸 수 있으며, 보내기 전에 수신자 목록을 사용자에게 확인받으세요.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "template_code": {
+      "type": "string"
+     },
+     "recipients": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "수신자 휴대폰 번호 목록"
+     },
+     "variables": {
+      "type": "object",
+      "description": "템플릿 변수 값"
+     }
+    },
+    "required": [
+     "template_code",
+     "recipients"
+    ]
+   }
+  }
+ },
+ {
+  "language": "Korean",
+  "tool": {
+   "name": "smartthings_command",
+   "description": "SmartThings에 연결된 기기를 제어합니다. 조명 밝기, 에어컨 온도, 로봇청소기 시작 같은 명령을 보낼 수 있습니다.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "device_id": {
+      "type": "string"
+     },
+     "capability": {
+      "type": "string",
+      "description": "예: switchLevel, thermostatCoolingSetpoint"
+     },
+     "command": {
+      "type": "string",
+      "description": "예: setLevel, on, off"
+     },
+     "arguments": {
+      "type": "array",
+      "items": {},
+      "description": "명령 인자 목록"
+     }
+    },
+    "required": [
+     "device_id",
+     "capability",
+     "command"
+    ]
+   }
+  }
+ }
+]

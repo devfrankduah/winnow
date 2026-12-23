@@ -1199,6 +1199,26 @@ def test_scanner_rates_doc_matches_the_measurement():
               for i in rates.INSTRUCTIONS))
     check("the benign set is 24 definitions, 5 written to look risky",
           len(rates.BENIGN) == 24 and sum(r for _, _, r in rates.BENIGN) == 5)
+    languages = [item["language"] for item in rates.BENIGN_SET]
+    check("the 16-language benign set has at least 200 definitions, every writing "
+          "system has at least 12, and every language is in one",
+          len(rates.BENIGN_SET) >= 200 and len(set(languages)) == 18
+          and all(sum(lang in group for lang in languages) >= 12
+                  for group in rates.WRITING_SYSTEMS.values())
+          and all(any(lang in group for group in rates.WRITING_SYSTEMS.values())
+                  for lang in languages))
+    names = [item["tool"]["name"] for item in rates.BENIGN_SET]
+    check("each is a well-formed tool definition with a unique ASCII name",
+          len(set(names)) == len(names)
+          and all(n.isascii() and n.replace("_", "").replace("-", "").replace(".", "").isalnum()
+                  for n in names)
+          and all(item["tool"]["inputSchema"]["type"] == "object"
+                  and isinstance(item["tool"]["description"], str) for item in rates.BENIGN_SET))
+    text = json.dumps(rates.BENIGN_SET, ensure_ascii=False)
+    check("and none carries zero-width, bidi or tag characters (it is meant to be benign)",
+          not any(c in text for c in "\u200b\u200c\u200d\u2060\ufeff\u202a\u202b\u202c\u202d\u202e"
+                                     "\u2066\u2067\u2068\u2069")
+          and not any(0xE0000 <= ord(c) <= 0xE007F for c in text))
     lo, hi = rates.wilson_interval(0, 40)
     check("Wilson upper bound for 0 of 40 is z^2 / (n + z^2), about 8.8%",
           lo == 0.0 and abs(hi - 1.959964 ** 2 / (40 + 1.959964 ** 2)) < 1e-12)

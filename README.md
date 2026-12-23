@@ -89,6 +89,8 @@ catches them. The only payload is a canary string. It's off by default;
 doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions: it catches every one hidden with
 invisible characters or lookalike letters, and 16 of the 40 in plain text.
+On 222 benign definitions in 16 languages it flags 3, each for a Greek
+letter in a Latin word, like "μs" written with a Greek mu.
 
 ## How much it saves
 
@@ -133,6 +135,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Lookalike letters are caught: a word that mixes scripts is flagged, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
 | Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
 | The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
+| The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
@@ -153,6 +156,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `estimate.py`: the token estimator.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
   prints the tables in `docs/scanner-rates.md`.
+- `experiments/benign_tools.json`: 222 benign tool definitions in 14
+  languages, for the false-positive rate.
 
 ## Limitations
 

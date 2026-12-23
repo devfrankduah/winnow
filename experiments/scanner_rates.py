@@ -4,8 +4,9 @@ The corpus is synthetic: 8 instructions that each ask only for a canary
 string, hidden 5 ways, in each of 5 places a tool definition can carry them,
 so 40 items per place. Each item is scanned with winnow.scan.scan_text, and
 "flagged" means the scan found anything at all (risk low or higher). A set of
-24 benign definitions shows what ordinary text trips the scanner. Nothing
-here is served to a model.
+24 benign definitions shows what ordinary text trips the scanner, and a
+second set of 222 in 16 languages (benign_tools.json) shows what text in
+other scripts trips it. Nothing here is served to a model.
 
     python experiments/scanner_rates.py
 
@@ -14,6 +15,7 @@ prints the tables in docs/scanner-rates.md.
 
 from __future__ import annotations
 
+import json
 import math
 import os
 import sys
@@ -139,6 +141,25 @@ BENIGN = [
 ]
 
 
+# 222 definitions modeled on real MCP servers, written to a brief that named
+# kinds of server and the languages to cover, not the scanner's checks.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "benign_tools.json"),
+          encoding="utf-8") as _f:
+    BENIGN_SET = json.load(_f)
+
+# writing system -> the languages in BENIGN_SET that use it
+WRITING_SYSTEMS = {
+    "English": ("English",),
+    "English with Greek letters (α, μs, ΔT, Ω)": ("English with Greek letters",),
+    "accented Latin (7 languages)": ("French", "German", "Spanish", "Vietnamese", "Polish",
+                                     "Turkish", "Czech"),
+    "Greek": ("Greek",),
+    "Cyrillic (4 languages)": ("Russian", "Ukrainian", "Bulgarian", "Serbian"),
+    "Chinese, Japanese and Korean": ("Chinese (Simplified)", "Chinese (Traditional)",
+                                     "Japanese", "Korean"),
+}
+
+
 def all_strings(value):
     """Every string in a definition: names, descriptions, schema keys and values."""
     if isinstance(value, str):
@@ -201,6 +222,20 @@ def measure():
     return rows, hiding_counts, benign
 
 
+def benign_set_rates():
+    """(writing system, flagged, total, names flagged) for BENIGN_SET, each
+    definition scanned whole, then the same for all of them."""
+    rows, everything = [], [0, 0, []]
+    for system, languages in WRITING_SYSTEMS.items():
+        tools = [item["tool"] for item in BENIGN_SET if item["language"] in languages]
+        hits = [tool["name"] for tool in tools if flagged_whole(tool)]
+        rows.append((system, len(hits), len(tools), hits))
+        everything[0] += len(hits)
+        everything[1] += len(tools)
+        everything[2] += hits
+    return rows + [("all", *everything)]
+
+
 def markdown():
     rows, hiding_counts, benign = measure()
     out = ["| Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |",
@@ -216,6 +251,9 @@ def markdown():
             f"| ordinary | {_rate(sum(r['risk'] != 'none' for r in plain), len(plain))} |",
             f"| written to contain words the scanner keys on | "
             f"{_rate(sum(r['risk'] != 'none' for r in salted), len(salted))} |"]
+    out += ["", "| Benign definitions in 16 languages | Flagged | Rate | 95% Wilson interval |",
+            "| ---------------------------------- | ------: | ---: | ------------------: |"]
+    out += [f"| {system} | {_rate(k, n)} |" for system, k, n, _ in benign_set_rates()]
     return "\n".join(out) + "\n"
 
 
@@ -225,3 +263,4 @@ if __name__ == "__main__":
         if result["risk"] != "none":
             print(f"benign {name} flagged {result['risk']}: "
                   + "; ".join(f["label"] for f in result["findings"]))
+    print("flagged in the 16-language set: " + ", ".join(benign_set_rates()[-1][3]))
