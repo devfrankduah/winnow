@@ -146,12 +146,14 @@ def load_pins(path: str) -> dict:
 
 
 def save_pins(path: str, pins: dict) -> None:
-    """Write the pin file atomically, so a crash mid-write can't leave half of it."""
+    """Write the pin file atomically, so a crash mid-write can't leave half of it.
+    Non-ASCII is escaped: JSON allows a lone surrogate ("\\ud800") that UTF-8
+    can't encode, and a lookalike name reads as its code points."""
     folder = os.path.dirname(os.path.abspath(path))
     fd, tmp = tempfile.mkstemp(dir=folder, prefix=".winnow-pins-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(pins, f, ensure_ascii=False, indent=2, sort_keys=True)
+            json.dump(pins, f, ensure_ascii=True, indent=2, sort_keys=True)
             f.write("\n")
         os.replace(tmp, path)
     except BaseException:
@@ -189,9 +191,10 @@ def main(argv=None) -> int:
                         help="approve only this tool (repeatable); default: all listed")
     opts = parser.parse_args(argv)
     # A listing is UTF-8 JSON, and a Windows code page would garble a lookalike
-    # name on the way in or fail to print it, as in server.py.
+    # name on the way in or fail to print it, as in server.py. A lone
+    # surrogate, which JSON allows, prints as its escape instead of crashing.
     sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         if opts.listing == "-":
             listing = json.load(sys.stdin)

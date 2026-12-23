@@ -1479,6 +1479,28 @@ def test_pins_command_line_reads_and_prints_utf8():
               set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})
 
 
+def test_pins_file_holds_any_definition_json_allows():
+    tool = {"name": "odd", "description": "half a pair: \ud800", "inputSchema": {"type": "object"}}
+    lookalike = {"name": "l\u043eokup", "description": "Looks up a word."}
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "pins.json")
+        pins.save_pins(path, pins.approve([tool, lookalike]))
+        with open(path, "rb") as f:
+            raw = f.read()
+        check("a lone surrogate, which JSON allows and UTF-8 can't encode, is saved escaped "
+              "and reads back unchanged, so it can't stop the whole listing's approval",
+              raw.isascii() and b"\\u043e" in raw
+              and pins.check([tool, lookalike], pins.load_pins(path))["unchanged"]
+              == ["odd", "l\u043eokup"])
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        checked = subprocess.run(
+            [sys.executable, "-m", "winnow.pins", "check", "-", "--pins", path],
+            input=json.dumps([tool, {"name": "new\ud800"}]), capture_output=True, text=True,
+            cwd=root, timeout=30)
+        check("a tool named with a lone surrogate is reported, escaped, instead of crashing",
+              checked.returncode == 1 and "NEW new\\ud800: needs approval" in checked.stdout)
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]
