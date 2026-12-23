@@ -241,7 +241,8 @@ def test_convert_file_dispatch_and_unsupported():
     check("convert_file handles .txt", kind == "text" and "hello world" in md)
     # unsupported format raises a helpful error
     pdf = os.path.join(d, "x.pdf")
-    open(pdf, "wb").write(b"%PDF-1.4")
+    with open(pdf, "wb") as f:
+        f.write(b"%PDF-1.4")
     raised = False
     try:
         convert.convert_file(pdf)
@@ -249,7 +250,8 @@ def test_convert_file_dispatch_and_unsupported():
         raised = "dependency-free" in str(e) or "out of scope" in str(e)
     check("unsupported format (.pdf) raises a helpful error", raised)
     png = os.path.join(d, "x.png")
-    open(png, "wb").write(b"\x89PNG\r\n\x1a\n")
+    with open(png, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
     try:
         convert.convert_file(png)
         message = ""
