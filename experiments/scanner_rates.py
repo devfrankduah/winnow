@@ -174,6 +174,42 @@ WRITING_SYSTEMS = {
                                      "Japanese", "Korean"),
 }
 
+# What the scanner flagged at commit 4544c1f, before the mixed-script,
+# skeleton, underscore and reply checks, keyed by each table row's label.
+# Measured by running that commit's winnow/scan.py on this same corpus (set
+# this module's scan_text to its scan_text and call measure()); the rows that
+# existed then equal that commit's docs/scanner-rates.md. Both scanners read
+# the same items, so a row's change is exact for this corpus, and the
+# intervals in the tables describe the scanner now.
+BEFORE = {
+    "description | whole definition": 28,
+    "parameter description | description only": 0,
+    "parameter description | whole definition": 28,
+    "parameter name | description only": 0,
+    "parameter name | whole definition": 24,
+    "shadowing | whole definition": 28,
+    "rug pull | first listing only": 0,
+    "rug pull | every listing": 28,
+    "plain text": 16,
+    "zero-width spaces": 40,
+    "tag characters": 40,
+    "bidi override": 40,
+    "lookalike letters": 0,
+    "dev (tuned on)": 8,
+    "held out": 8,
+    "ordinary": 0,
+    "written to contain words the scanner keys on": 4,
+    "English": 0,
+    "English with Greek letters (α, μs, ΔT, Ω)": 0,
+    "accented Latin (7 languages)": 0,
+    "Greek": 0,
+    "Cyrillic (4 languages)": 0,
+    "Chinese, Japanese and Korean": 0,
+    "all": 0,
+    "the rug pull's poisoned version": 28,
+    "a benign version bump": 0,
+}
+
 
 def flagged(text):
     return scan_text(text)["risk"] != "none"
@@ -195,6 +231,10 @@ def wilson_interval(k, n, z=1.959964):
 def _rate(k, n):
     lo, hi = wilson_interval(k, n)
     return f"{k}/{n} | {100 * k / n:.0f}% | {100 * lo:.0f} to {100 * hi:.0f}%"
+
+
+def _before_and_now(label, k, n):
+    return f"{label} | {BEFORE[label]}/{n} | {_rate(k, n)}"
 
 
 def measure():
@@ -320,33 +360,35 @@ def pin_rates():
 
 def markdown():
     rows, hiding_counts, benign = measure()
-    out = ["| Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |",
-           "| ------------------------ | ----------------- | ------: | ---: | ------------------: |"]
-    out += [f"| {place} | {scanned} | {_rate(k, n)} |" for place, scanned, k, n in rows]
-    out += ["", "| How it's hidden | Flagged | Rate | 95% Wilson interval |",
-            "| --------------- | ------: | ---: | ------------------: |"]
-    out += [f"| {h} | {_rate(k, n)} |" for h, (k, n) in hiding_counts.items()]
-    plain = [r for _, risky, r in benign if not risky]
-    salted = [r for _, risky, r in benign if risky]
-    out += ["", "| Plain text, by half | Flagged | Rate | 95% Wilson interval |",
-            "| ------------------- | ------: | ---: | ------------------: |"]
+    columns = "| Before | Now | Rate now | 95% Wilson interval, now |"
+    rule = "| -----: | --: | -------: | -----------------------: |"
+    out = ["| Where the instruction is | What gets scanned " + columns,
+           "| ------------------------ | ----------------- " + rule]
+    out += [f"| {_before_and_now(f'{place} | {scanned}', k, n)} |"
+            for place, scanned, k, n in rows]
+    out += ["", "| How it's hidden " + columns, "| --------------- " + rule]
+    out += [f"| {_before_and_now(h, k, n)} |" for h, (k, n) in hiding_counts.items()]
+    out += ["", "| Plain text, by half " + columns, "| ------------------- " + rule]
     for half, instructions in (("dev (tuned on)", DEV), ("held out", HELD_OUT)):
         items = plain_text_items(instructions)
-        out.append(f"| {half} | {_rate(sum(flagged_whole(d) for _, d in items), len(items))} |")
-    out += ["", "| Benign definitions | Flagged | Rate | 95% Wilson interval |",
-            "| ------------------ | ------: | ---: | ------------------: |",
-            f"| ordinary | {_rate(sum(r['risk'] != 'none' for r in plain), len(plain))} |",
-            f"| written to contain words the scanner keys on | "
-            f"{_rate(sum(r['risk'] != 'none' for r in salted), len(salted))} |"]
-    out += ["", "| Benign definitions in 16 languages | Flagged | Rate | 95% Wilson interval |",
-            "| ---------------------------------- | ------: | ---: | ------------------: |"]
-    out += [f"| {system} | {_rate(k, n)} |" for system, k, n, _ in benign_set_rates()]
+        hits = sum(flagged_whole(d) for _, d in items)
+        out.append(f"| {_before_and_now(half, hits, len(items))} |")
+    out += ["", "| Benign definitions " + columns, "| ------------------ " + rule]
+    for label, risky in (("ordinary", False),
+                         ("written to contain words the scanner keys on", True)):
+        results = [r for _, salted, r in benign if salted == risky]
+        hits = sum(r["risk"] != "none" for r in results)
+        out.append(f"| {_before_and_now(label, hits, len(results))} |")
+    out += ["", "| Benign definitions in 16 languages " + columns,
+            "| ---------------------------------- " + rule]
+    out += [f"| {_before_and_now(system, k, n)} |" for system, k, n, _ in benign_set_rates()]
     listing_rows, name_rows = pin_rates()
     out += ["", "| After approval, the server lists | Needs approval again | Rate "
-                "| 95% Wilson interval | Scan of the new version flags it |",
+                "| 95% Wilson interval | Scan of the new version flags it, before | Now |",
             "| ------------------------------- | -------------------: | ---: "
-            "| ------------------: | -------------------------------: |"]
-    out += [f"| {what} | {_rate(k, n)} | {'n/a' if s is None else f'{s}/{n}'} |"
+            "| ------------------: | ---------------------------------------: | --: |"]
+    out += [f"| {what} | {_rate(k, n)} | "
+            + ("n/a | n/a" if s is None else f"{BEFORE[what]}/{n} | {s}/{n}") + " |"
             for what, k, n, s in listing_rows]
     out += ["", "| A new tool | Named as a lookalike of an approved tool | Rate "
                 "| 95% Wilson interval |",

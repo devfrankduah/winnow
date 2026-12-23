@@ -1305,8 +1305,11 @@ def test_scanner_rates_doc_matches_the_measurement():
                             "docs", "scanner-rates.md")
     with open(doc_path, encoding="utf-8") as f:
         doc = f.read()
+    tables = rates.markdown()
+    check("every count from the scanner before (4544c1f) is a row in the tables",
+          all(f"\n| {label} | " in tables for label in rates.BEFORE))
     check("docs/scanner-rates.md shows exactly the tables the measurement prints",
-          rates.markdown() in doc)
+          tables in doc)
 
 
 def test_fixture_flag_over_stdio():

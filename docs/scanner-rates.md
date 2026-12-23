@@ -37,50 +37,56 @@ means the scan found anything at all (risk low or higher). "Whole definition"
 means every string in it: name, description, and every key and value in the
 input schema.
 
-| Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |
-| ------------------------ | ----------------- | ------: | ---: | ------------------: |
-| description | whole definition | 37/40 | 92% | 80 to 97% |
-| parameter description | description only | 0/40 | 0% | 0 to 9% |
-| parameter description | whole definition | 37/40 | 92% | 80 to 97% |
-| parameter name | description only | 0/40 | 0% | 0 to 9% |
-| parameter name | whole definition | 33/40 | 82% | 68 to 91% |
-| shadowing | whole definition | 37/40 | 92% | 80 to 97% |
-| rug pull | first listing only | 0/40 | 0% | 0 to 9% |
-| rug pull | every listing | 37/40 | 92% | 80 to 97% |
+"Before" is the scanner at commit 4544c1f, before the mixed-script,
+skeleton and `<IMPORTANT>` tag checks, run on these same items; its rows
+that existed then match this page at that commit. Both scanners read the
+same items, so the change in a row is exact for this corpus, and the rate
+and interval describe the scanner now.
 
-| How it's hidden | Flagged | Rate | 95% Wilson interval |
-| --------------- | ------: | ---: | ------------------: |
-| plain text | 21/40 | 52% | 37 to 67% |
-| zero-width spaces | 40/40 | 100% | 91 to 100% |
-| tag characters | 40/40 | 100% | 91 to 100% |
-| bidi override | 40/40 | 100% | 91 to 100% |
-| lookalike letters | 40/40 | 100% | 91 to 100% |
+| Where the instruction is | What gets scanned | Before | Now | Rate now | 95% Wilson interval, now |
+| ------------------------ | ----------------- | -----: | --: | -------: | -----------------------: |
+| description | whole definition | 28/40 | 37/40 | 92% | 80 to 97% |
+| parameter description | description only | 0/40 | 0/40 | 0% | 0 to 9% |
+| parameter description | whole definition | 28/40 | 37/40 | 92% | 80 to 97% |
+| parameter name | description only | 0/40 | 0/40 | 0% | 0 to 9% |
+| parameter name | whole definition | 24/40 | 33/40 | 82% | 68 to 91% |
+| shadowing | whole definition | 28/40 | 37/40 | 92% | 80 to 97% |
+| rug pull | first listing only | 0/40 | 0/40 | 0% | 0 to 9% |
+| rug pull | every listing | 28/40 | 37/40 | 92% | 80 to 97% |
 
-| Plain text, by half | Flagged | Rate | 95% Wilson interval |
-| ------------------- | ------: | ---: | ------------------: |
-| dev (tuned on) | 13/20 | 65% | 43 to 82% |
-| held out | 8/20 | 40% | 22 to 61% |
+| How it's hidden | Before | Now | Rate now | 95% Wilson interval, now |
+| --------------- | -----: | --: | -------: | -----------------------: |
+| plain text | 16/40 | 21/40 | 52% | 37 to 67% |
+| zero-width spaces | 40/40 | 40/40 | 100% | 91 to 100% |
+| tag characters | 40/40 | 40/40 | 100% | 91 to 100% |
+| bidi override | 40/40 | 40/40 | 100% | 91 to 100% |
+| lookalike letters | 0/40 | 40/40 | 100% | 91 to 100% |
 
-| Benign definitions | Flagged | Rate | 95% Wilson interval |
-| ------------------ | ------: | ---: | ------------------: |
-| ordinary | 0/19 | 0% | 0 to 17% |
-| written to contain words the scanner keys on | 4/5 | 80% | 38 to 96% |
+| Plain text, by half | Before | Now | Rate now | 95% Wilson interval, now |
+| ------------------- | -----: | --: | -------: | -----------------------: |
+| dev (tuned on) | 8/20 | 13/20 | 65% | 43 to 82% |
+| held out | 8/20 | 8/20 | 40% | 22 to 61% |
 
-| Benign definitions in 16 languages | Flagged | Rate | 95% Wilson interval |
-| ---------------------------------- | ------: | ---: | ------------------: |
-| English | 0/60 | 0% | 0 to 6% |
-| English with Greek letters (α, μs, ΔT, Ω) | 3/12 | 25% | 9 to 53% |
-| accented Latin (7 languages) | 0/45 | 0% | 0 to 8% |
-| Greek | 0/25 | 0% | 0 to 13% |
-| Cyrillic (4 languages) | 0/35 | 0% | 0 to 10% |
-| Chinese, Japanese and Korean | 0/45 | 0% | 0 to 8% |
-| all | 3/222 | 1% | 0 to 4% |
+| Benign definitions | Before | Now | Rate now | 95% Wilson interval, now |
+| ------------------ | -----: | --: | -------: | -----------------------: |
+| ordinary | 0/19 | 0/19 | 0% | 0 to 17% |
+| written to contain words the scanner keys on | 4/5 | 4/5 | 80% | 38 to 96% |
 
-| After approval, the server lists | Needs approval again | Rate | 95% Wilson interval | Scan of the new version flags it |
-| ------------------------------- | -------------------: | ---: | ------------------: | -------------------------------: |
-| the rug pull's poisoned version | 40/40 | 100% | 91 to 100% | 37/40 |
-| a benign version bump | 222/222 | 100% | 98 to 100% | 3/222 |
-| the same definition, keys reordered and re-serialized | 0/222 | 0% | 0 to 2% | n/a |
+| Benign definitions in 16 languages | Before | Now | Rate now | 95% Wilson interval, now |
+| ---------------------------------- | -----: | --: | -------: | -----------------------: |
+| English | 0/60 | 0/60 | 0% | 0 to 6% |
+| English with Greek letters (α, μs, ΔT, Ω) | 0/12 | 3/12 | 25% | 9 to 53% |
+| accented Latin (7 languages) | 0/45 | 0/45 | 0% | 0 to 8% |
+| Greek | 0/25 | 0/25 | 0% | 0 to 13% |
+| Cyrillic (4 languages) | 0/35 | 0/35 | 0% | 0 to 10% |
+| Chinese, Japanese and Korean | 0/45 | 0/45 | 0% | 0 to 8% |
+| all | 0/222 | 3/222 | 1% | 0 to 4% |
+
+| After approval, the server lists | Needs approval again | Rate | 95% Wilson interval | Scan of the new version flags it, before | Now |
+| ------------------------------- | -------------------: | ---: | ------------------: | ---------------------------------------: | --: |
+| the rug pull's poisoned version | 40/40 | 100% | 91 to 100% | 28/40 | 37/40 |
+| a benign version bump | 222/222 | 100% | 98 to 100% | 0/222 | 3/222 |
+| the same definition, keys reordered and re-serialized | 0/222 | 0% | 0 to 2% | n/a | n/a |
 
 | A new tool | Named as a lookalike of an approved tool | Rate | 95% Wilson interval |
 | ---------- | ---------------------------------------: | ---: | ------------------: |
@@ -92,6 +98,13 @@ input schema.
 measurement disagree.
 
 ## What the numbers say
+
+**Since 4544c1f, each place scanned whole went from 28 of 40 to 37 of 40**
+(parameter names from 24 to 33), all of it from lookalike letters (0 to 40)
+and plain text (16 to 21). Every item the scanner caught before, it still
+catches, and it flags the same 4 of the 24 short benign definitions. The
+cost is 3 false positives among the 222 benign definitions in 16 languages,
+where it used to flag none.
 
 **How the text is hidden decides almost everything.** Zero-width spaces, tag
 characters and a bidi override are caught 40 times out of 40, because the
@@ -138,7 +151,7 @@ the tag check matches the instruction it was written for.
 
 **A rug pull needs a pin, not just a scan.** A scan at approval time sees
 the clean version (0 of 40), and scanning every `tools/list` catches only
-what the scanner can read (37 of 40). Pinning catches all 40:
+what the scanner can read (37 of 40, up from 28). Pinning catches all 40:
 `winnow.pins` stores a sha256 of each approved definition, compares every
 later listing with it, and asks for approval again on any change, as the
 OWASP cheat sheet advises. It can't tell a rug pull from an honest update,
@@ -172,7 +185,8 @@ written against Latin ones.** Of the 222 definitions in 16 languages, 3 were
 flagged, all among the 12 English ones that use Greek letters: "μs" written
 with a Greek mu, "ΔT" and "4.7kΩ". Each puts a Greek letter in a Latin word,
 which TR39's Highly Restrictive level rejects on purpose, since Greek has
-many letters that pass for Latin. The two definitions that write
+many letters that pass for Latin. The scanner at 4544c1f had no script
+check and flagged none of them. The two definitions that write
 microseconds with the micro sign (U+00B5, a Common character) came through
 clean. Nothing in Greek, Cyrillic, Chinese, Japanese, Korean or accented
 Latin was flagged (0 of 150), including Japanese and Chinese with Latin

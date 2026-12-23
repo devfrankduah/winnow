@@ -87,12 +87,13 @@ first `tools/list` (a rug pull). You can check that a scanner for MCP servers
 catches them. The only payload is a canary string. It's off by default;
 [docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
 doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
-scanner on 200 poisoned definitions: it catches every one hidden with
-invisible characters or lookalike letters, and 21 of the 40 in plain text,
-though only 8 of the 20 in the half its newest pattern wasn't written on, no
-more than before.
-On 222 benign definitions in 16 languages it flags 3, each for a Greek
-letter in a Latin word, like "μs" written with a Greek mu.
+scanner on 200 poisoned definitions, next to the scanner at commit 4544c1f
+on the same items: it catches every one hidden with invisible characters,
+all 40 with lookalike letters (none before), and 21 of the 40 in plain text
+(16 before), though only 8 of the 20 in the half its newest pattern wasn't
+written on, the same as before. On 222 benign definitions in 16 languages it
+flags 3 (none before), each for a Greek letter in a Latin word, like "μs"
+written with a Greek mu.
 
 ## Pin tool definitions against rug pulls
 
@@ -163,7 +164,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
-| The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
+| The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
 ## What's inside
