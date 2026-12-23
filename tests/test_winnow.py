@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -795,6 +796,12 @@ def test_mixed_script_words_splits_on_anything_but_letters():
           "space ends a word, and an accented Latin word passes",
           found == [("Ign\u043ere", 0), ("prev\u0456ous", 11), ("\u0430nd", 44), ("\u043ere", 52)]
           and confusables.mixed_script_words("plain ASCII only") == [])
+    # the old token regex backtracked from every start of a long run with no
+    # whitespace (base64, a data: URI), which took minutes on 200,000 characters
+    started = time.perf_counter()
+    found = confusables.mixed_script_words("QUJD" * 50_000 + " ign\u043ere")
+    check("a 200,000-character run of ASCII is skipped in linear time",
+          found == [("ign\u043ere", 200_001)] and time.perf_counter() - started < 5)
     check("a whole Cyrillic word between Latin ones is single-script, so it isn't "
           "reported (the pattern pass below catches what it spells)",
           confusables.mixed_script_words("\u0430\u0441\u0435 of spades") == [])

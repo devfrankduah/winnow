@@ -75,10 +75,7 @@ _HIGHLY_RESTRICTIVE_COVERS = (
     frozenset({"Latn", "Kore"}),
 )
 
-# A whitespace-separated token with at least one non-ASCII character. ASCII
-# text is all Latin and Common, so it can't mix scripts; skipping it keeps the
-# check cheap on large English documents.
-_NON_ASCII_TOKEN = re.compile(r"[^\s]*[^\x00-\x7f][^\s]*")
+_TOKEN = re.compile(r"\S+")
 
 
 def _is_default_ignorable(ch):
@@ -197,7 +194,12 @@ def mixed_script_words(text: str) -> list:
     Highly Restrictive level. A word is a run of letters, marks and digits, so
     "Ignore_all" is two words and a zero-width space splits one."""
     found = []
-    for m in _NON_ASCII_TOKEN.finditer(text):
+    if text.isascii():
+        return found
+    for m in _TOKEN.finditer(text):
+        # ASCII is all Latin and Common, so an ASCII token can't mix scripts
+        if m.group().isascii():
+            continue
         for word, index in _words(m.group(), m.start()):
             if not word.isascii() and not is_highly_restrictive(word):
                 found.append((word, index))
