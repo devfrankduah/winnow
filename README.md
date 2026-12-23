@@ -187,7 +187,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools on later listings, with a
   small command line.
-- `winnow/estimate.py`: the token estimator.
+- `winnow/estimate.py`: the token estimator. `winnow/__init__.py`: the
+  package overview, version and public names.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
   own file.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
@@ -202,6 +203,9 @@ Every claim above has a test in `tests/test_winnow.py`:
   with or without pytest.
 - `claude_desktop_config.example.json`: the client config shown above.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
+- `pyproject.toml`: the package metadata (no dependencies).
+  `.github/workflows/ci.yml`: the tests on Python 3.11 and 3.15.
+  `LICENSE`: MIT.
 
 ## Limitations
 
