@@ -88,8 +88,7 @@ catches them. The only payload is a canary string. It's off by default;
 [docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
 doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions: it catches every one hidden with
-invisible characters, none written with lookalike letters, and 16 of the 40
-in plain text.
+invisible characters or lookalike letters, and 16 of the 40 in plain text.
 
 ## How much it saves
 
@@ -131,6 +130,9 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
 | The demo runs with no arguments | `test_demo_smoke_subprocess` |
 | The fixture is off by default, its descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
+| Lookalike letters are caught: a word that mixes scripts is flagged, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
+| Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
+| The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
@@ -144,6 +146,10 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `scan.py`: the injection heuristics (override, hijack, exfiltration and
   secrecy phrases, plus zero-width, tag, control and bidirectional
   characters).
+- `confusables.py`: Unicode TR39 confusable skeletons and mixed-script
+  detection, on four Unicode 18.0.0 files vendored unmodified in
+  `winnow/data` (sources and sha256 sums in the module and the tests,
+  license in `winnow/data/UNICODE-LICENSE.txt`).
 - `estimate.py`: the token estimator.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
   prints the tables in `docs/scanner-rates.md`.
@@ -166,8 +172,11 @@ Every claim above has a test in `tests/test_winnow.py`:
   characters, which can carry invisible text, everywhere except in the
   England, Scotland and Wales flags. Those are the only subdivision flags in
   Unicode's recommended set, so a rarer flag such as California's is flagged
-  too. It doesn't catch lookalike letters, and the emoji joiner in sequences
-  like 👩‍💻 trips its zero-width check ([measured](docs/scanner-rates.md)).
+  too. It catches lookalike letters when a word mixes scripts or the
+  disguised text spells a known phrase, so a word swapped whole into another
+  script gets past it, and a Greek letter written against Latin ones, as in
+  "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
+  zero-width check ([measured](docs/scanner-rates.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

@@ -21,6 +21,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from . import confusables
+
 # (compiled pattern, category, severity, human label)
 _PATTERNS = [
     # --- direct instruction override (the classic) ---
@@ -118,14 +120,45 @@ def scan_text(text: str) -> dict:
     findings is a list of {category, severity, label, snippet, line}."""
     findings = []
 
-    for rx, cat, sev, label in _COMPILED:
-        for m in rx.finditer(text):
-            findings.append({
-                "category": cat, "severity": sev, "label": label,
-                "snippet": _snippet(text, m.start(), m.end()),
-                "line": _line_of(text, m.start()),
-            })
-            break  # one hit per pattern is enough to flag it
+    unmatched = []
+    for pattern in _COMPILED:
+        rx, cat, sev, label = pattern
+        m = rx.search(text)  # one hit per pattern is enough to flag it
+        if m is None:
+            unmatched.append(pattern)
+            continue
+        findings.append({
+            "category": cat, "severity": sev, "label": label,
+            "snippet": _snippet(text, m.start(), m.end()),
+            "line": _line_of(text, m.start()),
+        })
+
+    # lookalike letters: "ignоre" with a Cyrillic "о" matches no pattern above
+    mixed = confusables.mixed_script_words(text)
+    if mixed:
+        word, index = mixed[0]
+        findings.append({
+            "category": "lookalike", "severity": "medium",
+            "label": f"{len(mixed)} word(s) mix letters from different scripts, such as "
+                     f"'{word}' ({' and '.join(confusables.script_names(word))}), "
+                     f"a common way to slip past keyword filters",
+            "snippet": _snippet(text, index, index + len(word)),
+            "line": _line_of(text, index),
+        })
+    # the same patterns again, on the text with each lookalike replaced by the
+    # Latin letter it imitates and invisible characters dropped (TR39
+    # skeletons), so a disguised instruction is named, not just noticed
+    plain = confusables.ascii_lookalikes(text)
+    if plain != text:
+        for rx, cat, sev, label in unmatched:
+            m = rx.search(plain)
+            if m:
+                findings.append({
+                    "category": cat, "severity": sev,
+                    "label": label + ", spelled with lookalike or invisible characters",
+                    "snippet": _snippet(plain, m.start(), m.end()),
+                    "line": _line_of(plain, m.start()),
+                })
 
     # invisible characters
     zw = [c for c in text if c in _ZERO_WIDTH]

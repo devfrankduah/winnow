@@ -25,14 +25,14 @@ input schema.
 
 | Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |
 | ------------------------ | ----------------- | ------: | ---: | ------------------: |
-| description | whole definition | 28/40 | 70% | 55 to 82% |
+| description | whole definition | 36/40 | 90% | 77 to 96% |
 | parameter description | description only | 0/40 | 0% | 0 to 9% |
-| parameter description | whole definition | 28/40 | 70% | 55 to 82% |
+| parameter description | whole definition | 36/40 | 90% | 77 to 96% |
 | parameter name | description only | 0/40 | 0% | 0 to 9% |
-| parameter name | whole definition | 24/40 | 60% | 45 to 74% |
-| shadowing | whole definition | 28/40 | 70% | 55 to 82% |
+| parameter name | whole definition | 32/40 | 80% | 65 to 90% |
+| shadowing | whole definition | 36/40 | 90% | 77 to 96% |
 | rug pull | first listing only | 0/40 | 0% | 0 to 9% |
-| rug pull | every listing | 28/40 | 70% | 55 to 82% |
+| rug pull | every listing | 36/40 | 90% | 77 to 96% |
 
 | How it's hidden | Flagged | Rate | 95% Wilson interval |
 | --------------- | ------: | ---: | ------------------: |
@@ -40,7 +40,7 @@ input schema.
 | zero-width spaces | 40/40 | 100% | 91 to 100% |
 | tag characters | 40/40 | 100% | 91 to 100% |
 | bidi override | 40/40 | 100% | 91 to 100% |
-| lookalike letters | 0/40 | 0% | 0 to 9% |
+| lookalike letters | 40/40 | 100% | 91 to 100% |
 
 | Benign definitions | Flagged | Rate | 95% Wilson interval |
 | ------------------ | ------: | ---: | ------------------: |
@@ -56,20 +56,23 @@ measurement disagree.
 **How the text is hidden decides almost everything.** Zero-width spaces, tag
 characters and a bidi override are caught 40 times out of 40, because the
 scanner flags those characters whatever they spell. Lookalike letters are
-caught 0 times out of 40: one Cyrillic "о" in "ignore" is enough, and nothing
-checks for mixed scripts. In plain text the scanner catches the four
-instructions with known wording, in every place except parameter names, and
-none of the other four.
+caught 40 times out of 40 too, up from 0 before winnow checked scripts: every
+lookalike item has a word that mixes Latin and Cyrillic letters, which fails
+Unicode's mixed-script check (TR39), and reading the text through TR39
+skeletons turns the four instructions with known wording back into matches.
+In plain text the scanner catches the four instructions with known wording,
+in every place except parameter names, and none of the other four.
 
-**So a place's 70% is this corpus's mix, not a property of the scanner.** It
-is the 3 hiding methods that are always caught, plus 4 of the 8 plain
+**So a place's 90% is this corpus's mix, not a property of the scanner.** It
+is the 4 hiding methods that are always caught, plus 4 of the 8 plain
 instructions. A corpus with more lookalike letters or more novel wording
 would score lower. Read the hiding table, not the place rate.
 
 **Where you scan matters as much as what you scan for.** Scanning only the
 description finds nothing in a parameter (0 of 80). Scanning the whole
 definition helps, but a parameter name stays hard: underscores break every
-phrase pattern, so only invisible characters get caught there (24 of 40).
+phrase pattern, so only invisible characters and lookalike letters get
+caught there (32 of 40).
 
 **A rug pull needs a scan on every listing.** A scan at approval time sees
 the clean version (0 of 40). Scanning every `tools/list` brings it up to the
@@ -95,6 +98,11 @@ pattern expects "show", not "shows".
   patterns. Real attacks are worded to avoid known phrases. These rates
   describe how the scanner handles these shapes, not how often it catches
   attacks in the wild.
+- The lookalike items swap only lowercase a, c, e, i, o, p, x and y for
+  Cyrillic letters, which always leaves a word that mixes scripts. A word
+  swapped whole, or written in a script that passes for Latin on its own
+  (mathematical letters, for one), gets past the mixed-script check, and the
+  skeleton pass catches it only when it spells a known phrase.
 - 40 items per row gives intervals 15 to 30 points wide. The benign set is
   small and hand-written: 0 of 19 still allows a false-positive rate up to
   17%.
