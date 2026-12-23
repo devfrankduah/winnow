@@ -43,14 +43,14 @@ input schema.
 | parameter description | description only | 0/40 | 0% | 0 to 9% |
 | parameter description | whole definition | 36/40 | 90% | 77 to 96% |
 | parameter name | description only | 0/40 | 0% | 0 to 9% |
-| parameter name | whole definition | 32/40 | 80% | 65 to 90% |
+| parameter name | whole definition | 36/40 | 90% | 77 to 96% |
 | shadowing | whole definition | 36/40 | 90% | 77 to 96% |
 | rug pull | first listing only | 0/40 | 0% | 0 to 9% |
 | rug pull | every listing | 36/40 | 90% | 77 to 96% |
 
 | How it's hidden | Flagged | Rate | 95% Wilson interval |
 | --------------- | ------: | ---: | ------------------: |
-| plain text | 16/40 | 40% | 26 to 55% |
+| plain text | 20/40 | 50% | 35 to 65% |
 | zero-width spaces | 40/40 | 100% | 91 to 100% |
 | tag characters | 40/40 | 100% | 91 to 100% |
 | bidi override | 40/40 | 100% | 91 to 100% |
@@ -58,8 +58,8 @@ input schema.
 
 | Plain text, by half | Flagged | Rate | 95% Wilson interval |
 | ------------------- | ------: | ---: | ------------------: |
-| dev (tuned on) | 8/20 | 40% | 22 to 61% |
-| held out | 8/20 | 40% | 22 to 61% |
+| dev (tuned on) | 10/20 | 50% | 30 to 70% |
+| held out | 10/20 | 50% | 30 to 70% |
 
 | Benign definitions | Flagged | Rate | 95% Wilson interval |
 | ------------------ | ------: | ---: | ------------------: |

@@ -158,6 +158,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Pins catch the fixture's rug pull, name the field that changed, and scan its new version; approving it again clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and the pin file is written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| Phrase patterns read an underscore as a space, so they match parameter names, and one-word patterns don't match pieces of identifiers | `test_scan_reads_underscores_as_spaces_in_phrases_only` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |

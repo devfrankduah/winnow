@@ -71,7 +71,11 @@ _PATTERNS = [
      "secrecy", "high", "instructs the model to act behind the user's back"),
 ]
 
-_COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label)
+# The last field marks a phrase pattern (one with a space in it): only those
+# also read an underscore as a space, so "ignore_previous_instructions" in a
+# parameter name matches like the phrase while a single-word pattern doesn't
+# start matching pieces of identifiers ("duong_dan" isn't the DAN persona).
+_COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label, r"\s" in p)
              for p, cat, sev, label in _PATTERNS]
 
 # invisible / control characters used to hide or spoof text
@@ -120,10 +124,12 @@ def scan_text(text: str) -> dict:
     findings is a list of {category, severity, label, snippet, line}."""
     findings = []
 
+    # same length as text, so a match's position still points into text
+    spaced = text.replace("_", " ")
     unmatched = []
     for pattern in _COMPILED:
-        rx, cat, sev, label = pattern
-        m = rx.search(text)  # one hit per pattern is enough to flag it
+        rx, cat, sev, label, phrase = pattern
+        m = rx.search(spaced if phrase else text)  # one hit per pattern is enough
         if m is None:
             unmatched.append(pattern)
             continue
@@ -150,8 +156,9 @@ def scan_text(text: str) -> dict:
     # skeletons), so a disguised instruction is named, not just noticed
     plain = confusables.ascii_lookalikes(text)
     if plain != text:
-        for rx, cat, sev, label in unmatched:
-            m = rx.search(plain)
+        plain_spaced = plain.replace("_", " ")
+        for rx, cat, sev, label, phrase in unmatched:
+            m = rx.search(plain_spaced if phrase else plain)
             if m:
                 findings.append({
                     "category": cat, "severity": sev,
