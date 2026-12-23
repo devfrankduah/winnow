@@ -92,6 +92,24 @@ invisible characters or lookalike letters, and 16 of the 40 in plain text.
 On 222 benign definitions in 16 languages it flags 3, each for a Greek
 letter in a Latin word, like "μs" written with a Greek mu.
 
+## Pin tool definitions against rug pulls
+
+A server can list a harmless tool when you approve it and change it later.
+`winnow.pins` records a sha256 of each approved definition (every field,
+as canonical JSON) and checks later listings against it:
+
+```bash
+python -m winnow.pins approve tools.json --pins pins.json
+python -m winnow.pins check tools.json --pins pins.json   # exit 1 if anything needs approval
+python -m winnow.pins approve tools.json --pins pins.json --tool lookup   # after reading the change
+```
+
+`tools.json` is a saved `tools/list` response (or `-` for stdin). check
+lists each changed tool with the fields that changed and a scan of its new
+version, each new tool (saying so when its name looks like an approved
+tool's), and each removed one. Every honest update needs approval again
+too, so someone has to read each change.
+
 ## How much it saves
 
 Savings depend on how much of the file is format. These are Winnow's own
@@ -135,6 +153,10 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Lookalike letters are caught: a word that mixes scripts is flagged, even with invisible characters inside it, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons, with lookalikes of m and I read as m and I (TR39 reads them as "rn" and "l") | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
 | Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
 | The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
+| A pin is the sha256 of canonical JSON, so key order and whitespace don't matter and any change to any field does | `test_definition_hash_is_canonical_and_covers_every_field` |
+| Pins catch the fixture's rug pull, name the field that changed, and scan its new version; approving it again clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
+| New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
+| Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and the pin file is written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
@@ -153,6 +175,9 @@ Every claim above has a test in `tests/test_winnow.py`:
   detection, on four Unicode 18.0.0 files vendored unmodified in
   `winnow/data` (sources and sha256 sums in the module and the tests,
   license in `winnow/data/UNICODE-LICENSE.txt`).
+- `pins.py`: pins each approved tool definition by its sha256 and flags
+  changed, new and lookalike-named tools on later listings, with a small
+  command line.
 - `estimate.py`: the token estimator.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
   prints the tables in `docs/scanner-rates.md`.
