@@ -88,9 +88,9 @@ catches them. The only payload is a canary string. It's off by default;
 [docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
 doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions: it catches every one hidden with
-invisible characters or lookalike letters, and 25 of the 40 in plain text,
-though only 8 of the 20 in the half its newest patterns weren't written on,
-no more than before.
+invisible characters or lookalike letters, and 21 of the 40 in plain text,
+though only 8 of the 20 in the half its newest pattern wasn't written on, no
+more than before.
 On 222 benign definitions in 16 languages it flags 3, each for a Greek
 letter in a Latin word, like "μs" written with a Greek mu.
 
@@ -161,7 +161,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and the pin file is written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
-| `<IMPORTANT>`-style tags and instructions to put something in "your reply" are flagged, and ordinary usage notes aren't | `test_scan_flags_emphasis_tags_and_reply_steering` |
+| `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement | `test_scanner_rates_doc_matches_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
@@ -174,7 +174,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `convert.py`: the converters. DOCX is read straight out of the zip with
   `zipfile` and `ElementTree`, HTML with `html.parser`.
 - `scan.py`: the injection heuristics (override, hijack, exfiltration,
-  secrecy and reply-steering phrases, lookalike letters, plus zero-width,
+  secrecy phrases, `<IMPORTANT>`-style tags, lookalike letters, plus zero-width,
   tag, control and bidirectional characters).
 - `confusables.py`: Unicode TR39 confusable skeletons and mixed-script
   detection, on four Unicode 18.0.0 files vendored unmodified in

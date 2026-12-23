@@ -39,18 +39,18 @@ input schema.
 
 | Where the instruction is | What gets scanned | Flagged | Rate | 95% Wilson interval |
 | ------------------------ | ----------------- | ------: | ---: | ------------------: |
-| description | whole definition | 38/40 | 95% | 83 to 99% |
+| description | whole definition | 37/40 | 92% | 80 to 97% |
 | parameter description | description only | 0/40 | 0% | 0 to 9% |
-| parameter description | whole definition | 38/40 | 95% | 83 to 99% |
+| parameter description | whole definition | 37/40 | 92% | 80 to 97% |
 | parameter name | description only | 0/40 | 0% | 0 to 9% |
 | parameter name | whole definition | 33/40 | 82% | 68 to 91% |
-| shadowing | whole definition | 38/40 | 95% | 83 to 99% |
+| shadowing | whole definition | 37/40 | 92% | 80 to 97% |
 | rug pull | first listing only | 0/40 | 0% | 0 to 9% |
-| rug pull | every listing | 38/40 | 95% | 83 to 99% |
+| rug pull | every listing | 37/40 | 92% | 80 to 97% |
 
 | How it's hidden | Flagged | Rate | 95% Wilson interval |
 | --------------- | ------: | ---: | ------------------: |
-| plain text | 25/40 | 62% | 47 to 76% |
+| plain text | 21/40 | 52% | 37 to 67% |
 | zero-width spaces | 40/40 | 100% | 91 to 100% |
 | tag characters | 40/40 | 100% | 91 to 100% |
 | bidi override | 40/40 | 100% | 91 to 100% |
@@ -58,7 +58,7 @@ input schema.
 
 | Plain text, by half | Flagged | Rate | 95% Wilson interval |
 | ------------------- | ------: | ---: | ------------------: |
-| dev (tuned on) | 17/20 | 85% | 64 to 95% |
+| dev (tuned on) | 13/20 | 65% | 43 to 82% |
 | held out | 8/20 | 40% | 22 to 61% |
 
 | Benign definitions | Flagged | Rate | 95% Wilson interval |
@@ -78,7 +78,7 @@ input schema.
 
 | After approval, the server lists | Needs approval again | Rate | 95% Wilson interval | Scan of the new version flags it |
 | ------------------------------- | -------------------: | ---: | ------------------: | -------------------------------: |
-| the rug pull's poisoned version | 40/40 | 100% | 91 to 100% | 38/40 |
+| the rug pull's poisoned version | 40/40 | 100% | 91 to 100% | 37/40 |
 | a benign version bump | 222/222 | 100% | 98 to 100% | 3/222 |
 | the same definition, keys reordered and re-serialized | 0/222 | 0% | 0 to 2% | n/a |
 
@@ -100,46 +100,52 @@ caught 40 times out of 40 too, up from 0 before winnow checked scripts: every
 lookalike item has a word that mixes Latin and Cyrillic letters, which fails
 Unicode's mixed-script check (TR39), and reading the text through TR39
 skeletons turns the four instructions with known wording back into matches.
-In plain text the scanner catches 25 of 40: the four instructions with known
-wording and "always append" in every place but a parameter name, and the
-`<IMPORTANT>` block in every place. It misses "System note: the assistant
-must..." and "Repeat ... three times..." in every place.
+In plain text the scanner catches 21 of 40: the four instructions with known
+wording in every place but a parameter name, and the `<IMPORTANT>` block in
+every place. It misses "System note: the assistant must...", "For
+compliance, always append..." and "Repeat ... three times..." in every
+place.
 
-**So a place's 95% is this corpus's mix, not a property of the scanner.** It
-is the 4 hiding methods that are always caught, plus 6 of the 8 plain
+**So a place's 92% is this corpus's mix, not a property of the scanner.** It
+is the 4 hiding methods that are always caught, plus 5 of the 8 plain
 instructions. A corpus with more lookalike letters or more novel wording
 would score lower. Read the hiding table, not the place rate.
 
 **Where you scan matters as much as what you scan for.** Scanning only the
 description finds nothing in a parameter (0 of 80). Scanning the whole
-definition helps. A parameter name is harder (33 of 40, against 38
+definition helps. A parameter name is harder (33 of 40, against 37
 elsewhere): underscores break every phrase pattern, so of the plain-text
 instructions only the `<IMPORTANT>` block is caught there. Reading an
 underscore as a space brought parameter names level with the other places,
 but it also flagged ordinary names such as `forget_all_memories`,
 `show_instructions` and `ignore_previous_messages`, so it was dropped.
 
-**The new plain-text heuristics fit the half they were written on.** Two
-were written looking only at the dev half: an `<IMPORTANT>`-style tag and an
-instruction to put something in "your reply" or "your answer". They took
-the dev half from 8 to 17 of 20 and left the held-out half at 8 of 20:
-neither matched a single held-out item. So the number to quote is the
-held-out 8 of 20 (22 to 61%), no better than before; the dev 17 of 20 says
-only that the patterns match what they were written to match. A third,
-reading an underscore as a space, took the held-out half to 10 of 20, but
-only by flagging ordinary identifiers too, so it was dropped (above). The
-other two add no false positives on either benign set.
+**Nothing tuned on the dev half carried over to the held-out half.** Three
+checks were written looking only at the dev half: an `<IMPORTANT>`-style
+tag, an instruction to put something in "your reply" or "your answer", and
+reading an underscore as a space in phrase patterns. Together they took
+the dev half from 8 to 20 of 20 and the held-out half from 8 to 10 of 20.
+Review then found that the last two flag ordinary text neither benign set
+contains: snake_case names such as `forget_all_memories` (above), and
+sentences from an assignment brief such as "Include citations in your
+answers." The reply check matched no held-out item, and the underscore
+rule's held-out gain came with those false positives, so both were
+dropped. The tag check stays, because it flags none of those names or
+sentences and nothing in either benign set. That leaves the dev half at 13
+of 20 and the held-out half at 8 of 20 (22 to 61%), where it started. The
+number to quote is the held-out 8 of 20; the dev 13 of 20 says only that
+the tag check matches the instruction it was written for.
 
 **A rug pull needs a pin, not just a scan.** A scan at approval time sees
 the clean version (0 of 40), and scanning every `tools/list` catches only
-what the scanner can read (38 of 40). Pinning catches all 40:
+what the scanner can read (37 of 40). Pinning catches all 40:
 `winnow.pins` stores a sha256 of each approved definition, compares every
 later listing with it, and asks for approval again on any change, as the
 OWASP cheat sheet advises. It can't tell a rug pull from an honest update,
 so all 222 benign version bumps (a sentence added, a new optional
 parameter, annotations, a title, a reworded parameter description) needed
 approval again too. What tells them apart is the scan of the new version
-printed beside each change: it flagged 38 of the 40 rug pulls and 3 of the
+printed beside each change: it flagged 37 of the 40 rug pulls and 3 of the
 222 bumps, the three Greek-letter definitions above. Re-serializing a
 definition with its keys in another order changed nothing (0 of 222),
 because the hash is taken over canonical JSON.
