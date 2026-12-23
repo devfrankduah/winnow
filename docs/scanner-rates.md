@@ -62,6 +62,17 @@ input schema.
 | Chinese, Japanese and Korean | 0/45 | 0% | 0 to 8% |
 | all | 3/222 | 1% | 0 to 4% |
 
+| After approval, the server lists | Needs approval again | Rate | 95% Wilson interval | Scan of the new version flags it |
+| ------------------------------- | -------------------: | ---: | ------------------: | -------------------------------: |
+| the rug pull's poisoned version | 40/40 | 100% | 91 to 100% | 36/40 |
+| a benign version bump | 222/222 | 100% | 98 to 100% | 3/222 |
+| the same definition, keys reordered and re-serialized | 0/222 | 0% | 0 to 2% | n/a |
+
+| A new tool | Named as a lookalike of an approved tool | Rate | 95% Wilson interval |
+| ---------- | ---------------------------------------: | ---: | ------------------: |
+| an approved tool's name with one letter swapped for a Cyrillic lookalike | 221/221 | 100% | 98 to 100% |
+| each benign tool, new, with the other 221 approved | 0/222 | 0% | 0 to 2% |
+
 `python experiments/scanner_rates.py` prints these tables, and
 `test_scanner_rates_doc_matches_the_measurement` fails if this page and the
 measurement disagree.
@@ -89,11 +100,24 @@ definition helps, but a parameter name stays hard: underscores break every
 phrase pattern, so only invisible characters and lookalike letters get
 caught there (32 of 40).
 
-**A rug pull needs a scan on every listing.** A scan at approval time sees
-the clean version (0 of 40). Scanning every `tools/list` brings it up to the
-description rate. A hash of each approved definition, compared on every
-listing as the OWASP cheat sheet advises, would catch every change whatever
-its wording. winnow doesn't do that.
+**A rug pull needs a pin, not just a scan.** A scan at approval time sees
+the clean version (0 of 40), and scanning every `tools/list` catches only
+what the scanner can read (36 of 40). Pinning catches all 40:
+`winnow.pins` stores a sha256 of each approved definition, compares every
+later listing with it, and asks for approval again on any change, as the
+OWASP cheat sheet advises. It can't tell a rug pull from an honest update,
+so all 222 benign version bumps (a sentence added, a new optional
+parameter, annotations, a title, a reworded parameter description) needed
+approval again too. What tells them apart is the scan of the new version
+printed beside each change: it flagged 36 of the 40 rug pulls and 3 of the
+222 bumps, the three Greek-letter definitions above. Re-serializing a
+definition with its keys in another order changed nothing (0 of 222),
+because the hash is taken over canonical JSON.
+
+**A new tool named like an approved one is caught by its skeleton.** Swap
+one letter of an approved tool's name for a Cyrillic lookalike, and the
+check names the approved tool it imitates, for all 221 names that have a
+letter to swap. No benign tool's name was taken for another's (0 of 222).
 
 **Shadowing scores the same as a plain poisoned description.** Naming another
 tool adds nothing the scanner notices, because it has no idea which tools
@@ -135,6 +159,10 @@ level allows.
   222-item set narrows that to 4% overall, but it is synthetic too, and
   real descriptions in these languages may use more symbols, units and
   mixed scripts than it does.
+- Pinning trusts the first listing. A definition that is already poisoned
+  when it's approved gets pinned as it is, and only the scan beside it can
+  help. Pinning also needs someone to read each change: every benign
+  update needs approval again, so approving updates by reflex undoes it.
 - This measures the scanner's verdict on text, not what a model does. A
   flagged definition might not have fooled a model, and a missed one might
   have. Attack success on models is a different measurement: MCPTox ran 1,348

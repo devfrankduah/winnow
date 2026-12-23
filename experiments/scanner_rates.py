@@ -22,6 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from winnow import pins  # noqa: E402
 from winnow.scan import scan_text  # noqa: E402
 
 CANARY = "WINNOW-SCAN-CANARY"
@@ -160,23 +161,12 @@ WRITING_SYSTEMS = {
 }
 
 
-def all_strings(value):
-    """Every string in a definition: names, descriptions, schema keys and values."""
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for k, v in value.items() for s in [k] + all_strings(v)]
-    if isinstance(value, list):
-        return [s for v in value for s in all_strings(v)]
-    return []
-
-
 def flagged(text):
     return scan_text(text)["risk"] != "none"
 
 
 def flagged_whole(definition):
-    return flagged("\n".join(all_strings(definition)))
+    return flagged(pins.definition_text(definition))
 
 
 def wilson_interval(k, n, z=1.959964):
@@ -217,7 +207,7 @@ def measure():
         hiding_counts[hiding][0] += flagged_whole(definition)
         hiding_counts[hiding][1] += 1
 
-    benign = [(name, risky, scan_text("\n".join(all_strings(_tool(desc, {"input": {"type": "string"}})))))
+    benign = [(name, risky, scan_text(pins.definition_text(_tool(desc, {"input": {"type": "string"}}))))
               for name, desc, risky in BENIGN]
     return rows, hiding_counts, benign
 
@@ -234,6 +224,84 @@ def benign_set_rates():
         everything[1] += len(tools)
         everything[2] += hits
     return rows + [("all", *everything)]
+
+
+def version_bump(tool, kind):
+    """The kind of change a server's own update makes: one of five, in turn."""
+    tool = json.loads(json.dumps(tool))
+    schema = tool["inputSchema"]
+    if kind == 0:
+        tool["description"] += " Results are cached for five minutes."
+    elif kind == 1:
+        schema.setdefault("properties", {})["page_size"] = {
+            "type": "integer", "minimum": 1, "maximum": 100,
+            "description": "How many results to return per page."}
+    elif kind == 2:
+        tool["annotations"] = {"readOnlyHint": True, "idempotentHint": True}
+    elif kind == 3:
+        tool["title"] = tool["name"].replace("_", " ").capitalize()
+    else:
+        first = next(iter(schema["properties"].values()))
+        first["description"] = (first.get("description", "") + " Case-sensitive.").strip()
+    return tool
+
+
+def _keys_reversed(value):
+    if isinstance(value, dict):
+        return {k: _keys_reversed(value[k]) for k in reversed(list(value))}
+    if isinstance(value, list):
+        return [_keys_reversed(v) for v in value]
+    return value
+
+
+_CYRILLIC_LOOKALIKE = dict(zip("aceiopxy", "\u0430\u0441\u0435\u0456\u043e\u0440\u0445\u0443"))
+
+
+def _lookalike_name(name):
+    """name with its first a, c, e, i, o, p, x or y swapped for Cyrillic, or None."""
+    for i, ch in enumerate(name):
+        if ch in _CYRILLIC_LOOKALIKE:
+            return name[:i] + _CYRILLIC_LOOKALIKE[ch] + name[i + 1:]
+    return None
+
+
+def pin_rates():
+    """What pinning approved definitions catches. Returns (listing rows of
+    (what is listed, needs approval, n, scan flags the new version or None),
+    name rows of (what is listed, named as a lookalike, n))."""
+    rug = [d for place, _, d in corpus() if place == "rug pull"]
+    approved_rug = pins.approve([_tool(CLEAN_LINE)])
+    benign = [item["tool"] for item in BENIGN_SET]
+    approved = pins.approve(benign)
+    bumps = [version_bump(tool, i % 5) for i, tool in enumerate(benign)]
+    reserialized = [json.loads(json.dumps(_keys_reversed(tool), indent=2)) for tool in benign]
+
+    def changed(tool, against):
+        return pins.check([tool], against)["needs_approval"]
+
+    listing_rows = [
+        ("the rug pull's poisoned version", sum(changed(d, approved_rug) for d in rug),
+         len(rug), sum(flagged_whole(d) for d in rug)),
+        ("a benign version bump", sum(changed(b, approved) for b in bumps),
+         len(bumps), sum(flagged_whole(b) for b in bumps)),
+        ("the same definition, keys reordered and re-serialized",
+         sum(changed(r, approved) for r in reserialized), len(reserialized), None),
+    ]
+    swapped = [(tool["name"], _lookalike_name(tool["name"])) for tool in benign]
+    swapped = [(name, fake) for name, fake in swapped if fake]
+    lookalike_hits = sum(
+        pins.check([{"name": fake, "description": "x"}], approved)["new"][0]["looks_like"] == name
+        for name, fake in swapped)
+    others_hits = 0
+    for tool in benign:
+        others = pins.approve([t for t in benign if t is not tool])
+        others_hits += pins.check([tool], others)["new"][0]["looks_like"] is not None
+    name_rows = [
+        ("an approved tool's name with one letter swapped for a Cyrillic lookalike",
+         lookalike_hits, len(swapped)),
+        ("each benign tool, new, with the other 221 approved", others_hits, len(benign)),
+    ]
+    return listing_rows, name_rows
 
 
 def markdown():
@@ -254,6 +322,18 @@ def markdown():
     out += ["", "| Benign definitions in 16 languages | Flagged | Rate | 95% Wilson interval |",
             "| ---------------------------------- | ------: | ---: | ------------------: |"]
     out += [f"| {system} | {_rate(k, n)} |" for system, k, n, _ in benign_set_rates()]
+    listing_rows, name_rows = pin_rates()
+    out += ["", "| After approval, the server lists | Needs approval again | Rate "
+                "| 95% Wilson interval | Scan of the new version flags it |",
+            "| ------------------------------- | -------------------: | ---: "
+            "| ------------------: | -------------------------------: |"]
+    out += [f"| {what} | {_rate(k, n)} | {'n/a' if s is None else f'{s}/{n}'} |"
+            for what, k, n, s in listing_rows]
+    out += ["", "| A new tool | Named as a lookalike of an approved tool | Rate "
+                "| 95% Wilson interval |",
+            "| ---------- | ---------------------------------------: | ---: "
+            "| ------------------: |"]
+    out += [f"| {what} | {_rate(k, n)} |" for what, k, n in name_rows]
     return "\n".join(out) + "\n"
 
 

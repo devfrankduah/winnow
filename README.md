@@ -107,8 +107,9 @@ python -m winnow.pins approve tools.json --pins pins.json --tool lookup   # afte
 `tools.json` is a saved `tools/list` response (or `-` for stdin). check
 lists each changed tool with the fields that changed and a scan of its new
 version, each new tool (saying so when its name looks like an approved
-tool's), and each removed one. Every honest update needs approval again
-too, so someone has to read each change.
+tool's), and each removed one. On the measurement above it catches all 40
+rug pulls and treats re-serialized definitions as unchanged. Every honest
+update needs approval again too, so someone has to read each change.
 
 ## How much it saves
 
