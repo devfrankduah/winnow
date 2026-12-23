@@ -188,6 +188,10 @@ def main(argv=None) -> int:
     parser.add_argument("--tool", action="append", dest="names",
                         help="approve only this tool (repeatable); default: all listed")
     opts = parser.parse_args(argv)
+    # A listing is UTF-8 JSON, and a Windows code page would garble a lookalike
+    # name on the way in or fail to print it, as in server.py.
+    sys.stdin.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8")
     try:
         if opts.listing == "-":
             listing = json.load(sys.stdin)

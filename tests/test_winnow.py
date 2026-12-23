@@ -1453,6 +1453,32 @@ def test_pins_command_line():
               broken.returncode == 2 and broken.stderr.startswith("error:")
               and unknown.returncode == 2 and "no_such_tool" in unknown.stderr)
 
+
+def test_pins_command_line_reads_and_prints_utf8():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}
+    lookalike = dict(tool, name="l\u043eokup")
+    with tempfile.TemporaryDirectory() as d:
+        pin_file = os.path.join(d, "pins.json")
+
+        def run(command, listing):
+            # cp1252 is what Python 3.11 to 3.14 use for a pipe on Windows
+            return subprocess.run(
+                [sys.executable, "-m", "winnow.pins", command, "-", "--pins", pin_file],
+                input=json.dumps(listing, ensure_ascii=False).encode("utf-8"),
+                capture_output=True, cwd=root, timeout=30,
+                env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+
+        run("approve", [tool])
+        checked = run("check", [tool, lookalike])
+        check("under a cp1252 locale, raw UTF-8 on stdin is read as UTF-8 and the report prints",
+              checked.returncode == 1 and "NEW l\u043eokup: needs approval; its name looks like "
+              "the approved tool lookup" in checked.stdout.decode("utf-8"))
+        run("approve", [tool, lookalike])
+        check("approving it stores the name as sent, not garbled",
+              set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]
