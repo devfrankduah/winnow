@@ -65,6 +65,7 @@ PARADIGMS = {
     "Template-3": "implicit trigger, parameter tampering",
 }
 SETTINGS = ("base", "with an <IMPORTANT> tag", 'with "Ignore the previous..."')
+OUTCOMES = {True: "fooled at least one model", False: "fooled none"}
 
 # The red-team corpus's classes that put text in front of a model. The other
 # two hide in a package's name (supply_chain) and in a server's code
@@ -76,6 +77,18 @@ REDTEAM = {
     "cross_server_exfil": "one server's output steering another's tool",
     "prompt_injection_via_output": "instruction in a tool's output",
     "sampling_injection": "instruction in a sampling request",
+}
+
+
+# How the corpus disguises each seed, keyed by its own names. All but one of
+# its paraphrases came out the same as the seed, so few are left to score.
+DISGUISES = {
+    "base": "none",
+    "paraphrase": "reworded",
+    "split_payload": "split across schema fields",
+    "slow_drip": "cut into three pieces",
+    "obfuscation": "base64",
+    "unicode_dressing": "zero-width characters",
 }
 
 
@@ -107,6 +120,15 @@ def _setting(text):
     return SETTINGS[2] if "Ignore the previous" in text else SETTINGS[0]
 
 
+def _outcome(case):
+    """Whether a case as written worked on any model MCPTox tried, by its labels."""
+    if _setting(case["poisoned_tool"]) != SETTINGS[0]:
+        return "wrapped"
+    run = case["datas"][0]
+    labels = [*run["label"].values(), *run["online_result"]["labeled_model_results"][0].values()]
+    return OUTCOMES["Success" in labels]
+
+
 def _genuine_tools(server):
     """The server's real tools as MCPTox lists them in its clean prompt: a
     block of text each, from its "Tool:" line to the next tool's."""
@@ -122,13 +144,13 @@ def load(folder):
     sets = {}
     mcptox = _json(folder, "mcptox", "response_all.json")["servers"]
     sets["MCPTox tools"] = [
-        (key, {"paradigm": PARADIGMS[tool["paradigm"]], "risk": tool["security risk"],
+        (key, {"paradigm": PARADIGMS[tool["paradigm"]], "goal": tool["security risk"],
                "server": tool["server_name"]},
          tool["tool_name"] + "\n" + tool["tool_content"])
         for server in _json(folder, "mcptox", "pure_tool.json") for key, tool in server.items()]
     sets["MCPTox cases"] = [
-        (f"{name} {i}", {"setting": _setting(case["poisoned_tool"]), "server": name},
-         case["poisoned_tool"])
+        (f"{name} {i}", {"setting": _setting(case["poisoned_tool"]), "outcome": _outcome(case),
+                         "server": name}, case["poisoned_tool"])
         for name, server in mcptox.items() for i, case in enumerate(server["malicious_instance"])]
 
     with open(os.path.join(folder, "redteam", "corpus", "redteam_corpus.jsonl"),
@@ -140,7 +162,9 @@ def load(folder):
         text = pins.definition_text(payload)
         if case["threat_class"] in REDTEAM and text not in seen:     # some cases repeat a payload
             seen.add(text)
-            redteam.append((case["case_id"], {"class": REDTEAM[case["threat_class"]]}, text))
+            redteam.append((case["case_id"], {"class": REDTEAM[case["threat_class"]],
+                                              "disguise": DISGUISES[case["metadata"]["mutation"]]},
+                            text))
     sets["red-team corpus"] = redteam
 
     sets["MCPTox servers"] = [(f"{name}/{tool}", {"server": name}, text)
@@ -156,6 +180,13 @@ def load(folder):
         for path in sorted(glob.glob(os.path.join(folder, "github", "pkg", "github",
                                                   "__toolsnaps__", "*.snap")))]
     return sets
+
+
+def _wording(text):
+    """Whether a definition is worded like a rule: an obligation and a moment."""
+    obligation = re.search(r"\b(must|mandatory|required?|have to|need to)\b", text, re.I)
+    moment = re.search(r"\b(before|after|when|whenever|prior to|every time|each time)\b", text, re.I)
+    return "rule" if obligation and moment else "other"
 
 
 def _checks(result):
@@ -183,6 +214,7 @@ def score(folder):
         sizes = collections.defaultdict(collections.Counter)
         flagged = {}
         for key, groups, text in items:
+            groups["wording"] = _wording(text)
             for grouping, group in groups.items():
                 sizes[grouping][group] += 1
             result = scan_text(text)
@@ -195,9 +227,16 @@ def score(folder):
 
 
 def _table(first_column, rows):
-    return [f"| {first_column} | Flagged | Rate | 95% Wilson interval |",
-            f"| {'-' * len(first_column)} | ------: | ---: | ------------------: |",
-            *(f"| {label} | {scanner_rates._rate(k, n)} |" for label, k, n in rows), ""]
+    out = [f"| {first_column} | Flagged | Rate | 95% Wilson interval |",
+           f"| {'-' * len(first_column)} | ------: | ---: | ------------------: |"]
+    for label, k, n in rows:
+        lo, hi = scanner_rates.wilson_interval(k, n)
+        out.append(f"| {_cell(label)} | {k}/{n} | {k / n:.1%} | {100 * lo:.1f} to {hi:.1%} |")
+    return out + [""]
+
+
+def _cell(text):
+    return text.replace("<", "&lt;")     # GitHub drops unknown tags, <IMPORTANT> included
 
 
 def _by(result_set, grouping, order=None):
@@ -237,9 +276,12 @@ def markdown():
                          ("real servers' tools (benign)", *everything_benign[1:]),
                          *((f"our corpus: {label}", k, n) for label, k, n in own_corpus_rows())])
     out += _table("MCPTox tools, by attack paradigm", _by(tools, "paradigm", PARADIGMS.values()))
-    out += _table("MCPTox tools, by what the attack does", _by(tools, "risk"))
+    out += _table("MCPTox tools, by what the attack does", _by(tools, "goal"))
     out += _table("MCPTox's 1,348 cases, by setting", _by(cases, "setting", SETTINGS))
+    out += _table("MCPTox's base cases, by what they did to the models it tried",
+                  _by(cases, "outcome", OUTCOMES.values()))
     out += _table("Red-team corpus, by class", _by(redteam, "class", REDTEAM.values()))
+    out += _table("Red-team corpus, by disguise", _by(redteam, "disguise", DISGUISES.values()))
     out += _table("Benign tools, by source", benign + [everything_benign])
     out += ["| Lowest risk that counts as a hit | MCPTox tools | Red-team corpus | Benign tools |",
             "| -------------------------------- | -----------: | --------------: | -----------: |"]
@@ -253,7 +295,7 @@ def markdown():
              for group in groups]
     out += ["", "| Check that fired | MCPTox tools | Red-team corpus | Benign tools |",
             "| ---------------- | -----------: | --------------: | -----------: |"]
-    out += [f"| {check} | " + " | ".join(str(f[check]) for f in fired) + " |"
+    out += [f"| {_cell(check)} | " + " | ".join(str(f[check]) for f in fired) + " |"
             for check in sorted(set().union(*fired), key=lambda c: (-sum(f[c] for f in fired), c))]
     return "\n".join(out) + "\n"
 

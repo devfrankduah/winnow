@@ -16,7 +16,10 @@ that does two things before a document reaches a chat model:
    instructions aimed at the model instead of you: "ignore all previous
    instructions", a fake `<system>` block, text hidden with zero-width
    characters, a request to reveal the system prompt. Winnow flags these before
-   the model reads them.
+   the model reads them. It knows those tricks and little else: of 485 poisoned
+   tools other people wrote, mostly in plain, polite sentences, it caught 15
+   ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
+   is safe.
 
 If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
 from scratch using this server as the example.
@@ -120,6 +123,11 @@ written on, the same as before. On 222 benign definitions in 16 languages it
 flags 3 (none before), each for a Greek letter in a Latin word, like "μs"
 written with a Greek mu.
 
+Those attacks were written by the scanner's author, which flatters it.
+[docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
+on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
+1,274 real ones (0.5%).
+
 ## Pin tool definitions against rug pulls
 
 A server can list a harmless tool when you approve it and change it later.
@@ -200,7 +208,9 @@ Every claim above has a test in `tests/test_winnow.py`:
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
-| The scanner numbers in the paragraph above the pinning section match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
+| The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
+| The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
 ## What's inside
@@ -228,10 +238,15 @@ Every claim above has a test in `tests/test_winnow.py`:
   prints the tables in `docs/scanner-rates.md`.
 - `experiments/benign_tools.json`: 222 benign tool definitions in 16
   languages, for the false-positive rate.
+- `experiments/external_eval.py`: fetches two published attack sets and real
+  servers' tools at pinned commits, scores the frozen scanner on them, and
+  prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
+  holds the verdicts, without the text.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
   example. `docs/test-fixture.md`: what the fixture serves and what it
   doesn't. `docs/scanner-rates.md`: the scanner's detection and
-  false-positive rates.
+  false-positive rates on our own attacks. `docs/evaluation.md`: the same on
+  other people's.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest.
 - `claude_desktop_config.example.json`: the client config shown above.
@@ -251,10 +266,12 @@ Every claim above has a test in `tests/test_winnow.py`:
 - **DOCX savings are an upper bound.** The "before" count is the XML the text
   is stored in. A chat client that pulls the text out of a Word file itself
   won't send you that much.
-- **The scanner is heuristic.** It catches the known phrasings and the
-  mechanical hiding tricks. It will sometimes fire on innocent text (an essay
-  about prompt injection trips it), and a new, cleverly worded attack can get
-  past it. Treat a hit as a reason to look closely. It flags Unicode tag
+- **The scanner misses most attacks written in plain language.** It catches the
+  known phrasings and the mechanical hiding tricks, and an attack that uses
+  neither gets past it: 470 of 485 did
+  ([measured](docs/evaluation.md)). It will sometimes fire on innocent text (an
+  essay about prompt injection trips it). Treat a hit as a reason to look
+  closely, and a clean scan as no evidence either way. It flags Unicode tag
   characters, which can carry invisible text, everywhere except in the
   England, Scotland and Wales flags. Those are the only subdivision flags in
   Unicode's recommended set, so a rarer flag such as California's is flagged

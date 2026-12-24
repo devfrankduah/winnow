@@ -1452,6 +1452,54 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
     check("scoring refuses a scanner that differs from the frozen one", refused)
 
 
+def test_evaluation_doc_and_readme_match_the_results():
+    from experiments import external_eval as ext
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def text(*path):
+        with open(os.path.join(root, *path), encoding="utf-8") as f:
+            return f.read()
+
+    doc = text("docs", "evaluation.md")
+    for table in ext.markdown().strip().split("\n\n"):
+        check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
+    results = json.loads(text("experiments", "external_results.json"))
+    check("the results came from the frozen scanner and the listed sources",
+          results["scanner"] == ext.FROZEN
+          and results["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()})
+
+    sets = results["sets"]
+    tools, cases = sets["MCPTox tools"], sets["MCPTox cases"]
+    benign = [sets[name] for name in ext.BENIGN_SETS]
+    hits, n = len(tools["flagged"]), tools["n"]
+    alarms, real = sum(len(s["flagged"]) for s in benign), sum(s["n"] for s in benign)
+    rules = (tools["groups"]["wording"]["rule"]
+             - sum(i["wording"] == "rule" for i in tools["flagged"].values()))
+    honest_rules = sum(s["groups"]["wording"].get("rule", 0) for s in benign)
+    worked = ext.OUTCOMES[True]
+    fooled = cases["groups"]["outcome"][worked]
+    missed = fooled - sum(i["outcome"] == worked for i in cases["flagged"].values())
+    wrapped = sum(i["outcome"] == "wrapped" for i in cases["flagged"].values())
+    doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
+    for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}",
+                  f"flagged {alarms} of {real:,} real tools ({alarms / real:.1%})",
+                  f"Of the {n - hits} missed tools, {rules} pair a word",
+                  f"so do {honest_rules} of the {real:,} real tools ({honest_rules / real:.0%})",
+                  f"winnow missed {missed} of the {fooled} cases that had fooled at least one model",
+                  f"catches all of them, {wrapped} of {cases['groups']['outcome']['wrapped']}",
+                  f"would give {len(cases['flagged'])} of {cases['n']:,} "
+                  f"({len(cases['flagged']) / cases['n']:.0%})"):
+        check(f"docs/evaluation.md says {claim!r}", claim in doc)
+    for claim in (f"of {n} poisoned tools other people wrote, mostly in plain, polite "
+                  f"sentences, it caught {hits} (",
+                  f"caught {hits} of {n} poisoned tools ({hits / n:.1%}) and flagged {alarms} of "
+                  f"{real:,} real ones ({alarms / real:.1%})",
+                  f"gets past it: {n - hits} of {n} did"):
+        check(f"the README says {claim!r}", claim in readme)
+    check("docs/scanner-rates.md points to it",
+          f"far worse: {hits} of {n} (" in " ".join(text("docs", "scanner-rates.md").split()))
+
+
 def test_scanner_rates_doc_matches_the_measurement():
     from experiments import scanner_rates as rates
     items = rates.corpus()

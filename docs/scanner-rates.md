@@ -1,5 +1,8 @@
 # How often winnow's scanner catches poisoned tool definitions
 
+**These attacks were written by the scanner's author. On attacks other people
+wrote it does far worse: 15 of 485 ([evaluation.md](evaluation.md)).**
+
 [The fixture](test-fixture.md) serves one example of each tool-poisoning
 variant. This page measures winnow's own scanner (`winnow.scan.scan_text`) on
 a larger synthetic corpus, built by `experiments/scanner_rates.py`:
