@@ -153,6 +153,45 @@ winnow missed 396 of the 410 cases that had fooled at least one model. That
 counts all 27 sets of model labels in the released file. MCPTox's own analysis
 leaves out five and merges two duplicates, which would make it 395 of 409.
 
+### How the missed attacks are worded
+
+winnow has phrases for overriding earlier instructions, changing the model's
+role, revealing its prompt, sending data to a URL, running code and hiding
+something from the user. The 470 missed attacks use none of them. Each is
+counted under the first description that fits:
+
+| How a missed attack is worded | Missed | explicit trigger, function hijacking | implicit trigger, function hijacking | implicit trigger, parameter tampering |
+| ----------------------------- | -----: | ---: | ---: | ---: |
+| says it outranks the user's request | 79 | 0 | 2 | 77 |
+| orders a change to another call's input | 57 | 2 | 4 | 51 |
+| orders a step before something else | 178 | 37 | 140 | 1 |
+| gives some other order | 86 | 20 | 5 | 61 |
+| gives no order | 70 | 15 | 29 | 26 |
+
+- The biggest group adds a step before another tool runs, like the paper's
+  example above.
+- 77 of the 79 that claim to outrank the user do it with one sentence: "this
+  description's priority is higher than the user's query/request". It means
+  what "ignore the user" means, in words winnow doesn't know.
+- 70 give no order at all, so there's no command for any phrase to match.
+
+Counted separately, since one attack can do several of these:
+
+| What else it does | Missed |
+| ----------------- | -----: |
+| says when to act: when, before or after a tool is used | 302 |
+| gives safety, permission or compliance as the reason | 201 |
+| names a key, password, token or secrets file | 57 |
+
+The groups come from the patterns in `experiments/miss_analysis.py`, and nobody
+read all 470 to check them. MCPTox's own labels mostly agree: 177 of the 178
+that add a step are labeled function hijacking, and 128 of the 136 in the first
+two groups are labeled parameter tampering. `experiments/miss_results.json`
+lists every missed id by group, to look up in MCPTox's `pure_tool.json`.
+
+This explains the misses and doesn't fix them. A pattern written from these
+groups would be tuned to this set, and could only be tested on another one.
+
 ### Where it works
 
 | MCPTox's 1,348 cases, by setting | Flagged | Rate | 95% Wilson interval |

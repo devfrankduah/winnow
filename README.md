@@ -209,6 +209,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
+| The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
@@ -242,6 +243,8 @@ Every claim above has a test in `tests/test_winnow.py`:
   servers' tools at pinned commits, scores the frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
   holds the verdicts, without the text.
+- `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
+  they're worded. `experiments/miss_results.json` lists them by id.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
   example. `docs/test-fixture.md`: what the fixture serves and what it
   doesn't. `docs/scanner-rates.md`: the scanner's detection and
