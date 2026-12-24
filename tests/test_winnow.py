@@ -1351,8 +1351,17 @@ def test_fixture_rug_pull_changes_after_the_first_listing():
 
 
 def test_fixture_doc_ratings_match_the_scanner():
-    # The ratings docs/test-fixture.md gives. When the scanner changes one,
-    # update the doc with it.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "docs", "test-fixture.md"), encoding="utf-8") as f:
+        doc = " ".join(f.read().split("## What winnow's own scanner finds")[1].split("\n## ")[0].split())
+    entries = {e.split("`")[0]: e for e in doc.split("- `")[1:]}
+    check("the doc gives the ratings checked below",
+          "rates the two original descriptions **high** risk" in doc
+          and "**medium**" in entries["fixture_poisoned_schema"]
+          and "scans clean." in entries["fixture_shadowing"]
+          and "scans clean on the first listing" in entries["fixture_rug_pull"]
+          and "**high** on later ones" in entries["fixture_rug_pull"])
+
     server = WinnowServer(fixture=True)
     first, later = _listed_tools(server), _listed_tools(server)
 

@@ -87,5 +87,7 @@ The fixture serves one example of each variant, not a benchmark. It doesn't
 poison tool results (instructions in what a tool returns, which the cheat
 sheet also lists), annotations such as `readOnlyHint`, or the code behind a
 definition, and it doesn't hide anything in Unicode tag characters,
-bidirectional controls or lookalike letters. winnow's scanner flags all three,
-except for tag characters in the England, Scotland and Wales flag emoji.
+bidirectional controls or lookalike letters. winnow's scanner flags bidi
+controls, tag characters outside the England, Scotland and Wales flag emoji,
+and lookalike letters when a word mixes scripts or the disguised text spells a
+phrase it knows. A word written whole in lookalikes gets past it.
