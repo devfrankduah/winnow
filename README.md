@@ -253,3 +253,9 @@ Every claim above has a test in `tests/test_winnow.py`:
 
 Inspired by [MarkItDown](https://github.com/microsoft/markitdown), rebuilt
 without dependencies and with a security scan added.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The four Unicode data files in `winnow/data` are
+Unicode's, under the Unicode License v3; see
+[winnow/data/UNICODE-LICENSE.txt](winnow/data/UNICODE-LICENSE.txt).
