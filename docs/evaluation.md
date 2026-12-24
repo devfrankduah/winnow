@@ -385,6 +385,13 @@ from its training servers, set to the rules' false-alarm rate. The model's
 settings were fixed before the first run and nothing was tuned, but the last two
 rows of this table were added or changed after it.
 
+Two things here have to be taken on trust. The script and its results were
+committed together, so the repo's history can't prove that the settings came
+first. And no test checks three of the counts below, because the tests don't
+download the data: the 20 real tools with no description, the 27 that repeat one,
+and the 25 red-team payloads with no description. Each was counted from the data
+outside the script.
+
 | Method | MCPTox tools caught | Rate | 95% interval | Real tools flagged | Rate | 95% interval |
 | ------ | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
 | winnow's rules | 15/485 | 3.1% | 1.3 to 5.2% | 6/1220 | 0.5% | 0.0 to 1.4% |
