@@ -30,4 +30,4 @@ done
 
 cd "$work"
 bash commands.sh
-echo 'Every command in the README ran.'
+echo "The README's command blocks ran."
