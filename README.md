@@ -181,6 +181,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | All nine bidi embedding, override and isolate controls (U+202A to U+202E, U+2066 to U+2069) are flagged | `test_scan_flags_every_bidi_control` |
 | Tag characters are flagged, but England's, Scotland's and Wales's flags pass | `test_scan_flags_tag_characters_outside_flags`, `test_scan_lets_subdivision_flags_through` |
 | `compact_document` puts the warning first, and a clean Word file gets none | `test_mcp_compact_document_prepends_warning`, `test_compact_document_scans_docx_xml_not_zip_bytes` |
+| Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |

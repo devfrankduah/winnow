@@ -71,10 +71,7 @@ def _tool_compact_document(args):
         raw = convert.raw_text(path, kind)
     except (OSError, ValueError):
         raw = md
-    # scan the raw text AND the extracted markdown, so tricks in either surface;
-    # a CSV comes back unchanged, and scanning it twice would double the counts
-    scan_result = scan.scan_text(raw if md == raw else raw + "\n" + md)
-    warn = _warn_header(scan_result)
+    warn = _warn_header(scan.scan_conversion(raw, md))
     s = savings(raw, md)
     action = " passed through unchanged" if kind == "csv" else " -> markdown"
     header = ("[winnow] " + kind + action + " | ~" + str(s["tokens_before"])

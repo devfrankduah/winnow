@@ -201,6 +201,34 @@ def test_csv_passes_through_unchanged():
           pasted["content"][0]["text"].endswith("\n\nx,y\n1,2\n"))
 
 
+def test_text_in_the_file_and_its_markdown_counts_once():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # CRLF line endings, so converting the file changes it
+    log = b"build started\r\n\x1b[32mall 12 tests passed\x1b[0m\r\ndone\r\n"
+    hidden = "one hid\u200bden character\r\n".encode("utf-8")
+    lookalike = "Use the c\u043epy tool\r\n".encode("utf-8")
+    d = tempfile.mkdtemp()
+
+    def both(name, body):
+        """The server's answer and the demo's report for one file."""
+        path = os.path.join(d, name)
+        with open(path, "wb") as f:
+            f.write(body)
+        demo = subprocess.run([sys.executable, "-m", "winnow.demo", path],
+                              capture_output=True, encoding="utf-8", cwd=root,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"}, timeout=30)
+        return (_tools_call("compact_document", {"path": path})["content"][0]["text"],
+                demo.stdout.split("PROMPT-INJECTION SCAN")[1])
+
+    check("2 control characters in a log stay under the limit of 3",
+          not any("risk:" in out for out in both("build.txt", log)))
+    check("1 zero-width character counts as 1",
+          all("contains 1 invisible" in out for out in both("hidden.txt", hidden)))
+    check("a mixed-script word is reported once",
+          all("1 signal(s)" in out and "1 word(s) mix" in out
+              for out in both("lookalike.txt", lookalike)))
+
+
 def test_csv_passthrough_cuts_after_200_rows():
     header = "id,note\r\n"
     rows = [f'{i},"row {i}"\r\n' for i in range(205)]

@@ -214,11 +214,28 @@ def scan_text(text: str) -> dict:
             "snippet": "(control characters present)", "line": 0,
         })
 
-    risk = "none"
-    for f in findings:
-        if _SEV_RANK[f["severity"]] > _SEV_RANK[risk]:
-            risk = f["severity"]
+    return _result(findings)
 
+
+def scan_conversion(raw: str, markdown: str) -> dict:
+    """Scan a file's raw text and the Markdown made from it as one result.
+
+    Each can hide something from the other: Word splits a phrase across XML
+    runs, and the Markdown drops HTML comments. Most text is in both, so a
+    signal found in both is reported once, with the raw text's count."""
+    findings = scan_text(raw)["findings"]
+    seen = {_signal(f) for f in findings}
+    findings += [f for f in scan_text(markdown)["findings"] if _signal(f) not in seen]
+    return _result(findings)
+
+
+def _signal(finding):
+    """What a finding is about, without its count or its example word."""
+    return finding["category"], re.sub(r"\d+|such as .*", "", finding["label"])
+
+
+def _result(findings):
+    risk = max((f["severity"] for f in findings), key=_SEV_RANK.get, default="none")
     return {"risk": risk, "findings": findings, "summary": summarize(risk, findings)}
 
 

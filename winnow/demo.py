@@ -58,9 +58,7 @@ def main():
     print("=" * 64)
     print("PROMPT-INJECTION SCAN")
     print("=" * 64)
-    # both texts, as the server does: Word can split a phrase across XML runs,
-    # and only the Markdown joins it up again
-    result = scan.scan_text(source if md == source else source + "\n" + md)
+    result = scan.scan_conversion(source, md)
     print(scan.format_report(result))
 
 
