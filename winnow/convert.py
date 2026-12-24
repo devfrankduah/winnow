@@ -175,6 +175,17 @@ def docx_xml(path: str) -> bytes:
             f"(no such entry in the archive)") from e
 
 
+def raw_text(path: str, kind: str) -> str:
+    """A file's text before conversion, for the scanner and the token estimate.
+
+    A .docx is a zip whose compressed bytes are noise to both, so the XML inside
+    stands in for it."""
+    if kind == "docx":
+        return docx_xml(path).decode("utf-8", errors="replace")
+    with open(path, "rb") as f:
+        return f.read().decode("utf-8", errors="replace")
+
+
 def docx_to_markdown(path: str) -> str:
     """Extract text from a .docx by reading word/document.xml out of the zip and
     walking the paragraphs. Detects heading styles and list items so the result

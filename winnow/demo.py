@@ -36,12 +36,10 @@ def main():
         path = sys.argv[1]
         try:
             md, kind = convert.convert_file(path)
+            source = convert.raw_text(path, kind)
         except (FileNotFoundError, ValueError) as e:
             print("error:", e)
             return
-        with open(path, "rb") as f:
-            raw = f.read().decode("utf-8", errors="replace")
-        source = raw
     else:
         print("(no file given, so using a built-in bloated+injected HTML sample)\n")
         source = _SAMPLE
@@ -60,7 +58,9 @@ def main():
     print("=" * 64)
     print("PROMPT-INJECTION SCAN")
     print("=" * 64)
-    result = scan.scan_text(source)
+    # both texts, as the server does: Word can split a phrase across XML runs,
+    # and only the Markdown joins it up again
+    result = scan.scan_text(source if md == source else source + "\n" + md)
     print(scan.format_report(result))
 
 

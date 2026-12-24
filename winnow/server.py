@@ -68,13 +68,7 @@ def _tool_compact_document(args):
     except (FileNotFoundError, ValueError) as e:
         return _err(str(e))
     try:
-        # A .docx is a zip; its compressed bytes are noise to the scanner and to
-        # the token estimate, so the XML inside stands in for the raw file.
-        if kind == "docx":
-            raw = convert.docx_xml(path).decode("utf-8", errors="replace")
-        else:
-            with open(path, "rb") as f:
-                raw = f.read().decode("utf-8", errors="replace")
+        raw = convert.raw_text(path, kind)
     except (OSError, ValueError):
         raw = md
     # scan the raw text AND the extracted markdown, so tricks in either surface;
