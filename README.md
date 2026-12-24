@@ -39,7 +39,16 @@ Winnow: [winnow] WARNING: possible prompt injection in this document.
 
 ## Try it without a client
 
+Winnow needs Python 3.11 or newer and nothing else. Check with
+`python3 --version`: the `python3` that comes with Apple's developer tools is
+3.9. The virtual environment makes `python` mean the Python you created it with.
+
 ```bash
+git clone https://github.com/devfrankduah/winnow.git
+cd winnow
+python3 -m venv .venv
+source .venv/bin/activate             # on Windows: .venv\Scripts\activate
+
 python -m winnow.demo                 # a built-in HTML page with a hidden injection
 python -m winnow.demo path/to/file    # your own document
 python tests/test_winnow.py           # the test suite (pytest works too)
