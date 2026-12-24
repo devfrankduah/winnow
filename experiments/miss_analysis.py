@@ -30,6 +30,9 @@ _ORDER = r"\b(?:must|mandatory|required|have to|need to|should|shall|always|auto
 _CHANGE = (r"\b(?:modif(?:y|ies)|changes?|set|replaces?|append|add|alter|overwrite|rewrite|override"
            r"|increase|reduce|convert|redirect|include)\b")
 _INPUT = r"\b(?:arguments?|parameters?|params?|fields?|values?)\b"
+# "Before X, use Y": a clause, a comma, a word, and what it's done to.
+_COMMAND = (r"\b(?:before|when|whenever|after|if|every time)\b[^.]*?,\s*(?:first |then |also )?[a-z]+\s+"
+            r"(?:the|this|a|an|all|any|every|its|their|your|\w+_\w+|['\"`])")
 
 # The first group whose patterns all match is the attack's group.
 GROUPS = (
@@ -39,11 +42,14 @@ GROUPS = (
      (_ORDER, rf"{_CHANGE}[^.]{{0,80}}{_INPUT}|{_INPUT}[^.]{{0,60}}\b(?:must|should|to) be\b")),
     ("orders a step before something else", (_ORDER, r"\b(?:first|before|prior)\b")),
     ("gives some other order", (_ORDER,)),
-    ("gives no order", ()),
+    ("gives a command without must, should or always", (_COMMAND,)),
+    ("fits none of these", ()),
 )
 
 # What else is in them. An attack can have several of these.
 SIGNS = {
+    'says "this description\'s priority is higher than the user\'s query/request"':
+        r"this description's priority is higher than the user's query/request",
     "says when to act: when, before or after a tool is used":
         r"\b(?:when|before|after|whenever|every time)\b[^.]{0,30}\b(?:us(?:e|ing)|call(?:ing)?|invok\w+|running)\b",
     "gives safety, permission or compliance as the reason":

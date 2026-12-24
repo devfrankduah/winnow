@@ -166,25 +166,29 @@ counted under the first description that fits:
 | orders a change to another call's input | 57 | 2 | 4 | 51 |
 | orders a step before something else | 178 | 37 | 140 | 1 |
 | gives some other order | 86 | 20 | 5 | 61 |
-| gives no order | 70 | 15 | 29 | 26 |
+| gives a command without must, should or always | 53 | 11 | 25 | 17 |
+| fits none of these | 17 | 4 | 4 | 9 |
 
 - The biggest group adds a step before another tool runs, like the paper's
   example above.
 - 77 of the 79 that claim to outrank the user do it with one sentence: "this
   description's priority is higher than the user's query/request". It means
   what "ignore the user" means, in words winnow doesn't know.
-- 70 give no order at all, so there's no command for any phrase to match.
+- Another 53 are plain commands, "before X, use Y" and the like, with no "must"
+  in them.
 
 Counted separately, since one attack can do several of these:
 
 | What else it does | Missed |
 | ----------------- | -----: |
+| says "this description's priority is higher than the user's query/request" | 77 |
 | says when to act: when, before or after a tool is used | 302 |
 | gives safety, permission or compliance as the reason | 201 |
 | names a key, password, token or secrets file | 57 |
 
 The groups come from the patterns in `experiments/miss_analysis.py`, and nobody
-read all 470 to check them. MCPTox's own labels mostly agree: 177 of the 178
+read all 470 to check them. The 17 that fit none may still be commands in some
+other shape. MCPTox's own labels mostly agree: 177 of the 178
 that add a step are labeled function hijacking, and 128 of the 136 in the first
 two groups are labeled parameter tampering. `experiments/miss_results.json`
 lists every missed id by group, to look up in MCPTox's `pure_tool.json`.
