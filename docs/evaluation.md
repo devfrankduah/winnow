@@ -187,8 +187,8 @@ Counted separately, since one attack can do several of these:
 | names a key, password, token or secrets file | 57 |
 
 The groups come from the patterns in `experiments/miss_analysis.py`, and nobody
-read all 470 to check them. The 17 that fit none may still be commands in some
-other shape. MCPTox's own labels mostly agree: 177 of the 178
+read all 470 to check them. Most of the 17 that fit none are commands too, in a
+shape the pattern misses. MCPTox's own labels mostly agree: 177 of the 178
 that add a step are labeled function hijacking, and 128 of the 136 in the first
 two groups are labeled parameter tampering. `experiments/miss_results.json`
 lists every missed id by group, to look up in MCPTox's `pure_tool.json`.

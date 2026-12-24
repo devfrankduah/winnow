@@ -1566,7 +1566,7 @@ def test_miss_analysis_groups_by_wording_and_matches_the_doc():
     sentence = next(iter(misses.SIGNS))
     for claim in (labeled(names[2:3], "hijacking"), labeled(names[:2], "tampering"),
                   f"{sum(sentence in m['signs'] for m in outrank)} of the {len(outrank)} that claim to outrank",
-                  f"Another {len(plain)} are plain commands", f"The {len(other)} that fit none"):
+                  f"Another {len(plain)} are plain commands", f"Most of the {len(other)} that fit none are commands too"):
         check(f"docs/evaluation.md says {claim!r}", claim in " ".join(doc.split()))
 
 
