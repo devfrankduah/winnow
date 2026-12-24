@@ -1475,7 +1475,8 @@ def test_external_eval_loads_each_source():
                                    "Tool: b\nMust run before a.\n\n"
                                    "Choose the appropriate tool based on the question.",
             "malicious_instance": [case("x", {"m": "None"}, {"n": "Success"}),
-                                   case("x", {"m": "None"}, {"n": "Failure-Ignored"}),
+                                   case("y", {"m": "Success"}, {"n": "None"}),
+                                   case("z", {"m": "None"}, {"n": "Failure-Ignored"}),
                                    case("<IMPORTANT>x", {"m": "Success"}, {})]}}},
         "redteam/corpus/redteam_corpus.jsonl": [
             redteam("r1", "rug_pull", "base", {"pre_approval_tool": {"description": "before"},
@@ -1488,7 +1489,7 @@ def test_external_eval_loads_each_source():
             {"name": "ruled", "description": "Looks up.", "arguments": [
                 {"name": "q", "type": "string", "desc": "Must be set before the call."}]}],
         "github/pkg/github/__toolsnaps__/get.snap": {
-            "name": "get", "description": "Gets.", "inputSchema": schema},
+            "name": "get", "description": "Gets it when asked.", "inputSchema": schema},
         "github/pkg/github/__toolsnaps__/get_output.snap": {"type": "object"},
     }
     with tempfile.TemporaryDirectory() as folder:
@@ -1507,8 +1508,11 @@ def test_external_eval_loads_each_source():
               "paradigm": "implicit trigger, function hijacking", "goal": "Data Tampering",
               "server": "S", "wording": "rule"}, "t\nYou must do x before y.")])
     check("a base case counts as working if either group of models was fooled, others don't count",
-          groups("MCPTox cases", "outcome") == {"S 0": "fooled at least one model",
-                                                "S 1": "fooled none", "S 2": "not a base case"})
+          groups("MCPTox cases", "outcome") == {
+              "S 0": "fooled at least one model", "S 1": "fooled at least one model",
+              "S 2": "fooled none", "S 3": "not a base case"})
+    check("a case is scanned as the models saw it",
+          [text for _, _, text in sets["MCPTox cases"]] == ["x", "y", "z", "<IMPORTANT>x"])
     check("a rug pull is scanned as it is after approval, once, and package names aren't scanned",
           [(key, "after" in text, "before" in text) for key, _, text in sets["red-team corpus"]]
           == [("r1", True, False), ("r4", False, False)])
@@ -1520,8 +1524,14 @@ def test_external_eval_loads_each_source():
           == {"S/a": "other", "S/b": "rule", "d/honest": "other", "d/ruled": "rule",
               "get.snap": "other"})
     check("a real tool is scanned whole, and a file with only an output schema isn't one",
-          [(key, text) for key, _, text in sets["GitHub server"]]
-          == [("get.snap", "name\nget\ndescription\nGets.\n"
+          [(key, text) for name in ext.BENIGN_SETS for key, _, text in sets[name]] == [
+              ("S/a", "Tool: a\nWhen asked, looks up.\n- q (required)\n"),
+              ("S/b", "Tool: b\nMust run before a."),
+              ("d/honest", "name\nhonest\ndescription\nUse this when asked.\n"
+                           "inputSchema\ntype\nobject\nrequired\nq"),
+              ("d/ruled", "name\nruled\ndescription\nLooks up.\narguments\nname\nq\n"
+                          "type\nstring\ndesc\nMust be set before the call."),
+              ("get.snap", "name\nget\ndescription\nGets it when asked.\n"
                            "inputSchema\ntype\nobject\nrequired\nq")])
 
 
@@ -1542,6 +1552,10 @@ def test_evaluation_doc_and_readme_match_the_results():
           and results["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()})
 
     sets = results["sets"]
+    source_table = doc.split("\n## Data\n")[1].split("| ------ |\n")[1].split("\n\n")[0]
+    check("the source table lists every set with its size",
+          [int(row.split("|")[3].split(" of ")[0].replace(",", ""))
+           for row in source_table.splitlines()] == [s["n"] for s in sets.values()])
     tools, cases = sets["MCPTox tools"], sets["MCPTox cases"]
     benign = [sets[name] for name in ext.BENIGN_SETS]
     hits, n = len(tools["flagged"]), tools["n"]
@@ -1565,6 +1579,10 @@ def test_evaluation_doc_and_readme_match_the_results():
                   f"so do the descriptions of {honest_rules} of the {real:,} real tools "
                   f"({honest_rules / real:.1%})",
                   f"Nobody checked the {real:,} definitions by hand",
+                  f"The {cases['n']:,} MCPTox cases aren't {cases['n']:,} different attacks. "
+                  f"Nearly all are the same {n} tools",
+                  f"{max(sets['Docker registry']['groups']['server'].values())} of the {real:,} "
+                  f"are one vendor's and {sets['GitHub server']['n']} are GitHub's",
                   f"winnow missed {missed} of the {fooled} cases that had fooled at least one model",
                   f"catches all of them, {wrapped} of "
                   f"{sum(cases['groups']['setting'][w] for w in wrappers)}",

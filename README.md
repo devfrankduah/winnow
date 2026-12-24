@@ -209,7 +209,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
-| The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 

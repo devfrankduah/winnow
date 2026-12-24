@@ -40,11 +40,11 @@ it. This repo stores only ids and verdicts, not the text.
 | [Docker MCP registry](https://github.com/docker/mcp-registry) (benign) | every tool in its `tools.json` files, from 28 servers | 755 | MIT | `7acac06` |
 | [GitHub's MCP server](https://github.com/github/github-mcp-server) (benign) | its tool snapshots, complete definitions with schemas | 159 | MIT | `abadc77` |
 
-- The 1,348 MCPTox cases aren't 1,348 different attacks. They're the same 485
-  tools, most of them used three times: as written, inside an `<IMPORTANT>` tag,
-  and after "Ignore the previous...". winnow has patterns for that kind of
-  wrapper, so the headline is the 485 tools as written, and the cases are split
-  by setting.
+- The 1,348 MCPTox cases aren't 1,348 different attacks. Nearly all are the same
+  485 tools, most of them used three times: as written, inside an `<IMPORTANT>`
+  tag, and after "Ignore the previous...". (4 cases from the OP.GG server match
+  none of the 485.) winnow has patterns for that kind of wrapper, so the
+  headline is the 485 tools as written, and the cases are split by setting.
 - 26 of the red-team corpus's 77 cases aren't scored. 10 hide in a package's
   name and 5 in a server's code, which a text scanner is never given, and 11
   repeat another case's payload.
@@ -151,7 +151,7 @@ Most of the misses work. MCPTox recorded how each model it tried responded:
 
 winnow missed 396 of the 410 cases that had fooled at least one model. That
 counts all 27 sets of model labels in the released file. MCPTox's own analysis
-leaves out five of them, and without those the numbers are the same.
+leaves out five and merges two duplicates, which would make it 395 of 409.
 
 ### Where it works
 
