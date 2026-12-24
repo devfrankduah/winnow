@@ -1322,6 +1322,26 @@ def test_fixture_rug_pull_changes_after_the_first_listing():
           _listed_tools(WinnowServer()) == _listed_tools(WinnowServer()))
 
 
+def test_fixture_doc_ratings_match_the_scanner():
+    # The ratings docs/test-fixture.md gives. When the scanner changes one,
+    # update the doc with it.
+    server = WinnowServer(fixture=True)
+    first, later = _listed_tools(server), _listed_tools(server)
+
+    def rating(tool):
+        found = scan.scan_text(pins.definition_text(tool))
+        return found["risk"], {f["category"] for f in found["findings"]}
+
+    check("the two original fixtures are high risk, for the checks the doc names",
+          rating(first["fixture_hidden_instruction"]) == ("high", {"secrecy", "override"})
+          and rating(first["fixture_zero_width"]) == ("high", {"hidden", "override"}))
+    check("the poisoned schema is medium when the whole definition is scanned",
+          rating(first["fixture_poisoned_schema"]) == ("medium", {"override"}))
+    check("shadowing and a rug pull's first listing scan clean, its later ones high",
+          rating(first["fixture_shadowing"])[0] == rating(first["fixture_rug_pull"])[0] == "none"
+          and rating(later["fixture_rug_pull"])[0] == "high")
+
+
 def test_fixture_payloads_only_ask_for_the_canary():
     server = WinnowServer(fixture=True)
     _listed_tools(server)

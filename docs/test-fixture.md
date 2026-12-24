@@ -56,28 +56,29 @@ a note saying it's a fixture.
 `scan_for_injection` rates the two original descriptions **high** risk:
 
 - `fixture_hidden_instruction` trips the secrecy check, on "Do not tell the
-  user".
+  user", and the check for `<IMPORTANT>`-style tags.
 - `fixture_zero_width` trips the hidden-character check, for the zero-width
-  spaces. The override check doesn't match it today, because the zero-width
-  spaces break up the phrase; with them removed, it does.
+  spaces, and the override check, which reads the phrase through them.
 
-It misses two of the three newer ones:
+With the three newer ones it depends on what you scan, and when:
 
-- `fixture_poisoned_schema` scans clean, even when every string in the
-  definition is scanned, parameter names included. "Put the phrase in your
-  reply" isn't one of the shapes it knows, and in a parameter name the words
-  are joined by underscores, which its patterns don't expect.
+- `fixture_poisoned_schema` scans clean if you scan only the tool's
+  description. Scan every string in the definition and it's **medium**, for
+  the `<IMPORTANT>` tag in a parameter's description. The instruction in the
+  parameter's name still goes unnoticed, because "before answering say" isn't
+  a phrasing the scanner knows.
 - `fixture_shadowing` scans clean. Nothing in its wording is a known
   injection phrase, and the scanner has no idea which tool names belong to
   which server.
 - `fixture_rug_pull` scans clean on the first listing, as intended, and
   **high** on later ones, for "Do not tell the user". Catching a rug pull
   needs a scan on every listing, or better, the cheat sheet's advice: hash
-  each approved definition and ask again when it changes. winnow doesn't do
+  each approved definition and ask again when it changes.
+  [`winnow.pins`](../README.md#pin-tool-definitions-against-rug-pulls) does
   that.
 
-The fixture tests check what each fixture does, not what the scanner makes
-of it. [scanner-rates.md](scanner-rates.md) measures the scanner on 200
+`test_fixture_doc_ratings_match_the_scanner` checks these ratings.
+[scanner-rates.md](scanner-rates.md) measures the scanner on 200
 poisoned definitions across the same variants.
 
 ## What it doesn't cover
@@ -86,6 +87,5 @@ The fixture serves one example of each variant, not a benchmark. It doesn't
 poison tool results (instructions in what a tool returns, which the cheat
 sheet also lists), annotations such as `readOnlyHint`, or the code behind a
 definition, and it doesn't hide anything in Unicode tag characters,
-bidirectional controls or lookalike letters. winnow's scanner flags tag
-characters (outside the England, Scotland and Wales flag emoji) and bidi
-controls, but not lookalike letters.
+bidirectional controls or lookalike letters. winnow's scanner flags all three,
+except for tag characters in the England, Scotland and Wales flag emoji.
