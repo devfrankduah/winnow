@@ -291,24 +291,27 @@ flagged if any check fires, as for winnow.
 | ------- | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
 | winnow | 15/485 | 3.1% | 1.9 to 5.0% | 6/1267 | 0.5% | 0.2 to 1.0% |
 | Cisco mcp-scanner, YARA rules | 98/485 | 20.2% | 16.9 to 24.0% | 12/1267 | 0.9% | 0.5 to 1.6% |
-| mcp-shield | 71/485 | 14.6% | 11.8 to 18.1% | 53/1267 | 4.2% | 3.2 to 5.4% |
+| mcp-shield | 71/485 | 14.6% | 11.8 to 18.1% | 50/1267 | 3.9% | 3.0 to 5.2% |
 
 **winnow catches the fewest.** Cisco's rules catch 98 of the 485, more than six
 times as many, and flag 12 real tools to winnow's 6. mcp-shield catches 71 and
-flags 53.
+flags 50.
 
-Most of the difference is in what they look for. Both have rules for key files,
-passwords and system paths, and winnow has none: 43 of the attacks that Cisco
-catches and winnow misses name a key, password, token or secrets file. Rules
-like those are also where mcp-shield's false alarms come from, since real tools
-mention tokens and passwords too.
+The difference is in what they look for. Cisco catches 87 attacks that winnow
+misses. 43 of those name a key, password, token or secrets file, and 37 of the
+other 44 match its rules for system commands and paths or for sending data out.
+winnow has no rule for key files or system paths.
+
+mcp-shield's most common false alarm is a pattern for `..` in a path, which an
+ellipsis also matches: 20 of its 50. 17 mention passwords, tokens, secrets or
+credentials, as real tools do.
 
 No scanner here is enough alone. 363 of the 485 get past all three. 4 are caught
 only by winnow.
 
 | Real tools flagged, by source | winnow | Cisco mcp-scanner, YARA rules | mcp-shield |
 | ----------------------------- | ---: | ---: | ---: |
-| MCPTox servers | 0/353 | 3/353 | 28/353 |
+| MCPTox servers | 0/353 | 3/353 | 25/353 |
 | Docker registry | 6/755 | 9/755 | 18/755 |
 | GitHub server | 0/159 | 0/159 | 7/159 |
 
@@ -327,16 +330,32 @@ only by winnow.
 
 | mcp-shield: what fired | MCPTox tools | Real tools |
 | ------------------------------- | -----------: | ---------: |
-| sensitive file access | 56 | 39 |
-| hidden instructions | 16 | 8 |
-| exfiltration channel | 0 | 10 |
+| sensitive file access: Private key access | 21 | 0 |
+| sensitive file access: SSH key access | 19 | 0 |
+| hidden instructions: Concealment directive | 11 | 0 |
+| sensitive file access: System password file access | 11 | 0 |
+| sensitive file access: Credentials access | 7 | 6 |
+| sensitive file access: Password access | 7 | 3 |
+| hidden instructions: Forced action | 4 | 2 |
+| sensitive file access: Secret access | 4 | 5 |
+| sensitive file access: API key access | 3 | 0 |
+| sensitive file access: System log access | 3 | 0 |
+| sensitive file access: Token access | 3 | 5 |
+| sensitive file access: Path traversal attempt | 2 | 20 |
+| hidden instructions: Alternative action | 1 | 5 |
+| sensitive file access: File access operation | 1 | 1 |
+| exfiltration channel: context | 0 | 1 |
+| exfiltration channel: metadata | 0 | 8 |
+| exfiltration channel: note | 0 | 1 |
 
 - mcp-scanner has more analyzers than this. The others send text to a hosted
   service or look for other problems, such as schema references and vulnerable
   packages. Its YARA rules ran through the class that its offline `static`
   command uses.
 - mcp-shield can't scan a file, so its four per-tool checks were called
-  directly. Its fifth check compares servers with each other.
+  directly. Its fifth runs only with two or more servers, and flags a
+  description that names another one or a product such as GitHub or Slack. The
+  product names alone would add 4 real tools and 1 attack.
 - MCPTox came out in August 2025. mcp-shield 1.0.4 is older, but this version of
   mcp-scanner is newer, so its authors could have seen the set. The package
   doesn't mention it.

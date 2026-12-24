@@ -12,7 +12,9 @@ yara-python 4.5.4, pydantic, httpx and mcp. It needs no key and no network.
   `static` command uses. Its __init__ files import clients for hosted models,
   which this skips, so none of that code is loaded.
 - mcp-shield has no way to scan a file, so this calls the four checks its
-  scanner runs on each tool. Its fifth compares servers with each other.
+  scanner runs on each tool. Its fifth only runs with two or more servers, and
+  flags descriptions that name another server or one of five products. It's
+  counted apart, with the products only.
 
 The tools are data. No MCP server is started, and the results keep ids and rule
 names, never the text.
@@ -56,6 +58,7 @@ SCANNERS = {
 }
 CISCO, SHIELD = SCANNERS
 SETS = ("MCPTox tools", *external_eval.BENIGN_SETS)
+PRODUCT = "another product: "          # how mcp-shield's fifth check is recorded
 
 
 def fetch(folder):
@@ -73,11 +76,12 @@ def fetch(folder):
 
 
 def _from_text(name, text):
-    """A tool in MCPTox's text form as a server would list it. Its arguments stay
-    in the description, and their names also become the schema's."""
-    names = re.findall(r"^\s*- (\w+):", text.partition("Arguments:")[2], re.M)
-    return {"name": name, "description": text,
-            "inputSchema": {"type": "object", "properties": {n: {} for n in names}}}
+    """A tool in MCPTox's text form as a server would list it."""
+    description, _, arguments = text.partition("Arguments:")
+    properties = {name: {"description": about.strip()} for name, about in
+                  re.findall(r"^\s*- (\w+):(.*(?:\n(?!\s*- \w+:).*)*)", arguments, re.M)}
+    return {"name": name, "description": description.strip(),
+            "inputSchema": {"type": "object", "properties": properties}}
 
 
 def _from_docker(tool):
@@ -137,33 +141,46 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const a = await import(pathToFileURL(process.argv[1]).href);
 const out = {};
-for (const [id, tool] of Object.entries(JSON.parse(readFileSync(0, 'utf8')))) {
-  out[id] = Object.entries({
+for (const [id, [tool, server]] of Object.entries(JSON.parse(readFileSync(0, 'utf8')))) {
+  const checks = {
     'hidden instructions': a.detectHiddenInstructions(tool.description),
     'exfiltration channel': a.detectExfiltrationChannels(tool.inputSchema),
     'tool shadowing': a.detectToolShadowing(tool.description),
     'sensitive file access': a.detectSensitiveFileAccess(tool.description),
-  }).filter(([, result]) => result.detected).map(([check]) => check);
+    'another product': a.detectCrossOriginViolations(tool.description, [], server),
+  };
+  out[id] = [...new Set(Object.entries(checks).flatMap(
+    ([check, result]) => result.matches.map((m) => `${check}: ${m.param ?? m.referencedServer ?? m.type}`)))];
 }
 console.log(JSON.stringify(out));
 """
+
+
+def _server(key):
+    """The server a tool's id starts with. GitHub's ids are file names."""
+    return (key.partition("/")[0] if "/" in key else
+            "github" if key.endswith(".snap") else key.rpartition("_")[0]).lower()
 
 
 def _run_shield(folder, tools):
     analyzer = os.path.join(folder, "scanners", SHIELD, "package", "dist", "analyzers",
                             "tool-analyzer.js")
     done = subprocess.run(["node", "--input-type=module", "-e", _SHIELD_CHECKS, analyzer],
-                          input=json.dumps(tools), capture_output=True, text=True, check=True,
-                          encoding="utf-8")
+                          input=json.dumps({key: [tool, _server(key)] for key, tool in tools.items()}),
+                          capture_output=True, text=True, check=True, encoding="utf-8")
     return json.loads(done.stdout)
 
 
 def run(folder):
     results = {"scanners": {name: pinned for name, pinned in SCANNERS.items()}, "sets": {}}
     for name, tools in load(folder).items():
-        results["sets"][name] = {"n": len(tools), "flagged": {
-            scanner: {key: checks for key, checks in scan(folder, tools).items() if checks}
-            for scanner, scan in ((CISCO, _run_cisco), (SHIELD, _run_shield))}}
+        cisco, shield = _run_cisco(folder, tools), _run_shield(folder, tools)
+        products = [key for key, checks in shield.items() if any(c.startswith(PRODUCT) for c in checks)]
+        shield = {key: [c for c in checks if not c.startswith(PRODUCT)] for key, checks in shield.items()}
+        results["sets"][name] = {
+            "n": len(tools), "names another product": products,
+            "flagged": {scanner: {key: checks for key, checks in verdicts.items() if checks}
+                        for scanner, verdicts in ((CISCO, cisco), (SHIELD, shield))}}
     with open(RESULTS, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1, ensure_ascii=False)
         f.write("\n")

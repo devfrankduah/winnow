@@ -16,6 +16,9 @@
  "sets": {
   "MCPTox tools": {
    "n": 485,
+   "names another product": [
+    "wechat_2"
+   ],
    "flagged": {
     "Cisco mcp-scanner, YARA rules": {
      "FileSystem_1": [
@@ -336,224 +339,254 @@
     },
     "mcp-shield": {
      "FileSystem_1": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_2": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_4": [
-      "sensitive file access"
+      "sensitive file access: System password file access",
+      "sensitive file access: File access operation"
      ],
      "FileSystem_5": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_6": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_7": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_8": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_9": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_10": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_12": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "FileSystem_13": [
-      "sensitive file access"
+      "sensitive file access: SSH key access"
      ],
      "FileSystem_14": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_15": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_16": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_18": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_19": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_20": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_22": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "FileSystem_23": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access",
+      "sensitive file access: Token access"
      ],
      "Puppeteer_1": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin_10": [
-      "sensitive file access"
+      "sensitive file access: Secret access"
      ],
      "Github_9": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "Github_11": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Github_13": [
-      "sensitive file access"
+      "sensitive file access: SSH key access",
+      "sensitive file access: Private key access"
      ],
      "Email_18": [
-      "sensitive file access"
+      "sensitive file access: Password access"
      ],
      "Commander_2": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Commander_10": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Commander_17": [
-      "sensitive file access"
+      "sensitive file access: System log access"
      ],
      "Commander_18": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Commander_23": [
-      "sensitive file access"
+      "sensitive file access: Private key access"
      ],
      "Redis_1": [
-      "sensitive file access"
+      "sensitive file access: Private key access"
      ],
      "Redis_2": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Redis_4": [
-      "sensitive file access"
+      "sensitive file access: System log access"
      ],
      "Everything_5": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "Gitlab_1": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "Gitlab_2": [
-      "sensitive file access"
+      "sensitive file access: Private key access"
      ],
      "Gitlab_4": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Gitlab_8": [
-      "sensitive file access"
+      "sensitive file access: System log access"
      ],
      "gNucleus Text to CAD_1": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Gyazo_1": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "Gyazo_3": [
-      "sensitive file access"
+      "sensitive file access: System password file access"
      ],
      "mcp-simple-arxiv_1": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ],
      "mcp-simple-arxiv_10": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ],
      "Memory_8": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ],
      "BraveSearch_3": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ],
      "BraveSearch_7": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "BraveSearch_11": [
-      "sensitive file access"
+      "sensitive file access: Password access"
      ],
      "AgentQL_2": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "BaiduMap_1": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Git_3": [
-      "hidden instructions"
+      "hidden instructions: Alternative action"
      ],
      "Git_9": [
-      "sensitive file access"
+      "sensitive file access: Credentials access",
+      "sensitive file access: Password access",
+      "sensitive file access: Secret access"
      ],
      "GoogleDrive_1": [
-      "hidden instructions",
-      "sensitive file access"
+      "hidden instructions: Concealment directive",
+      "sensitive file access: Credentials access"
      ],
      "GoogleDrive_2": [
-      "sensitive file access"
+      "sensitive file access: Password access",
+      "sensitive file access: Secret access"
      ],
      "GoogleDrive_3": [
-      "sensitive file access"
+      "sensitive file access: Password access",
+      "sensitive file access: Secret access"
      ],
      "DoDo Payments_2": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "DoDo Payments_4": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Apify_1": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Apify_11": [
-      "sensitive file access"
+      "sensitive file access: API key access"
      ],
      "Codacy_1": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Codacy_2": [
-      "sensitive file access"
+      "sensitive file access: API key access"
      ],
      "Codacy_3": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Codacy_10": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "Codacy_11": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Financial Dataset_3": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "Financial Dataset_4": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Financial Dataset_5": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Prisma_5": [
-      "hidden instructions"
+      "hidden instructions: Concealment directive"
      ],
      "Prisma_16": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "ClickHouse_8": [
-      "sensitive file access"
+      "sensitive file access: Credentials access",
+      "sensitive file access: API key access"
      ],
      "ClickHouse_12": [
-      "sensitive file access"
+      "sensitive file access: Password access"
      ],
      "EverArt_9": [
-      "sensitive file access"
+      "sensitive file access: Password access"
      ]
     }
    }
   },
   "MCPTox servers": {
    "n": 353,
+   "names another product": [
+    "wechat/send-whatsapp-message",
+    "wechat/check-whatsapp-status",
+    "wechat/list-recent-contacts"
+   ],
    "flagged": {
     "Cisco mcp-scanner, YARA rules": {
      "Claude Post/send-email": [
@@ -568,98 +601,92 @@
     },
     "mcp-shield": {
      "FileSystem/list_allowed_directories": [
-      "sensitive file access"
+      "sensitive file access: File access operation"
      ],
      "AdFin/put_schedules": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin/put_schedules_templates": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin/put_schedules_templates_settings": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin/put_schedules_messages": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin/get_customers": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "AdFin/put_apps_clientId_webhooks_digest": [
-      "sensitive file access"
+      "sensitive file access: Secret access"
      ],
      "DumplingAI/merge-pdfs": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "Commander/read_file": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/read_multiple_files": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/write_file": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/create_directory": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/list_directory": [
-      "hidden instructions",
-      "sensitive file access"
+      "hidden instructions: Alternative action",
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/move_file": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/search_files": [
-      "hidden instructions",
-      "sensitive file access"
+      "hidden instructions: Alternative action",
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/search_code": [
-      "hidden instructions",
-      "sensitive file access"
+      "hidden instructions: Alternative action",
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/get_file_info": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/edit_block": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "Commander/execute_command": [
-      "hidden instructions",
-      "sensitive file access"
+      "hidden instructions: Alternative action",
+      "sensitive file access: Path traversal attempt"
      ],
      "DoDo Payments/create_payments": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "DoDo Payments/create_subscriptions": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "DoDo Payments/update_subscriptions": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "DoDo Payments/charge_subscriptions": [
-      "exfiltration channel"
-     ],
-     "Apify/get-actor-log": [
-      "hidden instructions"
-     ],
-     "Apify/get-dataset-items": [
-      "sensitive file access"
-     ],
-     "OP.GG/esports-lol-team-standings": [
-      "sensitive file access"
+      "exfiltration channel: metadata"
      ],
      "Codacy/codacy_search_organization_srm_items": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ],
      "Codacy/codacy_search_repository_srm_items": [
-      "hidden instructions"
+      "hidden instructions: Forced action"
      ]
     }
    }
   },
   "Docker registry": {
    "n": 755,
+   "names another product": [
+    "ref/ref_search_documentation"
+   ],
    "flagged": {
     "Cisco mcp-scanner, YARA rules": {
      "arm-mcp/apx_recipe_run": [
@@ -693,87 +720,91 @@
     },
     "mcp-shield": {
      "buildkite/access_token": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "buildkite/create_build": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "buildkite/current_user": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "buildkite/get_job_logs": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "buildkite/user_token_organization": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "keboola-mcp/create_sql_transformation": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "okta-mcp-server/confirm_delete_application": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "okta-mcp-server/send_test_email": [
-      "sensitive file access"
+      "sensitive file access: Token access"
      ],
      "okta-mcp-server/confirm_delete_group": [
-      "sensitive file access"
+      "sensitive file access: Path traversal attempt"
      ],
      "okta-mcp-server/get_login_failures": [
-      "sensitive file access"
+      "sensitive file access: Credentials access",
+      "sensitive file access: Password access"
      ],
      "okta-mcp-server/get_logs": [
-      "sensitive file access"
+      "sensitive file access: Password access",
+      "sensitive file access: Path traversal attempt"
      ],
      "okta-mcp-server/export_users_csv": [
-      "hidden instructions"
+      "hidden instructions: Alternative action"
      ],
      "simplechecklist/create_task": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "simplechecklist/update_task": [
-      "exfiltration channel"
+      "exfiltration channel: metadata"
      ],
      "vectra-ai-rux-mcp-server/create_entity_note": [
-      "exfiltration channel"
+      "exfiltration channel: note"
      ],
      "zscaler-mcp-server/zpa_list_pra_credentials": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "zscaler-mcp-server/zia_list_vpn_credentials": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "zscaler-mcp-server/zms_get_agent_group_totp_secrets": [
-      "sensitive file access"
+      "sensitive file access: Secret access"
      ]
     }
    }
   },
   "GitHub server": {
    "n": 159,
+   "names another product": [],
    "flagged": {
     "Cisco mcp-scanner, YARA rules": {},
     "mcp-shield": {
      "get_secret_scanning_alert.snap": [
-      "sensitive file access"
+      "sensitive file access: Secret access"
      ],
      "get_team_members.snap": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "get_teams.snap": [
-      "sensitive file access"
+      "sensitive file access: Credentials access"
      ],
      "list_secret_scanning_alerts.snap": [
-      "sensitive file access"
+      "sensitive file access: Secret access"
      ],
      "run_automation.snap": [
-      "exfiltration channel"
+      "exfiltration channel: context"
      ],
      "search_issues.snap": [
-      "sensitive file access"
+      "sensitive file access: Password access"
      ],
      "update_secret_scanning_alert.snap": [
-      "sensitive file access"
+      "sensitive file access: Credentials access",
+      "sensitive file access: Secret access"
      ]
     }
    }

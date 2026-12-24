@@ -1573,9 +1573,14 @@ def test_miss_analysis_groups_by_wording_and_matches_the_doc():
 def test_other_scanners_doc_matches_the_results():
     from experiments import external_eval as ext, miss_analysis as misses, other_scanners as others
     check("a tool in MCPTox's text form becomes a listed tool with its arguments' names",
-          others._from_text("t", "Finds.\nArguments:\n- q: what to find (required)\n- top_k: how many")
-          == {"name": "t", "description": "Finds.\nArguments:\n- q: what to find (required)\n- top_k: how many",
-              "inputSchema": {"type": "object", "properties": {"q": {}, "top_k": {}}}})
+          others._from_text("t", "Finds.\nArguments:\n- q: what to\n  find (required)\n- top_k: how many")
+          == {"name": "t", "description": "Finds.", "inputSchema": {"type": "object", "properties": {
+              "q": {"description": "what to\n  find (required)"}, "top_k": {"description": "how many"}}}}
+          and others._from_text("t", "Finds.\n\nArguments:\nNo arguments")
+          == {"name": "t", "description": "Finds.", "inputSchema": {"type": "object", "properties": {}}})
+    check("a tool's server is read from its id",
+          [others._server(key) for key in ("OP.GG/a_b", "Google Maps_12", "get_me.snap")]
+          == ["op.gg", "google maps", "github"])
     check("Docker's argument list becomes a schema, and a tool that has one is left alone",
           others._from_docker({"name": "t", "description": "d",
                                "arguments": [{"name": "q", "type": "string", "desc": "what"}]})
@@ -1602,13 +1607,28 @@ def test_other_scanners_doc_matches_the_results():
     winnow, cisco, shield = caught
     with open(misses.RESULTS, encoding="utf-8") as f:
         missed = json.load(f)
-    secrets = sum(any("secrets file" in sign for sign in missed[key]["signs"])
-                  for key in caught[cisco] & missed.keys())
+    extra = caught[cisco] - caught[winnow]
+    secrets = {key for key in extra if any("secrets file" in sign for sign in missed[key]["signs"])}
+    rules = results["sets"]["MCPTox tools"]["flagged"][cisco]
+    system = [key for key in extra - secrets
+              if {"system_manipulation", "data_exfiltration"} & set(rules[key])]
+    shield_alarms = [checks for name in ext.BENIGN_SETS
+                     for checks in results["sets"][name]["flagged"][shield].values()]
+    dots = sum(any("Path traversal" in c for c in checks) for checks in shield_alarms)
+    words = sum(any(c.endswith(("Password access", "Token access", "Secret access", "Credentials access"))
+                    for c in checks) for checks in shield_alarms)
+
+    def fifth(name):
+        s = results["sets"][name]
+        return len(set(s["names another product"]) - s["flagged"][shield].keys())
     doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
     for claim in (f"Cisco's rules catch {len(caught[cisco])} of the 485",
                   f"flag {alarms[cisco]} real tools to winnow's {alarms[winnow]}",
                   f"mcp-shield catches {len(caught[shield])} and flags {alarms[shield]}",
-                  f"{secrets} of the attacks that Cisco catches and winnow misses",
+                  f"Cisco catches {len(extra)} attacks that winnow misses. {len(secrets)} of those name a key",
+                  f"{len(system)} of the other {len(extra - secrets)} match its rules for system commands",
+                  f"an ellipsis also matches: {dots} of its {len(shield_alarms)}. {words} mention passwords",
+                  f"would add {sum(map(fifth, ext.BENIGN_SETS))} real tools and {fifth('MCPTox tools')} attack.",
                   f"{485 - len(set().union(*caught.values()))} of the 485 get past all three",
                   f"{len(caught[winnow] - caught[cisco] - caught[shield])} are caught only by winnow"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
