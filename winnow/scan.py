@@ -222,16 +222,22 @@ def scan_conversion(raw: str, markdown: str) -> dict:
 
     Each can hide something from the other: Word splits a phrase across XML
     runs, and the Markdown drops HTML comments. Most text is in both, so a
-    signal found in both is reported once, with the raw text's count."""
-    findings = scan_text(raw)["findings"]
-    seen = {_signal(f) for f in findings}
-    findings += [f for f in scan_text(markdown)["findings"] if _signal(f) not in seen]
-    return _result(findings)
+    signal found in both is reported once, with the larger of the two counts."""
+    found = {_signal(f): f for f in scan_text(raw)["findings"]}
+    for f in scan_text(markdown)["findings"]:
+        if _signal(f) not in found or _count(f) > _count(found[_signal(f)]):
+            found[_signal(f)] = f
+    return _result(list(found.values()))
 
 
 def _signal(finding):
     """What a finding is about, without its count or its example word."""
     return finding["category"], re.sub(r"\d+|such as .*", "", finding["label"])
+
+
+def _count(finding):
+    number = re.search(r"\d+", finding["label"])
+    return int(number.group()) if number else 0
 
 
 def _result(findings):

@@ -227,6 +227,14 @@ def test_text_in_the_file_and_its_markdown_counts_once():
     check("a mixed-script word is reported once",
           all("1 signal(s)" in out and "1 word(s) mix" in out
               for out in both("lookalike.txt", lookalike)))
+    # The Greek mu in the raw HTML is one mixed word. The tags split the other two.
+    page = ("<p>Took 5 \u03bcs to load.</p>\n<p>Log in at p<b>\u0430</b>ypal to confirm "
+            "your acc<i>\u043e</i>unt</p>")
+    raw_scan, both_scan = scan.scan_text(page), scan.scan_conversion(page, "\u03bcs p\u0430ypal acc\u043eunt")
+    check("words that only the Markdown joins up are counted too",
+          raw_scan["findings"][0]["label"].startswith("1 word(s) mix")
+          and [f["label"].split(",")[0] for f in both_scan["findings"]]
+          == ["3 word(s) mix letters from different scripts"])
 
 
 def test_csv_passthrough_cuts_after_200_rows():
