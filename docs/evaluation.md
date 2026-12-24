@@ -381,26 +381,32 @@ real tools. It's an experiment, and winnow doesn't use it.
 
 It reads descriptions only, since each source lays out names and arguments its
 own way. No server is in both training and test. Each fold's threshold comes
-from its training servers, set to the rules' false-alarm rate. The settings were
-fixed before the first run, and nothing was tuned.
+from its training servers, set to the rules' false-alarm rate. The model's
+settings were fixed before the first run and nothing was tuned, but the last two
+rows of this table were added or changed after it.
 
 | Method | MCPTox tools caught | Rate | 95% interval | Real tools flagged | Rate | 95% interval |
 | ------ | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
 | winnow's rules | 15/485 | 3.1% | 1.3 to 5.2% | 6/1220 | 0.5% | 0.0 to 1.4% |
 | model, new servers | 439/485 (434 to 444) | 90.5% | 84.7 to 95.4% | 5/1220 (4 to 7) | 0.4% | 0.1 to 1.0% |
 | model, threshold set to the rules' false alarms | 451/485 (439 to 451) | 93.0% | 88.6 to 96.9% | 6/1220 | 0.5% | 0.1 to 1.0% |
-| model, new servers and an attack type it never saw | 362/485 (362 to 373) | 74.6% | 63.7 to 84.6% | | | |
+| model, new servers and a kind of attack it never saw | 323/485 (323 to 345) | 66.6% | 55.2 to 77.2% | | | |
 | model, new servers, real tools from MCPTox only | 358/485 (358 to 399) | 73.8% | 63.1 to 84.2% | 2/317 (2 to 4) | 0.6% | 0.0 to 1.6% |
 
 Counts are for the first of 5 ways of splitting the servers, with the range over
 all 5 in parentheses. The intervals resample whole servers. The 1,220 real tools
-are the 1,267 without repeated descriptions. In the third row the threshold is
-picked on the test scores, which flatters the model.
+are the 1,267 without 20 that have no description and 27 that repeat one. In the
+third row the threshold is picked on the test scores, which flatters the model.
+For the fourth, MCPTox's three attack types are two kinds: 260 tools hijack a
+call and 225 tamper with one. The model is tested on each kind after training
+without it. In the last row every real tool was collected by MCPTox, like the
+attacks, so where a tool came from can't give it away.
 
 **On MCPTox, the model wins easily.** At the same false-alarm rate it catches
-439 of the 485 to the rules' 15, on servers it never saw. It still catches 362
-when the attack type is new to it as well. The words that count most are "must",
-"before", "you must" and "when using", so it learned to spot usage rules.
+439 of the 485 to the rules' 15, on servers it never saw. It still catches 323
+when the kind of attack is new to it as well, though the same people wrote both
+kinds. The words that count most are "to", "must", "before", "you must" and
+"you", in that order: it learned to spot text that tells the reader what to do.
 
 **Anywhere else, it doesn't work.** The same model, trained on everything above,
 catches 2 of the red-team corpus's 51 payloads, where winnow catches 22, and none
@@ -411,6 +417,10 @@ of our 40 plain-text attacks, where winnow catches 21:
 | red-team corpus | 2/51 | 3.9% | 1.1 to 13.2% |
 | our corpus: poisoned, plain text | 0/40 | 0.0% | 0.0 to 8.8% |
 | our corpus: benign, 16 languages | 1/222 | 0.5% | 0.1 to 2.5% |
+
+These rows read whole definitions, because 25 of the 51 red-team payloads have no
+description. I also tried descriptions alone, outside the script: still 2 and 0
+attacks, and 2 of the 222 benign tools.
 
 So it learned how MCPTox's authors write, and an attacker who writes another way
 gets past it. A high score on one published set, from any scanner, can mean only

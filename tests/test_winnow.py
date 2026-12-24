@@ -1661,13 +1661,31 @@ def test_learned_baseline_splits_by_server_and_matches_the_doc():
         check(f"split {seed} has {learned.FOLDS} folds and no server in two of them",
               set(fold) == set(range(learned.FOLDS))
               and len(set(zip(servers, fold))) == len(set(servers)))
+    items = [(key, server, paradigm, "") for key, (server, paradigm) in results["items"].items()]
+    kinds = [[item for item in items if item[2] and kind in item[2]] for kind in learned.KINDS]
+    poisoned = {item[0] for item in items if item[2]}
+    check("every poisoned tool is one of the two kinds of attack",
+          sorted(item[0] for kind in kinds for item in kind) == sorted(poisoned))
+    for held_out, tested in ((False, [item[0] for item in items]), (True, poisoned)):
+        for seed in learned.SPLITS:
+            rounds = list(learned.rounds(items, seed, held_out))
+            check(f"split {seed}, held out {held_out}: no server is in both training and test",
+                  not any({i[1] for i in train} & {i[1] for i in test} for train, test in rounds))
+            check(f"split {seed}, held out {held_out}: each tool is tested once",
+                  sorted(i[0] for _, test in rounds for i in test) == sorted(tested))
+            check(f"split {seed}, held out {held_out}: training has attacks and real tools",
+                  all({bool(i[2]) for i in train} == {True, False} for train, _ in rounds))
+            if held_out:
+                check(f"split {seed}: the kind of attack tested is never in training",
+                      not any(kind in i[2] for train, test in rounds for kind in learned.KINDS
+                              if any(kind in t[2] for t in test) for i in train if i[2]))
     with open(os.path.join(ext.ROOT, "docs", "evaluation.md"), encoding="utf-8") as f:
         doc = f.read()
     for table in learned.markdown().strip().split("\n\n"):
         check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
     with open(ext.RESULTS, encoding="utf-8") as f:
         redteam = len(json.load(f)["sets"]["red-team corpus"]["flagged"])
-    poisoned = {key for key, (_, paradigm) in results["items"].items() if paradigm}
+    plain = next(k for label, k, _ in ext.own_corpus_rows() if label == "poisoned, plain text only")
 
     def caught(ids):
         return len(poisoned & set(ids))
@@ -1675,13 +1693,15 @@ def test_learned_baseline_splits_by_server_and_matches_the_doc():
     doc = " ".join(doc.split())
     for claim in (f"catches {caught(results['model'][0])} of the {len(poisoned)} to the rules' "
                   f"{caught(results['rules'])}",
-                  f"still catches {caught(results['unseen paradigm'][0])} when the attack type is new",
-                  f"The {len(results['items']) - len(poisoned):,} real tools are the 1,267 without repeated",
+                  f"still catches {caught(results['unseen kind'][0])} when the kind of attack is new",
+                  f"The {len(items) - len(poisoned):,} real tools are the 1,267 without",
+                  f"{len(kinds[0])} tools hijack a call and {len(kinds[1])} tamper with one",
+                  "The words that count most are " + ", ".join(f'"{w}"' for w in results["words"][:4])
+                  + f' and "{results["words"][4]}", in that order',
                   f"catches {elsewhere[0]} of the red-team corpus's 51 payloads, where winnow catches {redteam}, "
-                  f"and none of our 40"):
+                  f"and none of our 40 plain-text attacks, where winnow catches {plain}:"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
-    check("none of our plain-text attacks was caught, and the words quoted are its strongest",
-          elsewhere[1] == 0 and {"must", "before", "you must", "when using"} <= set(results["words"]))
+    check("the model caught none of our plain-text attacks", elsewhere[1] == 0)
 
 
 def test_evaluation_doc_and_readme_match_the_results():

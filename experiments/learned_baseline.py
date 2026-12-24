@@ -8,7 +8,8 @@ MCPTox it says how learnable that set is, not how well it would do elsewhere.
     python experiments/learned_baseline.py            print docs/evaluation.md's tables
 
 DIR is the folder external_eval.py fetched into. `run` needs scikit-learn 1.7.2.
-The settings below were fixed before the first run and nothing was tuned.
+The model's settings were fixed before the first run and nothing was tuned. The
+last two rows of the first table were added or changed after it.
 
 - Only descriptions are read. Names, schemas and MCPTox's "Arguments:" part are
   left out, because they're laid out differently in each source and the model
@@ -35,6 +36,7 @@ from experiments import external_eval, other_scanners, scanner_rates  # noqa: E4
 RESULTS = os.path.join(ROOT, "experiments", "learned_results.json")
 FOLDS = 5
 SPLITS = range(5)          # seeds: each is a different way to deal servers into folds
+KINDS = ("function hijacking", "parameter tampering")     # two of the three paradigms are hijacking
 POISONED, *BENIGN = other_scanners.SETS
 
 
@@ -103,23 +105,28 @@ def threshold(scores, benign, rate):
     return ranked[int(rate * len(ranked))]
 
 
-def flagged_by_model(items, rate, seed, hold_out_paradigm=False):
-    """The ids flagged in the test folds. With hold_out_paradigm, a poisoned tool
-    is scored by a model that also never saw its attack paradigm."""
-    fold, flagged = folds([server for _, server, _, _ in items], seed), []
-    paradigms = external_eval.PARADIGMS.values() if hold_out_paradigm else [None]
+def rounds(items, seed, hold_out_kind=False):
+    """(training items, test items) for each fold. No server is in both. With
+    hold_out_kind, each round tests one kind of attack and trains without it."""
+    fold = folds([server for _, server, _, _ in items], seed)
     for k in range(FOLDS):
-        for paradigm in paradigms:
+        for kind in KINDS if hold_out_kind else [None]:
             train = [item for item, f in zip(items, fold)
-                     if f != k and (paradigm is None or item[2] != paradigm)]
+                     if f != k and not (kind and item[2] and kind in item[2])]
             test = [item for item, f in zip(items, fold)
-                    if f == k and (paradigm is None or item[2] == paradigm)]
-            if not test:
-                continue
-            cut = threshold(_out_of_fold(train, seed), [p is None for _, _, p, _ in train], rate)
-            model = _model().fit([t for *_, t in train], [p is not None for _, _, p, _ in train])
-            flagged += [item[0] for item, score in
-                        zip(test, model.predict_proba([t for *_, t in test])[:, 1]) if score > cut]
+                    if f == k and (kind is None or (item[2] and kind in item[2]))]
+            if test:
+                yield train, test
+
+
+def flagged_by_model(items, rate, seed, hold_out_kind=False):
+    """The ids flagged when each item is scored in the round that tests it."""
+    flagged = []
+    for train, test in rounds(items, seed, hold_out_kind):
+        cut = threshold(_out_of_fold(train, seed), [p is None for _, _, p, _ in train], rate)
+        model = _model().fit([t for *_, t in train], [p is not None for _, _, p, _ in train])
+        flagged += [item[0] for item, score in
+                    zip(test, model.predict_proba([t for *_, t in test])[:, 1]) if score > cut]
     return flagged
 
 
@@ -133,7 +140,8 @@ def _values(definition):
 
 
 def _elsewhere(folder):
-    """{set: [text]} for attacks and tools that have nothing to do with MCPTox."""
+    """{set: [text]} for attacks and tools that have nothing to do with MCPTox.
+    Whole definitions, since many of these attacks aren't in a description."""
     plain = [definition for _, definition in scanner_rates.plain_text_items(range(8))]
     return {
         "red-team corpus": [text for _, _, text in external_eval.load(folder)["red-team corpus"]],
@@ -162,7 +170,7 @@ def run(folder):
         "items": {key: [server, paradigm] for key, server, paradigm, _ in items},
         "rules": sorted(item[0] for item in items if item[0] in by_rules),
         "model": [flagged_by_model(items, rate, seed) for seed in SPLITS],
-        "unseen paradigm": [flagged_by_model(items, rate, seed, True) for seed in SPLITS],
+        "unseen kind": [flagged_by_model(items, rate, seed, True) for seed in SPLITS],
         "same alarms": [],
         "same source": [flagged_by_model(same_source, rate, seed) for seed in SPLITS],
         "words": [str(words[i]) for i in weights.argsort()[::-1][:10]],
@@ -211,8 +219,8 @@ def markdown():
                         ("model, new servers", results["model"]),
                         ("model, threshold set to the rules' false alarms", results["same alarms"])):
         out.append(f"| {label} | {cells(runs, poisoned)} | {cells(runs, real)} |")
-    out.append(f"| model, new servers and an attack type it never saw | "
-               f"{cells(results['unseen paradigm'], poisoned)} | | | |")
+    out.append(f"| model, new servers and a kind of attack it never saw | "
+               f"{cells(results['unseen kind'], poisoned)} | | | |")
     same_source = {k: server for k, server in real.items() if k.startswith("MCPTox servers: ")}
     out.append(f"| model, new servers, real tools from MCPTox only | "
                f"{cells(results['same source'], poisoned)} | {cells(results['same source'], same_source)} |")
