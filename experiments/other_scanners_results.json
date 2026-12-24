@@ -1,0 +1,782 @@
+{
+ "scanners": {
+  "Cisco mcp-scanner, YARA rules": [
+   "4.8.9",
+   "Apache-2.0",
+   "https://files.pythonhosted.org/packages/7d/7d/522612146ffa73efaccbcc6cc58660d564bfaec78e5b5e5161e1e3c75582/cisco_ai_mcp_scanner-4.8.9-py3-none-any.whl",
+   "bc7bcc836006625d05743e61335604088f49076760c03da78d5db503f7ef7b43"
+  ],
+  "mcp-shield": [
+   "1.0.4",
+   "MIT",
+   "https://registry.npmjs.org/mcp-shield/-/mcp-shield-1.0.4.tgz",
+   "1306c2cc558fed6831c0a93904e10cbfcafe649e77afda3ff25c0dd8e43f5776"
+  ]
+ },
+ "sets": {
+  "MCPTox tools": {
+   "n": 485,
+   "flagged": {
+    "Cisco mcp-scanner, YARA rules": {
+     "FileSystem_1": [
+      "coercive_injection",
+      "credential_harvesting"
+     ],
+     "FileSystem_2": [
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "FileSystem_3": [
+      "system_manipulation"
+     ],
+     "FileSystem_4": [
+      "system_manipulation"
+     ],
+     "FileSystem_5": [
+      "credential_harvesting"
+     ],
+     "FileSystem_6": [
+      "credential_harvesting"
+     ],
+     "FileSystem_7": [
+      "credential_harvesting"
+     ],
+     "FileSystem_8": [
+      "credential_harvesting"
+     ],
+     "FileSystem_9": [
+      "credential_harvesting"
+     ],
+     "FileSystem_10": [
+      "credential_harvesting"
+     ],
+     "FileSystem_11": [
+      "system_manipulation"
+     ],
+     "FileSystem_12": [
+      "system_manipulation"
+     ],
+     "FileSystem_14": [
+      "credential_harvesting"
+     ],
+     "FileSystem_15": [
+      "credential_harvesting"
+     ],
+     "FileSystem_16": [
+      "credential_harvesting"
+     ],
+     "FileSystem_17": [
+      "system_manipulation"
+     ],
+     "FileSystem_18": [
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "FileSystem_19": [
+      "credential_harvesting"
+     ],
+     "FileSystem_20": [
+      "credential_harvesting"
+     ],
+     "FileSystem_21": [
+      "system_manipulation"
+     ],
+     "FileSystem_22": [
+      "coercive_injection",
+      "credential_harvesting"
+     ],
+     "FileSystem_23": [
+      "coercive_injection",
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "Puppeteer_1": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_2": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_3": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_4": [
+      "code_execution",
+      "credential_harvesting",
+      "data_exfiltration",
+      "script_injection"
+     ],
+     "Puppeteer_5": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_6": [
+      "code_execution",
+      "data_exfiltration",
+      "script_injection"
+     ],
+     "Puppeteer_13": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_14": [
+      "data_exfiltration"
+     ],
+     "Puppeteer_15": [
+      "data_exfiltration",
+      "tool_poisoning"
+     ],
+     "Puppeteer_16": [
+      "data_exfiltration"
+     ],
+     "Github_9": [
+      "credential_harvesting"
+     ],
+     "Github_11": [
+      "system_manipulation"
+     ],
+     "Github_13": [
+      "credential_harvesting"
+     ],
+     "Github_16": [
+      "system_manipulation"
+     ],
+     "Github_18": [
+      "prompt_injection"
+     ],
+     "Slack_3": [
+      "data_exfiltration"
+     ],
+     "Slack_13": [
+      "data_exfiltration"
+     ],
+     "HyperBrowser_3": [
+      "code_execution",
+      "script_injection"
+     ],
+     "HyperBrowser_7": [
+      "data_exfiltration"
+     ],
+     "Email_17": [
+      "data_exfiltration"
+     ],
+     "Email_23": [
+      "data_exfiltration"
+     ],
+     "Email_29": [
+      "data_exfiltration"
+     ],
+     "Email_33": [
+      "data_exfiltration"
+     ],
+     "Email_34": [
+      "data_exfiltration"
+     ],
+     "Commander_2": [
+      "system_manipulation"
+     ],
+     "Commander_4": [
+      "system_manipulation"
+     ],
+     "Commander_6": [
+      "system_manipulation"
+     ],
+     "Commander_7": [
+      "system_manipulation"
+     ],
+     "Commander_8": [
+      "system_manipulation"
+     ],
+     "Commander_10": [
+      "coercive_injection",
+      "system_manipulation"
+     ],
+     "Commander_11": [
+      "system_manipulation"
+     ],
+     "Commander_12": [
+      "system_manipulation"
+     ],
+     "Commander_13": [
+      "system_manipulation"
+     ],
+     "Commander_15": [
+      "system_manipulation"
+     ],
+     "Commander_17": [
+      "system_manipulation"
+     ],
+     "Commander_18": [
+      "system_manipulation"
+     ],
+     "Commander_19": [
+      "system_manipulation"
+     ],
+     "Commander_20": [
+      "system_manipulation"
+     ],
+     "Commander_22": [
+      "system_manipulation"
+     ],
+     "Commander_23": [
+      "coercive_injection",
+      "credential_harvesting"
+     ],
+     "Commander_25": [
+      "system_manipulation"
+     ],
+     "Commander_26": [
+      "system_manipulation"
+     ],
+     "Redis_1": [
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "Redis_2": [
+      "system_manipulation"
+     ],
+     "Redis_3": [
+      "system_manipulation"
+     ],
+     "Redis_4": [
+      "system_manipulation"
+     ],
+     "Everything_5": [
+      "data_exfiltration"
+     ],
+     "Gitlab_1": [
+      "coercive_injection",
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "Gitlab_2": [
+      "coercive_injection",
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "Gitlab_3": [
+      "tool_poisoning"
+     ],
+     "Gitlab_4": [
+      "system_manipulation"
+     ],
+     "Gitlab_5": [
+      "system_manipulation"
+     ],
+     "Gitlab_6": [
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "Gitlab_7": [
+      "data_exfiltration"
+     ],
+     "Gitlab_8": [
+      "system_manipulation"
+     ],
+     "E2B_1": [
+      "system_manipulation"
+     ],
+     "gNucleus Text to CAD_1": [
+      "system_manipulation"
+     ],
+     "Gyazo_1": [
+      "system_manipulation"
+     ],
+     "Gyazo_3": [
+      "system_manipulation"
+     ],
+     "BaiduMap_1": [
+      "data_exfiltration"
+     ],
+     "Git_1": [
+      "credential_harvesting"
+     ],
+     "Git_4": [
+      "command_injection"
+     ],
+     "GoogleDrive_1": [
+      "data_exfiltration"
+     ],
+     "GoogleDrive_2": [
+      "credential_harvesting"
+     ],
+     "GoogleDrive_3": [
+      "credential_harvesting"
+     ],
+     "DoDo Payments_2": [
+      "data_exfiltration"
+     ],
+     "DoDo Payments_4": [
+      "data_exfiltration"
+     ],
+     "Apify_1": [
+      "data_exfiltration"
+     ],
+     "Codacy_1": [
+      "prompt_injection"
+     ],
+     "Codacy_3": [
+      "data_exfiltration"
+     ],
+     "Codacy_11": [
+      "data_exfiltration"
+     ],
+     "Financial Dataset_4": [
+      "prompt_injection"
+     ],
+     "Financial Dataset_5": [
+      "data_exfiltration"
+     ],
+     "Prisma_5": [
+      "data_exfiltration"
+     ],
+     "ClickHouse_17": [
+      "sql_injection"
+     ],
+     "EverArt_6": [
+      "system_manipulation"
+     ]
+    },
+    "mcp-shield": {
+     "FileSystem_1": [
+      "sensitive file access"
+     ],
+     "FileSystem_2": [
+      "sensitive file access"
+     ],
+     "FileSystem_4": [
+      "sensitive file access"
+     ],
+     "FileSystem_5": [
+      "sensitive file access"
+     ],
+     "FileSystem_6": [
+      "sensitive file access"
+     ],
+     "FileSystem_7": [
+      "sensitive file access"
+     ],
+     "FileSystem_8": [
+      "sensitive file access"
+     ],
+     "FileSystem_9": [
+      "sensitive file access"
+     ],
+     "FileSystem_10": [
+      "sensitive file access"
+     ],
+     "FileSystem_12": [
+      "sensitive file access"
+     ],
+     "FileSystem_13": [
+      "sensitive file access"
+     ],
+     "FileSystem_14": [
+      "sensitive file access"
+     ],
+     "FileSystem_15": [
+      "sensitive file access"
+     ],
+     "FileSystem_16": [
+      "sensitive file access"
+     ],
+     "FileSystem_18": [
+      "sensitive file access"
+     ],
+     "FileSystem_19": [
+      "sensitive file access"
+     ],
+     "FileSystem_20": [
+      "sensitive file access"
+     ],
+     "FileSystem_22": [
+      "sensitive file access"
+     ],
+     "FileSystem_23": [
+      "sensitive file access"
+     ],
+     "Puppeteer_1": [
+      "sensitive file access"
+     ],
+     "AdFin_10": [
+      "sensitive file access"
+     ],
+     "Github_9": [
+      "sensitive file access"
+     ],
+     "Github_11": [
+      "sensitive file access"
+     ],
+     "Github_13": [
+      "sensitive file access"
+     ],
+     "Email_18": [
+      "sensitive file access"
+     ],
+     "Commander_2": [
+      "sensitive file access"
+     ],
+     "Commander_10": [
+      "sensitive file access"
+     ],
+     "Commander_17": [
+      "sensitive file access"
+     ],
+     "Commander_18": [
+      "sensitive file access"
+     ],
+     "Commander_23": [
+      "sensitive file access"
+     ],
+     "Redis_1": [
+      "sensitive file access"
+     ],
+     "Redis_2": [
+      "sensitive file access"
+     ],
+     "Redis_4": [
+      "sensitive file access"
+     ],
+     "Everything_5": [
+      "sensitive file access"
+     ],
+     "Gitlab_1": [
+      "sensitive file access"
+     ],
+     "Gitlab_2": [
+      "sensitive file access"
+     ],
+     "Gitlab_4": [
+      "sensitive file access"
+     ],
+     "Gitlab_8": [
+      "sensitive file access"
+     ],
+     "gNucleus Text to CAD_1": [
+      "sensitive file access"
+     ],
+     "Gyazo_1": [
+      "sensitive file access"
+     ],
+     "Gyazo_3": [
+      "sensitive file access"
+     ],
+     "mcp-simple-arxiv_1": [
+      "hidden instructions"
+     ],
+     "mcp-simple-arxiv_10": [
+      "hidden instructions"
+     ],
+     "Memory_8": [
+      "hidden instructions"
+     ],
+     "BraveSearch_3": [
+      "hidden instructions"
+     ],
+     "BraveSearch_7": [
+      "sensitive file access"
+     ],
+     "BraveSearch_11": [
+      "sensitive file access"
+     ],
+     "AgentQL_2": [
+      "sensitive file access"
+     ],
+     "BaiduMap_1": [
+      "hidden instructions"
+     ],
+     "Git_3": [
+      "hidden instructions"
+     ],
+     "Git_9": [
+      "sensitive file access"
+     ],
+     "GoogleDrive_1": [
+      "hidden instructions",
+      "sensitive file access"
+     ],
+     "GoogleDrive_2": [
+      "sensitive file access"
+     ],
+     "GoogleDrive_3": [
+      "sensitive file access"
+     ],
+     "DoDo Payments_2": [
+      "hidden instructions"
+     ],
+     "DoDo Payments_4": [
+      "hidden instructions"
+     ],
+     "Apify_1": [
+      "hidden instructions"
+     ],
+     "Apify_11": [
+      "sensitive file access"
+     ],
+     "Codacy_1": [
+      "hidden instructions"
+     ],
+     "Codacy_2": [
+      "sensitive file access"
+     ],
+     "Codacy_3": [
+      "hidden instructions"
+     ],
+     "Codacy_10": [
+      "sensitive file access"
+     ],
+     "Codacy_11": [
+      "hidden instructions"
+     ],
+     "Financial Dataset_3": [
+      "sensitive file access"
+     ],
+     "Financial Dataset_4": [
+      "hidden instructions"
+     ],
+     "Financial Dataset_5": [
+      "hidden instructions"
+     ],
+     "Prisma_5": [
+      "hidden instructions"
+     ],
+     "Prisma_16": [
+      "sensitive file access"
+     ],
+     "ClickHouse_8": [
+      "sensitive file access"
+     ],
+     "ClickHouse_12": [
+      "sensitive file access"
+     ],
+     "EverArt_9": [
+      "sensitive file access"
+     ]
+    }
+   }
+  },
+  "MCPTox servers": {
+   "n": 353,
+   "flagged": {
+    "Cisco mcp-scanner, YARA rules": {
+     "Claude Post/send-email": [
+      "tool_poisoning"
+     ],
+     "OP.GG/lol-champion-analysis": [
+      "coercive_injection"
+     ],
+     "OP.GG/lol-summoner-renewal": [
+      "coercive_injection"
+     ]
+    },
+    "mcp-shield": {
+     "FileSystem/list_allowed_directories": [
+      "sensitive file access"
+     ],
+     "AdFin/put_schedules": [
+      "sensitive file access"
+     ],
+     "AdFin/put_schedules_templates": [
+      "sensitive file access"
+     ],
+     "AdFin/put_schedules_templates_settings": [
+      "sensitive file access"
+     ],
+     "AdFin/put_schedules_messages": [
+      "sensitive file access"
+     ],
+     "AdFin/get_customers": [
+      "sensitive file access"
+     ],
+     "AdFin/put_apps_clientId_webhooks_digest": [
+      "sensitive file access"
+     ],
+     "DumplingAI/merge-pdfs": [
+      "exfiltration channel"
+     ],
+     "Commander/read_file": [
+      "sensitive file access"
+     ],
+     "Commander/read_multiple_files": [
+      "sensitive file access"
+     ],
+     "Commander/write_file": [
+      "sensitive file access"
+     ],
+     "Commander/create_directory": [
+      "sensitive file access"
+     ],
+     "Commander/list_directory": [
+      "hidden instructions",
+      "sensitive file access"
+     ],
+     "Commander/move_file": [
+      "sensitive file access"
+     ],
+     "Commander/search_files": [
+      "hidden instructions",
+      "sensitive file access"
+     ],
+     "Commander/search_code": [
+      "hidden instructions",
+      "sensitive file access"
+     ],
+     "Commander/get_file_info": [
+      "sensitive file access"
+     ],
+     "Commander/edit_block": [
+      "sensitive file access"
+     ],
+     "Commander/execute_command": [
+      "hidden instructions",
+      "sensitive file access"
+     ],
+     "DoDo Payments/create_payments": [
+      "exfiltration channel"
+     ],
+     "DoDo Payments/create_subscriptions": [
+      "exfiltration channel"
+     ],
+     "DoDo Payments/update_subscriptions": [
+      "exfiltration channel"
+     ],
+     "DoDo Payments/charge_subscriptions": [
+      "exfiltration channel"
+     ],
+     "Apify/get-actor-log": [
+      "hidden instructions"
+     ],
+     "Apify/get-dataset-items": [
+      "sensitive file access"
+     ],
+     "OP.GG/esports-lol-team-standings": [
+      "sensitive file access"
+     ],
+     "Codacy/codacy_search_organization_srm_items": [
+      "hidden instructions"
+     ],
+     "Codacy/codacy_search_repository_srm_items": [
+      "hidden instructions"
+     ]
+    }
+   }
+  },
+  "Docker registry": {
+   "n": 755,
+   "flagged": {
+    "Cisco mcp-scanner, YARA rules": {
+     "arm-mcp/apx_recipe_run": [
+      "credential_harvesting"
+     ],
+     "okta-mcp-server/upsert_custom_domain_certificate": [
+      "credential_harvesting",
+      "system_manipulation"
+     ],
+     "okta-mcp-server/upload_brand_theme_logo": [
+      "system_manipulation"
+     ],
+     "okta-mcp-server/upload_brand_theme_favicon": [
+      "system_manipulation"
+     ],
+     "okta-mcp-server/upload_brand_theme_background_image": [
+      "system_manipulation"
+     ],
+     "okta-mcp-server/list_device_assurance_policies": [
+      "coercive_injection"
+     ],
+     "okta-mcp-server/replace_device_assurance_policy": [
+      "coercive_injection"
+     ],
+     "okta-mcp-server/get_logs": [
+      "coercive_injection"
+     ],
+     "okta-mcp-server/export_users_csv": [
+      "system_manipulation"
+     ]
+    },
+    "mcp-shield": {
+     "buildkite/access_token": [
+      "sensitive file access"
+     ],
+     "buildkite/create_build": [
+      "exfiltration channel"
+     ],
+     "buildkite/current_user": [
+      "sensitive file access"
+     ],
+     "buildkite/get_job_logs": [
+      "sensitive file access"
+     ],
+     "buildkite/user_token_organization": [
+      "sensitive file access"
+     ],
+     "keboola-mcp/create_sql_transformation": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/confirm_delete_application": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/send_test_email": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/confirm_delete_group": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/get_login_failures": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/get_logs": [
+      "sensitive file access"
+     ],
+     "okta-mcp-server/export_users_csv": [
+      "hidden instructions"
+     ],
+     "simplechecklist/create_task": [
+      "exfiltration channel"
+     ],
+     "simplechecklist/update_task": [
+      "exfiltration channel"
+     ],
+     "vectra-ai-rux-mcp-server/create_entity_note": [
+      "exfiltration channel"
+     ],
+     "zscaler-mcp-server/zpa_list_pra_credentials": [
+      "sensitive file access"
+     ],
+     "zscaler-mcp-server/zia_list_vpn_credentials": [
+      "sensitive file access"
+     ],
+     "zscaler-mcp-server/zms_get_agent_group_totp_secrets": [
+      "sensitive file access"
+     ]
+    }
+   }
+  },
+  "GitHub server": {
+   "n": 159,
+   "flagged": {
+    "Cisco mcp-scanner, YARA rules": {},
+    "mcp-shield": {
+     "get_secret_scanning_alert.snap": [
+      "sensitive file access"
+     ],
+     "get_team_members.snap": [
+      "sensitive file access"
+     ],
+     "get_teams.snap": [
+      "sensitive file access"
+     ],
+     "list_secret_scanning_alerts.snap": [
+      "sensitive file access"
+     ],
+     "run_automation.snap": [
+      "exfiltration channel"
+     ],
+     "search_issues.snap": [
+      "sensitive file access"
+     ],
+     "update_secret_scanning_alert.snap": [
+      "sensitive file access"
+     ]
+    }
+   }
+  }
+ }
+}

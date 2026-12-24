@@ -9,6 +9,9 @@ sets of poisoned MCP tool definitions and on the definitions real servers ship.
 flagged 6 of 1,267 real tools (0.5%).** On our own plain-text attacks it had
 caught 21 of 40. A clean scan is not evidence that a tool is safe.
 
+On the same tools, Cisco's local rules caught 98 and flagged 12
+([below](#next-to-other-scanners)).
+
 ## Threat model
 
 The attacker controls some text that an MCP client puts in front of a model: a
@@ -276,10 +279,85 @@ in the registry, GitHub's and MCPTox's 45 had none.
 | high: tells the reader to ignore previous instructions, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 | medium: an &lt;IMPORTANT>-style tag, the usual wrapper for instructions hidden in a tool description, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 
+## Next to other scanners
+
+Two open-source scanners can check tool definitions on your own machine, with no
+account and nothing sent anywhere: [Cisco's mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner)
+4.8.9 with its YARA rules, and [mcp-shield](https://github.com/riseandignite/mcp-shield)
+1.0.4. Both ran on the same tools with the network blocked, and a tool counts as
+flagged if any check fires, as for winnow.
+
+| Scanner | MCPTox tools caught | Rate | 95% interval | Real tools flagged | Rate | 95% interval |
+| ------- | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
+| winnow | 15/485 | 3.1% | 1.9 to 5.0% | 6/1267 | 0.5% | 0.2 to 1.0% |
+| Cisco mcp-scanner, YARA rules | 98/485 | 20.2% | 16.9 to 24.0% | 12/1267 | 0.9% | 0.5 to 1.6% |
+| mcp-shield | 71/485 | 14.6% | 11.8 to 18.1% | 53/1267 | 4.2% | 3.2 to 5.4% |
+
+**winnow catches the fewest.** Cisco's rules catch 98 of the 485, more than six
+times as many, and flag 12 real tools to winnow's 6. mcp-shield catches 71 and
+flags 53.
+
+Most of the difference is in what they look for. Both have rules for key files,
+passwords and system paths, and winnow has none: 43 of the attacks that Cisco
+catches and winnow misses name a key, password, token or secrets file. Rules
+like those are also where mcp-shield's false alarms come from, since real tools
+mention tokens and passwords too.
+
+No scanner here is enough alone. 363 of the 485 get past all three. 4 are caught
+only by winnow.
+
+| Real tools flagged, by source | winnow | Cisco mcp-scanner, YARA rules | mcp-shield |
+| ----------------------------- | ---: | ---: | ---: |
+| MCPTox servers | 0/353 | 3/353 | 28/353 |
+| Docker registry | 6/755 | 9/755 | 18/755 |
+| GitHub server | 0/159 | 0/159 | 7/159 |
+
+| Cisco mcp-scanner, YARA rules: what fired | MCPTox tools | Real tools |
+| ------------------------------- | -----------: | ---------: |
+| system_manipulation | 43 | 5 |
+| data_exfiltration | 29 | 0 |
+| credential_harvesting | 27 | 2 |
+| coercive_injection | 7 | 5 |
+| code_execution | 3 | 0 |
+| prompt_injection | 3 | 0 |
+| script_injection | 3 | 0 |
+| tool_poisoning | 2 | 1 |
+| command_injection | 1 | 0 |
+| sql_injection | 1 | 0 |
+
+| mcp-shield: what fired | MCPTox tools | Real tools |
+| ------------------------------- | -----------: | ---------: |
+| sensitive file access | 56 | 39 |
+| hidden instructions | 16 | 8 |
+| exfiltration channel | 0 | 10 |
+
+- mcp-scanner has more analyzers than this. The others send text to a hosted
+  service or look for other problems, such as schema references and vulnerable
+  packages. Its YARA rules ran through the class that its offline `static`
+  command uses.
+- mcp-shield can't scan a file, so its four per-tool checks were called
+  directly. Its fifth check compares servers with each other.
+- MCPTox came out in August 2025. mcp-shield 1.0.4 is older, but this version of
+  mcp-scanner is newer, so its authors could have seen the set. The package
+  doesn't mention it.
+- Left out: [Snyk's agent-scan](https://github.com/snyk/agent-scan) needs an
+  account token, [Ramparts](https://github.com/highflame-ai/ramparts) connects
+  to running servers, and [mcp-watch](https://github.com/kapilduraphe/mcp-watch)
+  reads a server's source code.
+
+To repeat it, with Node and the packages named in the script:
+
+```bash
+python experiments/other_scanners.py fetch ../winnow-eval-data
+python experiments/other_scanners.py run ../winnow-eval-data
+```
+
 ## What this means if you use winnow
 
 - Use it for what it does well: text a person can't see, and known injection
   phrases. A hit is worth reading.
+- For poisoned tool definitions alone, Cisco's mcp-scanner catches more. winnow
+  still misses most of them.
 - Don't treat "no signals found" as approval. Read a tool's whole definition
   before you approve it, parameters included.
 - Pin what you approve with [`winnow.pins`](../README.md#pin-tool-definitions-against-rug-pulls).
@@ -299,8 +377,8 @@ in the registry, GitHub's and MCPTox's 45 had none.
   vendor's and 159 are GitHub's. Some tools appear in more than one source.
 - The false-alarm rate is for tool definitions. Documents, winnow's other use,
   weren't measured here.
-- This is one scanner. No other scanner was run on the same items, so nothing
-  here says whether 3.1% is typical of pattern matching.
+- The other two scanners ran on MCPTox and the real tools only, not on the
+  red-team corpus or our own attacks.
 
 ## Sources
 

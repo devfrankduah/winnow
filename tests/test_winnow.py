@@ -1570,6 +1570,52 @@ def test_miss_analysis_groups_by_wording_and_matches_the_doc():
         check(f"docs/evaluation.md says {claim!r}", claim in " ".join(doc.split()))
 
 
+def test_other_scanners_doc_matches_the_results():
+    from experiments import external_eval as ext, miss_analysis as misses, other_scanners as others
+    check("a tool in MCPTox's text form becomes a listed tool with its arguments' names",
+          others._from_text("t", "Finds.\nArguments:\n- q: what to find (required)\n- top_k: how many")
+          == {"name": "t", "description": "Finds.\nArguments:\n- q: what to find (required)\n- top_k: how many",
+              "inputSchema": {"type": "object", "properties": {"q": {}, "top_k": {}}}})
+    check("Docker's argument list becomes a schema, and a tool that has one is left alone",
+          others._from_docker({"name": "t", "description": "d",
+                               "arguments": [{"name": "q", "type": "string", "desc": "what"}]})
+          == {"name": "t", "description": "d", "inputSchema": {
+              "type": "object", "properties": {"q": {"type": "string", "description": "what"}}}}
+          and others._from_docker({"name": "t", "inputSchema": {}}) == {"name": "t", "inputSchema": {}})
+
+    def text(*path):
+        with open(os.path.join(ext.ROOT, *path), encoding="utf-8") as f:
+            return f.read()
+    results = json.loads(text("experiments", "other_scanners_results.json"))
+    sizes = {name: s["n"] for name, s in json.loads(text("experiments", "external_results.json"))["sets"].items()}
+    check("the results came from the pinned scanners, on the same number of tools as winnow",
+          results["scanners"] == {k: list(v) for k, v in others.SCANNERS.items()}
+          and all(s["n"] == sizes[name] for name, s in results["sets"].items()))
+    doc = text("docs", "evaluation.md")
+    for table in others.markdown().strip().split("\n\n"):
+        check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
+
+    caught, alarms = {}, {}
+    for scanner, flagged in others.verdicts().items():
+        caught[scanner] = flagged["MCPTox tools"]
+        alarms[scanner] = sum(len(flagged[name]) for name in ext.BENIGN_SETS)
+    winnow, cisco, shield = caught
+    with open(misses.RESULTS, encoding="utf-8") as f:
+        missed = json.load(f)
+    secrets = sum(any("secrets file" in sign for sign in missed[key]["signs"])
+                  for key in caught[cisco] & missed.keys())
+    doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
+    for claim in (f"Cisco's rules catch {len(caught[cisco])} of the 485",
+                  f"flag {alarms[cisco]} real tools to winnow's {alarms[winnow]}",
+                  f"mcp-shield catches {len(caught[shield])} and flags {alarms[shield]}",
+                  f"{secrets} of the attacks that Cisco catches and winnow misses",
+                  f"{485 - len(set().union(*caught.values()))} of the 485 get past all three",
+                  f"{len(caught[winnow] - caught[cisco] - caught[shield])} are caught only by winnow"):
+        check(f"docs/evaluation.md says {claim!r}", claim in doc)
+    check("the README quotes the comparison",
+          f"caught {len(caught[cisco])} and flagged {alarms[cisco]}." in readme)
+
+
 def test_evaluation_doc_and_readme_match_the_results():
     from experiments import external_eval as ext, scanner_rates
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

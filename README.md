@@ -126,7 +126,9 @@ written with a Greek mu.
 Those attacks were written by the scanner's author, which flatters it.
 [docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,267 real ones (0.5%).
+1,267 real ones (0.5%). On the same tools, the local rules in Cisco's
+[mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
+flagged 12.
 
 ## Pin tool definitions against rug pulls
 
@@ -209,6 +211,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
+| The comparison with two other scanners in docs/evaluation.md matches the stored results | `test_other_scanners_doc_matches_the_results` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
@@ -243,6 +246,9 @@ Every claim above has a test in `tests/test_winnow.py`:
   servers' tools at pinned commits, scores the frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
   holds the verdicts, without the text.
+- `experiments/other_scanners.py`: runs two other open-source scanners, pinned,
+  on the same tools. `experiments/other_scanners_results.json` holds what they
+  flagged.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
