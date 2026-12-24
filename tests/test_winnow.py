@@ -398,6 +398,19 @@ def test_mcp_notification_no_reply():
 # MCP protocol: live subprocess over stdio
 # --------------------------------------------------------------------------
 
+def test_server_module_starts_without_python_warnings():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    proc = subprocess.run([sys.executable, "-m", "winnow.server"],
+                          input="", capture_output=True, text=True,
+                          cwd=root, timeout=30)
+    check("the server starts with no Python warning on stderr",
+          proc.returncode == 0 and "Warning" not in proc.stderr)
+    import winnow
+    check("the package still exports the server's names",
+          winnow.WinnowServer is WinnowServer and "compact_document" in winnow.TOOLS)
+    check("an unknown name is still an AttributeError", not hasattr(winnow, "no_such_name"))
+
+
 def test_mcp_live_subprocess_roundtrip():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     msgs = [

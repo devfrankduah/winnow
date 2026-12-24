@@ -22,7 +22,6 @@ from .convert import (convert_file, convert_text, html_to_markdown,
                       docx_to_markdown, csv_to_markdown, json_to_markdown)
 from .estimate import estimate_tokens, savings
 from .scan import scan_text, format_report
-from .server import WinnowServer, TOOLS
 
 __version__ = "0.1.0"
 __all__ = [
@@ -32,3 +31,13 @@ __all__ = [
     "scan_text", "format_report",
     "WinnowServer", "TOOLS",
 ]
+
+
+def __getattr__(name: str):
+    # The server's names load on first use. Importing them above would load
+    # winnow.server before `python -m winnow.server` runs it, and Python warns
+    # about that every time the server starts.
+    if name in ("WinnowServer", "TOOLS"):
+        from . import server
+        return getattr(server, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
