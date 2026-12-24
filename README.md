@@ -40,22 +40,31 @@ Winnow: [winnow] WARNING: possible prompt injection in this document.
 ## Try it without a client
 
 Winnow needs Python 3.11 or newer and nothing else. Check with
-`python3 --version`: the `python3` that comes with Apple's developer tools is
-3.9. The virtual environment makes `python` mean the Python you created it with.
+`python3 --version`. The `python3` that comes with Apple's developer tools is
+3.9; get a newer one from [python.org](https://www.python.org/downloads/) or
+with `brew install python`, then open a new terminal. On Debian and Ubuntu you
+also need the `python3-venv` package.
 
 ```bash
 git clone https://github.com/devfrankduah/winnow.git
 cd winnow
 python3 -m venv .venv
-source .venv/bin/activate             # on Windows: .venv\Scripts\activate
-
-python -m winnow.demo                 # a built-in HTML page with a hidden injection
-python -m winnow.demo path/to/file    # your own document
-python tests/test_winnow.py           # the test suite (pytest works too)
+source .venv/bin/activate
+python -m winnow.demo
 ```
 
-The built-in demo shows the conversion, the token estimate, and the scanner
-catching an instruction hidden in an HTML comment.
+On Windows, use `py` instead of `python3`, and `.venv\Scripts\activate`
+instead of the `source` line. Once the virtual environment is active, `python`
+means the Python you created it with.
+
+The demo converts a built-in HTML page and shows the token estimate and the
+scanner catching an instruction hidden in an HTML comment. To run it on a
+document of your own, or to run the tests:
+
+```bash
+python -m winnow.demo path/to/file
+python tests/test_winnow.py
+```
 
 ## Connect it to Claude
 
@@ -116,12 +125,18 @@ as canonical JSON) and checks later listings against it:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins.json
-python -m winnow.pins check tools.json --pins pins.json   # exit 1 if anything needs approval
-python -m winnow.pins approve tools.json --pins pins.json --tool lookup   # after reading the change
+python -m winnow.pins check tools.json --pins pins.json
 ```
 
-`tools.json` is a saved `tools/list` response (or `-` for stdin). check
-lists each changed tool with the fields that changed and a scan of its new
+`tools.json` is a saved `tools/list` response (or `-` for stdin). `check` exits
+with 1 if anything needs approval. After reading a change, approve that one
+tool by name:
+
+```bash
+python -m winnow.pins approve tools.json --pins pins.json --tool lookup
+```
+
+`check` lists each changed tool with the fields that changed and a scan of its new
 version, each new tool (saying so when its name looks like an approved
 tool's), and each removed one. On the measurement above it catches all 40
 rug pulls and treats re-serialized definitions as unchanged. Every honest
