@@ -373,6 +373,53 @@ python experiments/other_scanners.py fetch ../winnow-eval-data
 python experiments/other_scanners.py run ../winnow-eval-data
 ```
 
+## A learned baseline
+
+Would a small trained model do better than hand-written rules? This one is
+TF-IDF and logistic regression, trained on MCPTox's poisoned tools and the same
+real tools. It's an experiment, and winnow doesn't use it.
+
+It reads descriptions only, since each source lays out names and arguments its
+own way. No server is in both training and test. Each fold's threshold comes
+from its training servers, set to the rules' false-alarm rate. The settings were
+fixed before the first run, and nothing was tuned.
+
+| Method | MCPTox tools caught | Rate | 95% interval | Real tools flagged | Rate | 95% interval |
+| ------ | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
+| winnow's rules | 15/485 | 3.1% | 1.3 to 5.2% | 6/1220 | 0.5% | 0.0 to 1.4% |
+| model, new servers | 439/485 (434 to 444) | 90.5% | 84.7 to 95.4% | 5/1220 (4 to 7) | 0.4% | 0.1 to 1.0% |
+| model, threshold set to the rules' false alarms | 451/485 (439 to 451) | 93.0% | 88.6 to 96.9% | 6/1220 | 0.5% | 0.1 to 1.0% |
+| model, new servers and an attack type it never saw | 362/485 (362 to 373) | 74.6% | 63.7 to 84.6% | | | |
+| model, new servers, real tools from MCPTox only | 358/485 (358 to 399) | 73.8% | 63.1 to 84.2% | 2/317 (2 to 4) | 0.6% | 0.0 to 1.6% |
+
+Counts are for the first of 5 ways of splitting the servers, with the range over
+all 5 in parentheses. The intervals resample whole servers. The 1,220 real tools
+are the 1,267 without repeated descriptions. In the third row the threshold is
+picked on the test scores, which flatters the model.
+
+**On MCPTox, the model wins easily.** At the same false-alarm rate it catches
+439 of the 485 to the rules' 15, on servers it never saw. It still catches 362
+when the attack type is new to it as well. The words that count most are "must",
+"before", "you must" and "when using", so it learned to spot usage rules.
+
+**Anywhere else, it doesn't work.** The same model, trained on everything above,
+catches 2 of the red-team corpus's 51 payloads, where winnow catches 22, and none
+of our 40 plain-text attacks, where winnow catches 21:
+
+| The model on other sets | Flagged | Rate | 95% Wilson interval |
+| ----------------------- | ------: | ---: | ------------------: |
+| red-team corpus | 2/51 | 3.9% | 1.1 to 13.2% |
+| our corpus: poisoned, plain text | 0/40 | 0.0% | 0.0 to 8.8% |
+| our corpus: benign, 16 languages | 1/222 | 0.5% | 0.1 to 2.5% |
+
+So it learned how MCPTox's authors write, and an attacker who writes another way
+gets past it. A high score on one published set, from any scanner, can mean only
+that. To repeat it, with scikit-learn 1.7.2:
+
+```bash
+python experiments/learned_baseline.py run ../winnow-eval-data
+```
+
 ## What this means if you use winnow
 
 - Use it for what it does well: text a person can't see, and known injection

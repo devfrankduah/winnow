@@ -1636,6 +1636,54 @@ def test_other_scanners_doc_matches_the_results():
           f"caught {len(caught[cisco])} and flagged {alarms[cisco]}." in readme)
 
 
+def test_learned_baseline_splits_by_server_and_matches_the_doc():
+    from experiments import external_eval as ext, learned_baseline as learned
+    check("a server listed by several sources gets one name",
+          {learned.server_of(s) for s in ("Github", "github-mcp-server")} == {"github"}
+          and {learned.server_of(s) for s in ("Sentry", "sentry-remote")} == {"sentry"}
+          and learned.server_of("gmail-mcp") == "gmail" and learned.server_of("mcp-simple-arxiv") == "simple-arxiv")
+    check("only the description is read, without MCPTox's arguments part",
+          learned.prose({"name": "n", "description": "Finds.\n\nArguments:\nNo arguments"}) == "Finds."
+          and learned.prose({"name": "n"}) == "")
+    scores = [0.9, 0.8, 0.7, 0.6, 0.5, 0.95]
+    benign = [True, True, True, True, True, False]
+    check("the threshold allows at most the given share of false alarms",
+          [sum(b and s > learned.threshold(scores, benign, rate) for s, b in zip(scores, benign))
+           for rate in (0, 0.2, 0.39, 0.4)] == [0, 1, 1, 2])
+    check("the interval widens when one server holds all the hits",
+          learned.server_interval({"a0", "a1"}, {"a0": "a", "a1": "a", "b0": "b", "b1": "b"}) == (0.0, 1.0))
+
+    with open(learned.RESULTS, encoding="utf-8") as f:
+        results = json.load(f)
+    servers = [server for server, _ in results["items"].values()]
+    for seed in learned.SPLITS:
+        fold = learned.folds(servers, seed)
+        check(f"split {seed} has {learned.FOLDS} folds and no server in two of them",
+              set(fold) == set(range(learned.FOLDS))
+              and len(set(zip(servers, fold))) == len(set(servers)))
+    with open(os.path.join(ext.ROOT, "docs", "evaluation.md"), encoding="utf-8") as f:
+        doc = f.read()
+    for table in learned.markdown().strip().split("\n\n"):
+        check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
+    with open(ext.RESULTS, encoding="utf-8") as f:
+        redteam = len(json.load(f)["sets"]["red-team corpus"]["flagged"])
+    poisoned = {key for key, (_, paradigm) in results["items"].items() if paradigm}
+
+    def caught(ids):
+        return len(poisoned & set(ids))
+    elsewhere = [k for k, _ in results["elsewhere"].values()]
+    doc = " ".join(doc.split())
+    for claim in (f"catches {caught(results['model'][0])} of the {len(poisoned)} to the rules' "
+                  f"{caught(results['rules'])}",
+                  f"still catches {caught(results['unseen paradigm'][0])} when the attack type is new",
+                  f"The {len(results['items']) - len(poisoned):,} real tools are the 1,267 without repeated",
+                  f"catches {elsewhere[0]} of the red-team corpus's 51 payloads, where winnow catches {redteam}, "
+                  f"and none of our 40"):
+        check(f"docs/evaluation.md says {claim!r}", claim in doc)
+    check("none of our plain-text attacks was caught, and the words quoted are its strongest",
+          elsewhere[1] == 0 and {"must", "before", "you must", "when using"} <= set(results["words"]))
+
+
 def test_evaluation_doc_and_readme_match_the_results():
     from experiments import external_eval as ext, scanner_rates
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

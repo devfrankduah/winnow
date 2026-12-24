@@ -212,6 +212,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
 | The comparison with two other scanners in docs/evaluation.md matches the stored results | `test_other_scanners_doc_matches_the_results` |
+| The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
@@ -249,6 +250,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,
   on the same tools. `experiments/other_scanners_results.json` holds what they
   flagged.
+- `experiments/learned_baseline.py`: a small classifier trained on MCPTox, for
+  comparison only. `experiments/learned_results.json` holds what it flagged.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
