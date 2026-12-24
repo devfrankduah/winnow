@@ -409,6 +409,12 @@ def test_server_module_starts_without_python_warnings():
     check("the package still exports the server's names",
           winnow.WinnowServer is WinnowServer and "compact_document" in winnow.TOOLS)
     check("an unknown name is still an AttributeError", not hasattr(winnow, "no_such_name"))
+    # In a new process: this file has already imported winnow.server.
+    proc = subprocess.run([sys.executable, "-c",
+                           "import winnow; assert {'server', 'TOOLS'} <= set(dir(winnow)); "
+                           "winnow.server.WinnowServer()"],
+                          capture_output=True, text=True, cwd=root, timeout=30)
+    check("import winnow is enough to reach winnow.server", proc.returncode == 0)
 
 
 def test_example_client_config_starts_the_server_from_any_folder():

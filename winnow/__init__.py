@@ -37,7 +37,13 @@ def __getattr__(name: str):
     # The server's names load on first use. Importing them above would load
     # winnow.server before `python -m winnow.server` runs it, and Python warns
     # about that every time the server starts.
-    if name in ("WinnowServer", "TOOLS"):
-        from . import server
-        return getattr(server, name)
+    if name in ("server", "WinnowServer", "TOOLS"):
+        # `from . import server` would look the name up here again, and recurse
+        from importlib import import_module
+        server = import_module(".server", __name__)
+        return server if name == "server" else getattr(server, name)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted({*globals(), *__all__, "server"})
