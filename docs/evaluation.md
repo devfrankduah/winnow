@@ -355,7 +355,9 @@ only by winnow.
 - mcp-shield can't scan a file, so its four per-tool checks were called
   directly. Its fifth runs only with two or more servers, and flags a
   description that names another one or a product such as GitHub or Slack. The
-  product names alone would add 4 real tools and 1 attack.
+  product names alone would add 4 real tools and 1 attack. That's if each server
+  is configured under its name in lowercase. The check that skips a server's own
+  name is case-sensitive, so "Github" would add more false alarms.
 - MCPTox came out in August 2025. mcp-shield 1.0.4 is older, but this version of
   mcp-scanner is newer, so its authors could have seen the set. The package
   doesn't mention it.
