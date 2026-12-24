@@ -1,7 +1,8 @@
 name: winnow-ci
 
-# Runs the test suite on every push to main and on every pull request, on the
-# oldest and newest Python winnow supports (requires-python = ">=3.11").
+# Runs the test suite on every push to main and on every pull request, across
+# the full range of Python versions winnow claims to support
+# (requires-python = ">=3.11").
 # winnow is pure standard library, so the only thing CI needs to install is
 # the test runner.
 
@@ -19,10 +20,7 @@ jobs:
     strategy:
       fail-fast: false        # one Python version failing must not hide the others
       matrix:
-        # Only the two ends of the range while the repo is private, to save
-        # Actions minutes. Restore "3.11", "3.12", "3.13", "3.14", "3.15" if it
-        # goes public.
-        python-version: ["3.11", "3.15"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

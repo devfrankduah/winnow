@@ -237,7 +237,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `claude_desktop_config.example.json`: the client config shown above.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 - `pyproject.toml`: the package metadata (no dependencies).
-  `.github/workflows/ci.yml`: the tests on Python 3.11 and 3.15.
+  `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15.
   `LICENSE`: MIT.
 
 ## Limitations
