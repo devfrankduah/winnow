@@ -53,9 +53,10 @@ source .venv/bin/activate
 python -m winnow.demo
 ```
 
-On Windows, use `py` instead of `python3`, and `.venv\Scripts\activate`
-instead of the `source` line. Once the virtual environment is active, `python`
-means the Python you created it with.
+On Windows, use Command Prompt, with `py` instead of `python3` and
+`.venv\Scripts\activate` instead of the `source` line. (PowerShell blocks that
+script by default.) Once the virtual environment is active, `python` means the
+Python you created it with.
 
 The demo converts a built-in HTML page and shows the token estimate and the
 scanner catching an instruction hidden in an HTML comment. To run it on a
