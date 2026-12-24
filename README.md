@@ -66,14 +66,18 @@ Add Winnow to your MCP client's config (there's a copy in
 {
   "mcpServers": {
     "winnow": {
-      "command": "python3",
+      "command": "/absolute/path/to/winnow/.venv/bin/python",
       "args": ["-m", "winnow.server"],
-      "cwd": "/absolute/path/to/winnow"
+      "env": {"PYTHONPATH": "/absolute/path/to/winnow"}
     }
   }
 }
 ```
 
+Replace `/absolute/path/to/winnow` with the folder you cloned. `command` is the
+Python in the virtual environment from the last step (on Windows,
+`.venv\\Scripts\\python.exe`, with doubled backslashes because it's JSON). The
+paths are absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2025-06-18
 and 2024-11-05.
 
@@ -164,6 +168,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
 | The demo runs with no arguments | `test_demo_smoke_subprocess` |
+| The client config above starts the server from any folder, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
 | Lookalike letters are caught: a word that mixes scripts is flagged, even with invisible characters inside it, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons, with lookalikes of m and I read as m and I (TR39 reads them as "rn" and "l") | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
 | Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |

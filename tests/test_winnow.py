@@ -411,6 +411,25 @@ def test_server_module_starts_without_python_warnings():
     check("an unknown name is still an AttributeError", not hasattr(winnow, "no_such_name"))
 
 
+def test_example_client_config_starts_the_server_from_any_folder():
+    # A client may ignore a "cwd" key and start servers in a folder of its own.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "claude_desktop_config.example.json"), encoding="utf-8") as f:
+        example = f.read()
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        check("the README shows the example config as it is", example.strip() in f.read())
+    server = json.loads(example)["mcpServers"]["winnow"]
+    env = {k: v.replace("/absolute/path/to/winnow", root) for k, v in server.get("env", {}).items()}
+    hello = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                        "params": {"protocolVersion": "2025-06-18"}}) + "\n"
+    with tempfile.TemporaryDirectory() as elsewhere:
+        proc = subprocess.run([sys.executable, *server["args"]], input=hello,
+                              capture_output=True, text=True, cwd=elsewhere,
+                              env={**os.environ, **env}, timeout=30)
+    check("the example config starts winnow from an unrelated folder",
+          proc.returncode == 0 and '"name": "winnow"' in proc.stdout)
+
+
 def test_mcp_live_subprocess_roundtrip():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     msgs = [
