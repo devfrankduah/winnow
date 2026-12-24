@@ -244,6 +244,10 @@ Every claim above has a test in `tests/test_winnow.py`:
   script gets past it, and a Greek letter written against Latin ones, as in
   "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
   zero-width check ([measured](docs/scanner-rates.md)).
+- **It can open any file you can.** `compact_document` and `scan_for_injection`
+  read whatever path the model gives them, with your permissions and no
+  allowed-folder setting. If your client asks before each tool call, check the
+  path.
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 
