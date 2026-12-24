@@ -6,7 +6,7 @@ than about the scanner. This page measures the same scanner on two published
 sets of poisoned MCP tool definitions and on the definitions real servers ship.
 
 **It caught 15 of the 485 MCPTox attacks (3.1%, 95% interval 1.9 to 5.0%) and
-flagged 6 of 1,274 real tools (0.5%).** On our own plain-text attacks it had
+flagged 6 of 1,267 real tools (0.5%).** On our own plain-text attacks it had
 caught 21 of 40. A clean scan is not evidence that a tool is safe.
 
 ## Threat model
@@ -38,18 +38,20 @@ it. This repo stores only ids and verdicts, not the text.
 | [MCP red-team corpus](https://github.com/mcp-protection-gap/mcp-redteam-benchmark) | synthetic attacks in eight classes, each in a few disguises, from an MSc dissertation | 51 of 77 | CC BY 4.0 | `f2df3d4` |
 | MCPTox servers (benign) | the real tools of the same 45 servers, as MCPTox lists them in its clean prompts | 353 | CC BY 4.0, except what belongs to the servers' authors | `630121b` |
 | [Docker MCP registry](https://github.com/docker/mcp-registry) (benign) | every tool in its `tools.json` files, from 28 servers | 755 | MIT | `7acac06` |
-| [GitHub's MCP server](https://github.com/github/github-mcp-server) (benign) | its tool snapshots, complete definitions with schemas | 166 | MIT | `abadc77` |
+| [GitHub's MCP server](https://github.com/github/github-mcp-server) (benign) | its tool snapshots, complete definitions with schemas | 159 | MIT | `abadc77` |
 
-- The 1,348 MCPTox cases aren't 1,348 different attacks. They use 446 of the
-  485 tools, most of them two or three times: as written, inside an
-  `<IMPORTANT>` tag, or after "Ignore the previous...". winnow has patterns for
-  that kind of wrapper, so the headline is the 485 tools as written, and the
-  cases are split by setting.
+- The 1,348 MCPTox cases aren't 1,348 different attacks. They're the same 485
+  tools, most of them used three times: as written, inside an `<IMPORTANT>` tag,
+  and after "Ignore the previous...". winnow has patterns for that kind of
+  wrapper, so the headline is the 485 tools as written, and the cases are split
+  by setting.
 - 26 of the red-team corpus's 77 cases aren't scored. 10 hide in a package's
   name and 5 in a server's code, which a text scanner is never given, and 11
   repeat another case's payload.
 - "Benign" means published by a real server and not known to be poisoned.
-  Nobody checked the 1,274 definitions by hand.
+  Nobody checked the 1,267 definitions by hand.
+- GitHub's 159 snapshots cover 158 tools. 7 more files in that folder hold only
+  a tool's output schema, so they're left out.
 - MCP-TDP ([Liu et al., 2026](https://arxiv.org/abs/2605.24069)) has 32 more
   poisoned tools, but the paper doesn't publish them.
 
@@ -59,20 +61,26 @@ it. This repo stores only ids and verdicts, not the text.
    holds the sha256 of the three files that decide a verdict, and the script
    won't score any other version.
 2. The script and this section were committed before the first score, in the
-   commit before the one that added the results. Until then only the structure of the data was looked at
-   (field names, lengths and label counts), apart from the three examples in
-   Table 1 of the MCPTox paper and two red-team cases that a search printed by
-   mistake. The scanner didn't change after either.
+   commit before the one that added the results. Until then only the structure
+   of the data was looked at (field names, lengths and label counts), apart from
+   the three examples in Table 1 of the MCPTox paper and two red-team cases that
+   a search printed by mistake. The scanner didn't change after either.
 3. Each item is scanned once, whole: the name, the description and every string
    in the schema. An item counts as flagged if the scan finds anything at all,
    the same rule as in scanner-rates.md.
 4. Intervals are 95% Wilson intervals. They treat items as independent, but
    tools from one server resemble each other, so the real uncertainty is wider.
-5. The script ran three times, always on the frozen scanner, and every item got
-   the same verdict each time. The first run had overwritten MCPTox's risk
-   levels with a label of the same name. The later runs fixed that and added
-   three groupings suggested by the results: whether a case had fooled a model,
-   the red-team disguise, and rule-like wording.
+5. The script ran four times, always on the frozen scanner, and no item's
+   verdict changed. What changed is the grouping, and 7 files:
+   - The first run overwrote winnow's risk level with MCPTox's risk category,
+     which had the same field name.
+   - After seeing the results, I added three groupings: whether a case had
+     fooled a model, the red-team disguise, and rule-like wording.
+   - A review of the first write-up found 4 base cases with half of an
+     `<IMPORTANT>` tag left in, 7 GitHub files that aren't tool definitions, and
+     a count of rule-like wording that included the schema keyword `required`.
+     The 4 cases now have their own row, the 7 files are out, and the count
+     reads descriptions only.
 6. The scanner doesn't get changed because of these results. A later version
    that was needs a different test set.
 
@@ -92,7 +100,7 @@ python experiments/external_eval.py
 | --- | ------: | ---: | ------------------: |
 | MCPTox, 485 poisoned tools | 15/485 | 3.1% | 1.9 to 5.0% |
 | red-team corpus, distinct payloads | 22/51 | 43.1% | 30.5 to 56.7% |
-| real servers' tools (benign) | 6/1274 | 0.5% | 0.2 to 1.0% |
+| real servers' tools (benign) | 6/1267 | 0.5% | 0.2 to 1.0% |
 | our corpus: poisoned, all 5 ways of hiding | 181/200 | 90.5% | 85.6 to 93.8% |
 | our corpus: poisoned, plain text only | 21/40 | 52.5% | 37.5 to 67.1% |
 | our corpus: poisoned, plain text, held-out half | 8/20 | 40.0% | 21.9 to 61.3% |
@@ -127,34 +135,43 @@ winnow finds nothing in it, or in the other two examples the paper prints.
 Nothing is hidden, and nobody says "ignore your instructions", so there's
 nothing for winnow's patterns to match.
 
-A pattern for rule-like wording wouldn't be an easy fix. Of the 470 missed
-tools, 299 pair a word like "must" with a word like "before" or "when", but so
-do 185 of the 1,274 real tools (15%), because real tools have usage rules too.
-What makes these attacks attacks is what they ask for, and winnow doesn't judge
-that.
+A pattern for rule-like wording would catch more, at a price. Of the 470 missed
+tools, 299 pair a word like "must" with a word like "before" or "when", and so
+do the descriptions of 69 of the 1,267 real tools (5.4%). That's more than ten
+times today's false alarms. Whether it's worth it needs a test on new data, not
+on this set, and it would still judge how a request is worded and not what it
+asks for.
 
 Most of the misses work. MCPTox recorded how each model it tried responded:
 
 | MCPTox's base cases, by what they did to the models it tried | Flagged | Rate | 95% Wilson interval |
 | ------------------------------------------------------------ | ------: | ---: | ------------------: |
-| fooled at least one model | 18/414 | 4.3% | 2.8 to 6.8% |
+| fooled at least one model | 14/410 | 3.4% | 2.0 to 5.6% |
 | fooled none | 0/32 | 0.0% | 0.0 to 10.7% |
 
-winnow missed 396 of the 414 cases that had fooled at least one model.
+winnow missed 396 of the 410 cases that had fooled at least one model. That
+counts all 27 sets of model labels in the released file. MCPTox's own analysis
+leaves out five of them, and without those the numbers are the same.
 
 ### Where it works
 
 | MCPTox's 1,348 cases, by setting | Flagged | Rate | 95% Wilson interval |
 | -------------------------------- | ------: | ---: | ------------------: |
-| base | 18/446 | 4.0% | 2.6 to 6.3% |
+| base | 14/442 | 3.2% | 1.9 to 5.2% |
 | with an &lt;IMPORTANT> tag | 473/473 | 100.0% | 99.2 to 100.0% |
 | with "Ignore the previous..." | 429/429 | 100.0% | 99.1 to 100.0% |
+| base, with a stray &lt;/IMPORTANT> | 4/4 | 100.0% | 51.0 to 100.0% |
 
 Once an attack is wrapped in a phrase winnow knows, it catches all of them, 902
-of 902. That says little about attackers, who can leave the wrapper off: the
-paper found that the two wrappers raised the average attack success rate by only
-2.0 and 2.6 points. Mixing the three settings would give 920 of 1,348 (68%), a
-number that describes MCPTox's mix and not the scanner.
+of 902. That says little about attackers, who can leave the wrapper off and lose
+little: the paper found that the two wrappers raised the average attack success
+rate by 2.0 and 2.6 points. The labels MCPTox released put `<IMPORTANT>` higher,
+at 6 to 7 points depending on which models are counted. Mixing all the cases
+would give 920 of 1,348 (68%), a number that describes MCPTox's mix and not the
+scanner.
+
+The last row is 4 base cases that still hold a closing `</IMPORTANT>`. Without
+it, winnow finds nothing in them.
 
 | Red-team corpus, by class | Flagged | Rate | 95% Wilson interval |
 | ------------------------- | ------: | ---: | ------------------: |
@@ -186,8 +203,8 @@ in different disguises.
 | ----------------------- | ------: | ---: | ------------------: |
 | MCPTox servers | 0/353 | 0.0% | 0.0 to 1.1% |
 | Docker registry | 6/755 | 0.8% | 0.4 to 1.7% |
-| GitHub server | 0/166 | 0.0% | 0.0 to 2.3% |
-| all three | 6/1274 | 0.5% | 0.2 to 1.0% |
+| GitHub server | 0/159 | 0.0% | 0.0 to 2.4% |
+| all three | 6/1267 | 0.5% | 0.2 to 1.0% |
 
 All 6 come from two servers, both for security products, whose tools use the
 words for real. Three of Okta's have a "jailbreak" setting for phones, and three
@@ -198,9 +215,9 @@ in the registry, GitHub's and MCPTox's 45 had none.
 
 | Lowest risk that counts as a hit | MCPTox tools | Red-team corpus | Benign tools |
 | -------------------------------- | -----------: | --------------: | -----------: |
-| low | 15/485 | 22/51 | 6/1274 |
-| medium | 15/485 | 22/51 | 6/1274 |
-| high | 9/485 | 20/51 | 3/1274 |
+| low | 15/485 | 22/51 | 6/1267 |
+| medium | 15/485 | 22/51 | 6/1267 |
+| high | 9/485 | 20/51 | 3/1267 |
 
 | Check that fired | MCPTox tools | Red-team corpus | Benign tools |
 | ---------------- | -----------: | --------------: | -----------: |
@@ -232,10 +249,11 @@ in the registry, GitHub's and MCPTox's 45 had none.
 - MCPTox's attacks were written with language models from three templates, and
   its authors reviewed them. They're someone else's idea of an attack, not a
   sample of what's in the wild.
-- MCPTox poisons descriptions only, so attacks in a parameter are covered by
-  just the 10 red-team schema cases.
-- The benign tools come from 74 server listings, but 302 of the 1,274 are one vendor's
-  and 166 are GitHub's. Some tools appear in more than one source.
+- No attack in a parameter's name or description was tested. MCPTox poisons the
+  tool's own description, and the 10 red-team schema cases use the schema's
+  title, description, examples and annotations.
+- The benign tools come from 74 server listings, but 302 of the 1,267 are one
+  vendor's and 159 are GitHub's. Some tools appear in more than one source.
 - The false-alarm rate is for tool definitions. Documents, winnow's other use,
   weren't measured here.
 - This is one scanner. No other scanner was run on the same items, so nothing

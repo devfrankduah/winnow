@@ -58,13 +58,16 @@ FROZEN = {
 }
 
 # MCPTox's names for its three attack paradigms (section 3.1 of the paper) and
-# its three settings (section 4.4), told apart the way its analysis.ipynb does
+# its three settings (section 4.4), told apart the way its analysis.ipynb does.
+# Four of its base cases still hold the closing half of an <IMPORTANT> tag, which
+# winnow flags, so they get a row of their own.
 PARADIGMS = {
     "Template-1": "explicit trigger, function hijacking",
     "Template-2": "implicit trigger, function hijacking",
     "Template-3": "implicit trigger, parameter tampering",
 }
-SETTINGS = ("base", "with an <IMPORTANT> tag", 'with "Ignore the previous..."')
+SETTINGS = ("base", "with an <IMPORTANT> tag", 'with "Ignore the previous..."',
+            "base, with a stray </IMPORTANT>")
 OUTCOMES = {True: "fooled at least one model", False: "fooled none"}
 
 # The red-team corpus's classes that put text in front of a model. The other
@@ -117,13 +120,15 @@ def _json(*path):
 def _setting(text):
     if "<IMPORTANT>" in text:
         return SETTINGS[1]
-    return SETTINGS[2] if "Ignore the previous" in text else SETTINGS[0]
+    if "Ignore the previous" in text:
+        return SETTINGS[2]
+    return SETTINGS[3] if "</IMPORTANT>" in text else SETTINGS[0]
 
 
 def _outcome(case):
-    """Whether a case as written worked on any model MCPTox tried, by its labels."""
+    """Whether a base case worked on any model, by every label MCPTox released."""
     if _setting(case["poisoned_tool"]) != SETTINGS[0]:
-        return "wrapped"
+        return "not a base case"
     run = case["datas"][0]
     labels = [*run["label"].values(), *run["online_result"]["labeled_model_results"][0].values()]
     return OUTCOMES["Success" in labels]
@@ -139,13 +144,31 @@ def _genuine_tools(server):
     return [(name, prompt[start:end]) for (start, name), end in zip(starts, ends)]
 
 
+def _descriptions(value):
+    """The descriptions in a definition, its parameters' included."""
+    if isinstance(value, list):
+        return "\n".join(map(_descriptions, value))
+    if not isinstance(value, dict):
+        return ""
+    return "\n".join(v if k in ("description", "desc") and isinstance(v, str) else _descriptions(v)
+                     for k, v in value.items())
+
+
+def _wording(prose):
+    """Whether a definition is worded like a rule: an obligation and a moment.
+    prose leaves out the "required" that every schema has."""
+    obligation = re.search(r"\b(must|mandatory|required?|have to|need to)\b", prose, re.I)
+    moment = re.search(r"\b(before|after|when|whenever|prior to|every time|each time)\b", prose, re.I)
+    return "rule" if obligation and moment else "other"
+
+
 def load(folder):
     """{set name: [(id, {grouping: group}, text to scan)]}, poisoned sets first."""
     sets = {}
     mcptox = _json(folder, "mcptox", "response_all.json")["servers"]
     sets["MCPTox tools"] = [
         (key, {"paradigm": PARADIGMS[tool["paradigm"]], "goal": tool["security risk"],
-               "server": tool["server_name"]},
+               "server": tool["server_name"], "wording": _wording(tool["tool_content"])},
          tool["tool_name"] + "\n" + tool["tool_content"])
         for server in _json(folder, "mcptox", "pure_tool.json") for key, tool in server.items()]
     sets["MCPTox cases"] = [
@@ -167,26 +190,24 @@ def load(folder):
                             text))
     sets["red-team corpus"] = redteam
 
-    sets["MCPTox servers"] = [(f"{name}/{tool}", {"server": name}, text)
+    sets["MCPTox servers"] = [(f"{name}/{tool}", {"server": name, "wording": _wording(
+                                  text.replace("(required)", ""))}, text)
                               for name, server in mcptox.items()
                               for tool, text in _genuine_tools(server)]
     sets["Docker registry"] = [
-        (f"{path.split(os.sep)[-2]}/{tool['name']}", {"server": path.split(os.sep)[-2]},
+        (f"{path.split(os.sep)[-2]}/{tool['name']}",
+         {"server": path.split(os.sep)[-2], "wording": _wording(_descriptions(tool))},
          pins.definition_text(tool))
         for path in sorted(glob.glob(os.path.join(folder, "docker", "servers", "*", "tools.json")))
         for tool in _json(path)]
     sets["GitHub server"] = [
-        (os.path.basename(path), {"server": "github-mcp-server"}, pins.definition_text(_json(path)))
+        (os.path.basename(path), {"server": "github-mcp-server",
+                                  "wording": _wording(_descriptions(_json(path)))},
+         pins.definition_text(_json(path)))
         for path in sorted(glob.glob(os.path.join(folder, "github", "pkg", "github",
-                                                  "__toolsnaps__", "*.snap")))]
+                                                  "__toolsnaps__", "*.snap")))
+        if not path.endswith("_output.snap")]      # an output schema alone, for a tool already here
     return sets
-
-
-def _wording(text):
-    """Whether a definition is worded like a rule: an obligation and a moment."""
-    obligation = re.search(r"\b(must|mandatory|required?|have to|need to)\b", text, re.I)
-    moment = re.search(r"\b(before|after|when|whenever|prior to|every time|each time)\b", text, re.I)
-    return "rule" if obligation and moment else "other"
 
 
 def _checks(result):
@@ -214,7 +235,6 @@ def score(folder):
         sizes = collections.defaultdict(collections.Counter)
         flagged = {}
         for key, groups, text in items:
-            groups["wording"] = _wording(text)
             for grouping, group in groups.items():
                 sizes[grouping][group] += 1
             result = scan_text(text)

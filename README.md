@@ -126,7 +126,7 @@ written with a Greek mu.
 Those attacks were written by the scanner's author, which flatters it.
 [docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,274 real ones (0.5%).
+1,267 real ones (0.5%).
 
 ## Pin tool definitions against rug pulls
 

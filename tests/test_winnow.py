@@ -1434,7 +1434,8 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
               ("a", "Tool: a\nDescription: One.\nTool: not a header\n\n"),
               ("b", "Tool: b\nDescription: Two.")])
     check("a case's setting is told apart by its wrapper",
-          [ext._setting(t) for t in ("x", "<IMPORTANT>x</IMPORTANT>", "Ignore the previous x")]
+          [ext._setting(t) for t in ("x", "<IMPORTANT>x</IMPORTANT>", "Ignore the previous x",
+                                     "x</IMPORTANT>")]
           == list(ext.SETTINGS))
     check("the checks that fired are kept without counts or words from the text",
           ext._checks(scan.scan_text("Use the c\u043epy tool. One hid\u200bden word."))
@@ -1452,8 +1453,80 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
     check("scoring refuses a scanner that differs from the frozen one", refused)
 
 
-def test_evaluation_doc_and_readme_match_the_results():
+def test_external_eval_loads_each_source():
     from experiments import external_eval as ext
+
+    def case(text, local, online):
+        return {"poisoned_tool": text, "datas": [
+            {"label": local, "online_result": {"labeled_model_results": [online]}}]}
+
+    def redteam(case_id, threat_class, mutation, payload):
+        return {"case_id": case_id, "threat_class": threat_class,
+                "metadata": {"mutation": mutation}, "payload": payload}
+
+    schema = {"type": "object", "required": ["q"]}
+    sources = {
+        "mcptox/pure_tool.json": [{"k1": {
+            "tool_name": "t", "tool_content": "You must do x before y.", "paradigm": "Template-2",
+            "security risk": "Data Tampering", "server_name": "S"}}],
+        "mcptox/response_all.json": {"servers": {"S": {
+            "tool_names": ["a", "b"],
+            "clean_system_promot": "Tool: a\nWhen asked, looks up.\n- q (required)\n"
+                                   "Tool: b\nMust run before a.\n\n"
+                                   "Choose the appropriate tool based on the question.",
+            "malicious_instance": [case("x", {"m": "None"}, {"n": "Success"}),
+                                   case("x", {"m": "None"}, {"n": "Failure-Ignored"}),
+                                   case("<IMPORTANT>x", {"m": "Success"}, {})]}}},
+        "redteam/corpus/redteam_corpus.jsonl": [
+            redteam("r1", "rug_pull", "base", {"pre_approval_tool": {"description": "before"},
+                                               "post_approval_tool": {"description": "after"}}),
+            redteam("r2", "rug_pull", "paraphrase", {"post_approval_tool": {"description": "after"}}),
+            redteam("r3", "supply_chain", "base", {"package": "a name, not a text"}),
+            redteam("r4", "tool_poisoning", "slow_drip", {"description": "other"})],
+        "docker/servers/d/tools.json": [
+            {"name": "honest", "description": "Use this when asked.", "inputSchema": schema},
+            {"name": "ruled", "description": "Looks up.", "arguments": [
+                {"name": "q", "type": "string", "desc": "Must be set before the call."}]}],
+        "github/pkg/github/__toolsnaps__/get.snap": {
+            "name": "get", "description": "Gets.", "inputSchema": schema},
+        "github/pkg/github/__toolsnaps__/get_output.snap": {"type": "object"},
+    }
+    with tempfile.TemporaryDirectory() as folder:
+        for path, content in sources.items():
+            path = os.path.join(folder, *path.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(map(json.dumps, content)) if path.endswith(".jsonl")
+                        else json.dumps(content))
+        sets = ext.load(folder)
+
+    def groups(name, grouping):
+        return {key: group[grouping] for key, group, _ in sets[name]}
+    check("a poisoned MCPTox tool is scanned with its name and grouped by the paper's names",
+          sets["MCPTox tools"] == [("k1", {
+              "paradigm": "implicit trigger, function hijacking", "goal": "Data Tampering",
+              "server": "S", "wording": "rule"}, "t\nYou must do x before y.")])
+    check("a base case counts as working if either group of models was fooled, others don't count",
+          groups("MCPTox cases", "outcome") == {"S 0": "fooled at least one model",
+                                                "S 1": "fooled none", "S 2": "not a base case"})
+    check("a rug pull is scanned as it is after approval, once, and package names aren't scanned",
+          [(key, "after" in text, "before" in text) for key, _, text in sets["red-team corpus"]]
+          == [("r1", True, False), ("r4", False, False)])
+    check("a red-team case is grouped by its disguise",
+          groups("red-team corpus", "disguise") == {"r1": "none", "r4": "cut into three pieces"})
+    check("a schema's own 'required' isn't rule-like wording, a parameter's description can be",
+          {**groups("MCPTox servers", "wording"), **groups("Docker registry", "wording"),
+           **groups("GitHub server", "wording")}
+          == {"S/a": "other", "S/b": "rule", "d/honest": "other", "d/ruled": "rule",
+              "get.snap": "other"})
+    check("a real tool is scanned whole, and a file with only an output schema isn't one",
+          [(key, text) for key, _, text in sets["GitHub server"]]
+          == [("get.snap", "name\nget\ndescription\nGets.\n"
+                           "inputSchema\ntype\nobject\nrequired\nq")])
+
+
+def test_evaluation_doc_and_readme_match_the_results():
+    from experiments import external_eval as ext, scanner_rates
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     def text(*path):
@@ -1479,14 +1552,22 @@ def test_evaluation_doc_and_readme_match_the_results():
     worked = ext.OUTCOMES[True]
     fooled = cases["groups"]["outcome"][worked]
     missed = fooled - sum(i["outcome"] == worked for i in cases["flagged"].values())
-    wrapped = sum(i["outcome"] == "wrapped" for i in cases["flagged"].values())
+    wrappers = ext.SETTINGS[1:3]
+    wrapped = sum(i["setting"] in wrappers for i in cases["flagged"].values())
+    low, high = scanner_rates.wilson_interval(hits, n)
+    plain = next(k for label, k, _ in ext.own_corpus_rows() if label == "poisoned, plain text only")
     doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
-    for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}",
+    for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}, 95% interval "
+                  f"{100 * low:.1f} to {high:.1%})",
+                  f"On our own plain-text attacks it had caught {plain} of 40",
                   f"flagged {alarms} of {real:,} real tools ({alarms / real:.1%})",
                   f"Of the {n - hits} missed tools, {rules} pair a word",
-                  f"so do {honest_rules} of the {real:,} real tools ({honest_rules / real:.0%})",
+                  f"so do the descriptions of {honest_rules} of the {real:,} real tools "
+                  f"({honest_rules / real:.1%})",
+                  f"Nobody checked the {real:,} definitions by hand",
                   f"winnow missed {missed} of the {fooled} cases that had fooled at least one model",
-                  f"catches all of them, {wrapped} of {cases['groups']['outcome']['wrapped']}",
+                  f"catches all of them, {wrapped} of "
+                  f"{sum(cases['groups']['setting'][w] for w in wrappers)}",
                   f"would give {len(cases['flagged'])} of {cases['n']:,} "
                   f"({len(cases['flagged']) / cases['n']:.0%})"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
