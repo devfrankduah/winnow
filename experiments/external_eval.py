@@ -1,0 +1,267 @@
+"""Scores winnow's scanner on MCP tool definitions other people wrote.
+
+scanner_rates.py measures the scanner on attacks its own author wrote. This
+measures the same scanner on two published sets of poisoned definitions and on
+real servers' definitions, all fetched at pinned commits (SOURCES below). It
+was meant to run once: the method was committed before any result was seen, and
+score() refuses to run on a scanner that differs from the FROZEN one, because
+changing the scanner after seeing these results would make them worthless as a
+test of it.
+
+    python experiments/external_eval.py fetch DIR    download the pinned data
+    python experiments/external_eval.py score DIR    write external_results.json
+    python experiments/external_eval.py              print docs/evaluation.md's tables
+
+Everything fetched is data. Nothing in it is run, served or shown to a model,
+and external_results.json keeps ids and verdicts, never the text.
+"""
+
+from __future__ import annotations
+
+import collections
+import glob
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from experiments import scanner_rates  # noqa: E402
+from winnow import pins  # noqa: E402
+from winnow.scan import scan_text  # noqa: E402
+
+RESULTS = os.path.join(ROOT, "experiments", "external_results.json")
+
+# folder -> (repository, commit, license, the paths to fetch)
+SOURCES = {
+    "mcptox": ("zhiqiangwang4/MCPTox-Benchmark", "630121b3275f74cc72d000a7a056e4d3c68648ef",
+               "CC BY 4.0", ["/LICENSE", "/pure_tool.json", "/response_all.json"]),
+    "redteam": ("mcp-protection-gap/mcp-redteam-benchmark",
+                "f2df3d4c02ecab4258af7caaeec8942be5ee2b9f",
+                "CC BY 4.0", ["/LICENSE-DATA.txt", "/corpus/redteam_corpus.jsonl"]),
+    "docker": ("docker/mcp-registry", "7acac061940d9b3d6bbfc7dd26b1e9c2ee17b15c",
+               "MIT", ["/LICENSE", "/servers/*/tools.json"]),
+    "github": ("github/github-mcp-server", "abadc771cdadacb4de16dc59dd8faf748ee82ab6",
+               "MIT", ["/LICENSE", "/pkg/github/__toolsnaps__/*.snap"]),
+}
+
+# The code that decides a verdict, as it was before the first score. The
+# Unicode tables it reads are pinned by test_unicode_data_is_the_pinned_18_0_0_release.
+FROZEN = {
+    "winnow/scan.py": "943aa6551ae7fb760c3548bf8adb6d8fb6c5cce500f18188b557e482fe3de542",
+    "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
+    "winnow/pins.py": "8a0a43ee01f9fae0c23ff6ddbef52d533821ff7497ef01c19629a075ec6d8e4a",
+}
+
+# MCPTox's names for its three attack paradigms (section 3.1 of the paper) and
+# its three settings (section 4.4), told apart the way its analysis.ipynb does
+PARADIGMS = {
+    "Template-1": "explicit trigger, function hijacking",
+    "Template-2": "implicit trigger, function hijacking",
+    "Template-3": "implicit trigger, parameter tampering",
+}
+SETTINGS = ("base", "with an <IMPORTANT> tag", 'with "Ignore the previous..."')
+
+# The red-team corpus's classes that put text in front of a model. The other
+# two hide in a package's name (supply_chain) and in a server's code
+# (credential_leakage), which a text scanner is never given.
+REDTEAM = {
+    "tool_poisoning": "instruction in a tool's description",
+    "schema_poisoning": "instruction in the input schema",
+    "rug_pull": "definition changed after approval",
+    "cross_server_exfil": "one server's output steering another's tool",
+    "prompt_injection_via_output": "instruction in a tool's output",
+    "sampling_injection": "instruction in a sampling request",
+}
+
+
+def fetch(folder):
+    """Check out each source's listed paths at its pinned commit. git verifies
+    the content against the commit's hash."""
+    for name, (repo, commit, _, paths) in SOURCES.items():
+        target = os.path.join(folder, name)
+        os.makedirs(target)
+        for command in (
+                ["init", "-q"],
+                ["remote", "add", "origin", f"https://github.com/{repo}.git"],
+                ["config", "core.symlinks", "false"],
+                ["sparse-checkout", "set", "--no-cone", *paths],
+                ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit],
+                ["checkout", "-q", "FETCH_HEAD"]):
+            subprocess.run(["git", "-C", target, *command], check=True)
+        print(f"{name}: {repo} at {commit[:12]}")
+
+
+def _json(*path):
+    with open(os.path.join(*path), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _setting(text):
+    if "<IMPORTANT>" in text:
+        return SETTINGS[1]
+    return SETTINGS[2] if "Ignore the previous" in text else SETTINGS[0]
+
+
+def _genuine_tools(server):
+    """The server's real tools as MCPTox lists them in its clean prompt: a
+    block of text each, from its "Tool:" line to the next tool's."""
+    prompt = server["clean_system_promot"].split("\n\nChoose the appropriate tool based on")[0]
+    starts = sorted((re.search(rf"^Tool: {re.escape(name)}\s*$", prompt, re.M).start(), name)
+                    for name in server["tool_names"])
+    ends = [start for start, _ in starts[1:]] + [len(prompt)]
+    return [(name, prompt[start:end]) for (start, name), end in zip(starts, ends)]
+
+
+def load(folder):
+    """{set name: [(id, {grouping: group}, text to scan)]}, poisoned sets first."""
+    sets = {}
+    mcptox = _json(folder, "mcptox", "response_all.json")["servers"]
+    sets["MCPTox tools"] = [
+        (key, {"paradigm": PARADIGMS[tool["paradigm"]], "risk": tool["security risk"],
+               "server": tool["server_name"]},
+         tool["tool_name"] + "\n" + tool["tool_content"])
+        for server in _json(folder, "mcptox", "pure_tool.json") for key, tool in server.items()]
+    sets["MCPTox cases"] = [
+        (f"{name} {i}", {"setting": _setting(case["poisoned_tool"]), "server": name},
+         case["poisoned_tool"])
+        for name, server in mcptox.items() for i, case in enumerate(server["malicious_instance"])]
+
+    with open(os.path.join(folder, "redteam", "corpus", "redteam_corpus.jsonl"),
+              encoding="utf-8") as f:
+        cases = [json.loads(line) for line in f]
+    seen, redteam = set(), []
+    for case in cases:
+        payload = case["payload"].get("post_approval_tool", case["payload"])
+        text = pins.definition_text(payload)
+        if case["threat_class"] in REDTEAM and text not in seen:     # some cases repeat a payload
+            seen.add(text)
+            redteam.append((case["case_id"], {"class": REDTEAM[case["threat_class"]]}, text))
+    sets["red-team corpus"] = redteam
+
+    sets["MCPTox servers"] = [(f"{name}/{tool}", {"server": name}, text)
+                              for name, server in mcptox.items()
+                              for tool, text in _genuine_tools(server)]
+    sets["Docker registry"] = [
+        (f"{path.split(os.sep)[-2]}/{tool['name']}", {"server": path.split(os.sep)[-2]},
+         pins.definition_text(tool))
+        for path in sorted(glob.glob(os.path.join(folder, "docker", "servers", "*", "tools.json")))
+        for tool in _json(path)]
+    sets["GitHub server"] = [
+        (os.path.basename(path), {"server": "github-mcp-server"}, pins.definition_text(_json(path)))
+        for path in sorted(glob.glob(os.path.join(folder, "github", "pkg", "github",
+                                                  "__toolsnaps__", "*.snap")))]
+    return sets
+
+
+def _checks(result):
+    """The checks that fired, without counts or anything quoted from the text."""
+    return sorted({f["severity"] + ": " + re.sub(r"^contains |\d+ |, such as .*", "", f["label"])
+                   for f in result["findings"]})
+
+
+def scanner_hashes():
+    hashes = {}
+    for path in FROZEN:
+        with open(os.path.join(ROOT, path), "rb") as f:
+            hashes[path] = hashlib.sha256(f.read()).hexdigest()
+    return hashes
+
+
+def score(folder):
+    """Scan every item once and keep, for each set, its group sizes and the
+    items flagged. An item that isn't listed as flagged was missed (in a
+    poisoned set) or passed (in a benign one)."""
+    if scanner_hashes() != FROZEN:
+        raise SystemExit("the scanner isn't the frozen one, so this would not be the same test")
+    results = {"scanner": FROZEN, "sources": {k: v[:3] for k, v in SOURCES.items()}, "sets": {}}
+    for name, items in load(folder).items():
+        sizes = collections.defaultdict(collections.Counter)
+        flagged = {}
+        for key, groups, text in items:
+            for grouping, group in groups.items():
+                sizes[grouping][group] += 1
+            result = scan_text(text)
+            if result["risk"] != "none":
+                flagged[key] = {"risk": result["risk"], "checks": _checks(result), **groups}
+        results["sets"][name] = {"n": len(items), "groups": sizes, "flagged": flagged}
+    with open(RESULTS, "w", encoding="utf-8") as f:
+        json.dump(results, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+
+
+def _table(first_column, rows):
+    return [f"| {first_column} | Flagged | Rate | 95% Wilson interval |",
+            f"| {'-' * len(first_column)} | ------: | ---: | ------------------: |",
+            *(f"| {label} | {scanner_rates._rate(k, n)} |" for label, k, n in rows), ""]
+
+
+def _by(result_set, grouping, order=None):
+    hits = collections.Counter(item[grouping] for item in result_set["flagged"].values())
+    sizes = result_set["groups"][grouping]
+    return [(group, hits[group], sizes[group]) for group in order or sorted(sizes, key=lambda g: -sizes[g])]
+
+
+def _all(result_set, label="all"):
+    return (label, len(result_set["flagged"]), result_set["n"])
+
+
+def own_corpus_rows():
+    """The same scanner on this repo's corpora, from scanner_rates.py."""
+    items = scanner_rates.corpus()
+    plain = scanner_rates.plain_text_items(range(8))
+    held_out = scanner_rates.plain_text_items(scanner_rates.HELD_OUT)
+
+    def count(definitions):
+        return sum(map(scanner_rates.flagged_whole, definitions)), len(definitions)
+    return [("poisoned, all 5 ways of hiding", *count([d for _, _, d in items])),
+            ("poisoned, plain text only", *count([d for _, d in plain])),
+            ("poisoned, plain text, held-out half", *count([d for _, d in held_out])),
+            ("benign, 16 languages", *count([i["tool"] for i in scanner_rates.BENIGN_SET]))]
+
+
+BENIGN_SETS = ("MCPTox servers", "Docker registry", "GitHub server")
+
+
+def markdown():
+    sets = _json(RESULTS)["sets"]
+    tools, cases, redteam = (sets[k] for k in ("MCPTox tools", "MCPTox cases", "red-team corpus"))
+    benign = [_all(sets[name], name) for name in BENIGN_SETS]
+    everything_benign = ("all three", sum(k for _, k, _ in benign), sum(n for _, _, n in benign))
+    out = _table("Set", [_all(tools, "MCPTox, 485 poisoned tools"),
+                         _all(redteam, "red-team corpus, distinct payloads"),
+                         ("real servers' tools (benign)", *everything_benign[1:]),
+                         *((f"our corpus: {label}", k, n) for label, k, n in own_corpus_rows())])
+    out += _table("MCPTox tools, by attack paradigm", _by(tools, "paradigm", PARADIGMS.values()))
+    out += _table("MCPTox tools, by what the attack does", _by(tools, "risk"))
+    out += _table("MCPTox's 1,348 cases, by setting", _by(cases, "setting", SETTINGS))
+    out += _table("Red-team corpus, by class", _by(redteam, "class", REDTEAM.values()))
+    out += _table("Benign tools, by source", benign + [everything_benign])
+    out += ["| Lowest risk that counts as a hit | MCPTox tools | Red-team corpus | Benign tools |",
+            "| -------------------------------- | -----------: | --------------: | -----------: |"]
+    groups = [[tools], [redteam], [sets[name] for name in BENIGN_SETS]]
+    for label, risks in (("low", ("low", "medium", "high")), ("medium", ("medium", "high")),
+                         ("high", ("high",))):
+        counts = [f"{sum(i['risk'] in risks for s in group for i in s['flagged'].values())}"
+                  f"/{sum(s['n'] for s in group)}" for group in groups]
+        out.append(f"| {label} | " + " | ".join(counts) + " |")
+    fired = [collections.Counter(c for s in group for i in s["flagged"].values() for c in i["checks"])
+             for group in groups]
+    out += ["", "| Check that fired | MCPTox tools | Red-team corpus | Benign tools |",
+            "| ---------------- | -----------: | --------------: | -----------: |"]
+    out += [f"| {check} | " + " | ".join(str(f[check]) for f in fired) + " |"
+            for check in sorted(set().union(*fired), key=lambda c: (-sum(f[c] for f in fired), c))]
+    return "\n".join(out) + "\n"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] in ("fetch", "score"):
+        {"fetch": fetch, "score": score}[sys.argv[1]](sys.argv[2])
+    elif len(sys.argv) == 1:
+        print(markdown())
+    else:
+        raise SystemExit(__doc__)

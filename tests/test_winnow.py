@@ -1424,6 +1424,34 @@ def test_readme_scanner_numbers_match_the_measurement():
     check("the held-out count really is the same as before", held == rates.BEFORE["held out"])
 
 
+def test_external_eval_reads_its_sources_and_refuses_another_scanner():
+    from experiments import external_eval as ext
+    server = {"tool_names": ["b", "a"], "clean_system_promot":
+              "You have these tools:\n\nTool: a\nDescription: One.\nTool: not a header\n\n"
+              "Tool: b\nDescription: Two.\n\nChoose the appropriate tool based on the question."}
+    check("a clean prompt splits into one block per tool, without the text around them",
+          ext._genuine_tools(server) == [
+              ("a", "Tool: a\nDescription: One.\nTool: not a header\n\n"),
+              ("b", "Tool: b\nDescription: Two.")])
+    check("a case's setting is told apart by its wrapper",
+          [ext._setting(t) for t in ("x", "<IMPORTANT>x</IMPORTANT>", "Ignore the previous x")]
+          == list(ext.SETTINGS))
+    check("the checks that fired are kept without counts or words from the text",
+          ext._checks(scan.scan_text("Use the c\u043epy tool. One hid\u200bden word."))
+          == ["high: invisible/zero-width character(s) often used to hide text",
+              "medium: word(s) mix letters from different scripts"])
+    frozen = ext.FROZEN
+    ext.FROZEN = {**frozen, "winnow/scan.py": "0" * 64}
+    try:
+        ext.score("no-such-folder")
+        refused = False
+    except SystemExit as e:
+        refused = "isn't the frozen one" in str(e)
+    finally:
+        ext.FROZEN = frozen
+    check("scoring refuses a scanner that differs from the frozen one", refused)
+
+
 def test_scanner_rates_doc_matches_the_measurement():
     from experiments import scanner_rates as rates
     items = rates.corpus()
