@@ -425,6 +425,9 @@ def test_example_client_config_starts_the_server_from_any_folder():
     with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
         check("the README shows the example config as it is", example.strip() in f.read())
     server = json.loads(example)["mcpServers"]["winnow"]
+    # The test runs its own Python, so check the command by its text.
+    check("the example config names the Python in the README's virtual environment",
+          server["command"] == "/absolute/path/to/winnow/.venv/bin/python")
     env = {k: v.replace("/absolute/path/to/winnow", root) for k, v in server.get("env", {}).items()}
     hello = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
                         "params": {"protocolVersion": "2025-06-18"}}) + "\n"

@@ -68,8 +68,9 @@ python tests/test_winnow.py
 
 ## Connect it to Claude
 
-Add Winnow to your MCP client's config (there's a copy in
-`claude_desktop_config.example.json`):
+Add Winnow to your MCP client's config. In Claude Desktop, open that file from
+Settings, Developer, Edit Config. The same example is in
+`claude_desktop_config.example.json`:
 
 ```json
 {
@@ -83,10 +84,11 @@ Add Winnow to your MCP client's config (there's a copy in
 }
 ```
 
-Replace `/absolute/path/to/winnow` with the folder you cloned. `command` is the
-Python in the virtual environment from the last step (on Windows,
-`.venv\\Scripts\\python.exe`, with doubled backslashes because it's JSON). The
-paths are absolute because a client can start the server from any folder.
+Replace `/absolute/path/to/winnow` with the folder you cloned, in both places.
+`command` is the Python in the virtual environment from the last step. On
+Windows that's `C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and
+`PYTHONPATH` is `C:\\Users\\you\\winnow`: JSON needs every backslash doubled.
+The paths are absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2025-06-18
 and 2024-11-05.
 
