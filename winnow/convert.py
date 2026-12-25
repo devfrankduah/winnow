@@ -398,12 +398,12 @@ _JSON_STRING_OR_SPACE = re.compile(r'"(?:[^"\\]++|\\.)*+"|[ \t\r\n]++')
 
 def json_to_markdown(text: str) -> str:
     """Minify JSON: identical data, far fewer tokens than a pretty-printed dump.
-    Falls back to the whitespace normalizer if it isn't valid JSON, or is nested
-    too deep to read."""
+    Text that isn't valid JSON, or is nested too deep to read, comes back as it is,
+    since changing its spaces could change a string."""
     try:
         json.loads(text)
     except (ValueError, TypeError, RecursionError):
-        return text_to_markdown(text)
+        return text
     # Writing the parsed value back out would drop a repeated key and round a
     # long number, so this edits the text.
     return "```json\n" + _JSON_STRING_OR_SPACE.sub(_shorten_json, text) + "\n```"
@@ -488,8 +488,8 @@ def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
         xml = docx_xml(io.BytesIO(data))
         return _docx_xml_to_markdown(xml), kind, xml
     raw = data.decode("utf-8", errors="replace")
-    # a CSV keeps its line endings, so it comes back exactly as stored
-    text = raw if kind == "csv" else raw.replace("\r\n", "\n").replace("\r", "\n")
+    # these keep their line endings, so what isn't converted comes back as stored
+    text = raw if kind in ("csv", "json") else raw.replace("\r\n", "\n").replace("\r", "\n")
     return convert_text(text, kind), kind, raw
 
 

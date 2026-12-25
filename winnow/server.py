@@ -138,7 +138,11 @@ def _guess_kind(text):
     if t.startswith("<") and ("</" in text or "/>" in text):
         return "html"
     if t.startswith(("{", "[")):
-        return "json"
+        try:
+            json.loads(text)
+            return "json"
+        except (ValueError, RecursionError):
+            pass        # a log line can start with a bracket too
     return "text"
 
 

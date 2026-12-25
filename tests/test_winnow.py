@@ -822,9 +822,12 @@ def test_mcp_live_parse_error():
 # --------------------------------------------------------------------------
 
 def test_json_to_markdown_invalid_falls_back():
-    out = convert.json_to_markdown("{not: valid")
-    check("invalid JSON falls back to tidied text (no ```json fence, no raise)",
-          "```json" not in out and "not: valid" in out)
+    broken = '\n{"note": "two  spaces", \r\n\r\n\r\n not: valid \n'
+    check("invalid JSON comes back exactly as it was, line endings included",
+          convert.convert_bytes(broken.encode(), "a.json")[0] == broken)
+    log = _tools_call("compact_text", {"text": "[2026-01-01] start      ok   \n\n\n\n[2026-01-02] stop"})
+    check("pasted text that only starts like JSON is tidied as text",
+          log["content"][0]["text"].endswith("\n\n[2026-01-01] start ok\n\n[2026-01-02] stop\n"))
 
 
 def test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code():
@@ -1768,9 +1771,9 @@ def test_no_line_can_stop_the_server():
           got == [expected for _, expected in lines] and proc.returncode == 0)
     check("text with a lone surrogate comes back as it was",
           "a \ud800 b" in out[4]["result"]["content"][0]["text"])
-    nested = "[" * 1_000_000 + "]" * 1_000_000
-    check("JSON nested too deep to read is passed through as text",
-          convert.json_to_markdown(nested) == nested + "\n")
+    nested = "[" * 1_000_000 + '"two  spaces"' + "]" * 1_000_000
+    check("JSON nested too deep to read is passed through as it is",
+          convert.json_to_markdown(nested) == nested)
 
 
 # --------------------------------------------------------------------------

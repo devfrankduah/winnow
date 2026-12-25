@@ -197,7 +197,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE, a namespace name of 300 characters or a compression Word doesn't use | `test_docx_limits`, `test_a_long_namespace_name_is_refused` |
 | Text in a Word text box comes out once, and tabs and line breaks keep words apart | `test_docx_text_in_a_box_comes_out_once` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
-| JSON is minified with every key and number as it was written, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
+| JSON is minified with every key and number as it was written, and invalid JSON passes through unchanged | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
 | A tool call is stopped after 30 seconds and the server goes on, and an answer is cut at 400,000 characters with a note | `test_a_slow_call_is_stopped_and_the_server_goes_on`, `test_an_alarm_after_the_call_does_nothing`, `test_the_server_starts_with_a_time_limit`, `test_answers_are_cut_at_400_000_characters` |
 | A long run of spaces or of nested lists doesn't take quadratic time, and the scanner pattern rewritten for that matches the same text | `test_long_runs_dont_take_quadratic_time`, `test_the_faster_exfiltration_pattern_matches_the_same_text` |
