@@ -1101,15 +1101,15 @@ def test_conformance_initialize_negotiates_the_version():
     # answer with the same one; otherwise it must answer with a version it
     # does implement (the newest), and the client decides whether to go on.
     from winnow.server import SUPPORTED_VERSIONS, PROTOCOL_VERSION
-    check("winnow speaks MCP 2025-06-18 and 2024-11-05, newest first, as the README says",
-          SUPPORTED_VERSIONS == ("2025-06-18", "2024-11-05"))
+    check("winnow accepts these versions through initialize, newest first, as the README says",
+          SUPPORTED_VERSIONS == ("2025-11-25", "2025-06-18", "2024-11-05"))
     s = WinnowServer()
     for v in SUPPORTED_VERSIONS:
         r = s.handle(_req("initialize", {"protocolVersion": v, "capabilities": {},
                                          "clientInfo": {"name": "t", "version": "0"}}))
         check(f"initialize echoes the supported version {v}",
               r["result"]["protocolVersion"] == v)
-    for v in ("1999-01-01", "2025-03-26", None):
+    for v in ("1999-01-01", "2025-03-26", "2026-07-28", None):
         params = {} if v is None else {"protocolVersion": v}
         r = s.handle(_req("initialize", params))
         check(f"initialize answers {v!r} with the newest supported version",
@@ -1119,6 +1119,86 @@ def test_conformance_initialize_negotiates_the_version():
           res["capabilities"].get("tools") == {}
           and isinstance(res["serverInfo"].get("name"), str)
           and isinstance(res["serverInfo"].get("version"), str))
+
+
+def _modern(method, params=None, version="2026-07-28", **meta):
+    """A 2026-07-28 request: no handshake, the version and capabilities in _meta."""
+    return _req(method, {**(params or {}), "_meta": {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientCapabilities": {}, **meta}})
+
+
+def test_conformance_2026_07_28_needs_no_handshake():
+    srv = WinnowServer()
+    found = srv.handle(_modern("server/discover"))["result"]
+    check("server/discover lists the versions that need no handshake, the tools capability "
+          "and caching hints",
+          found["supportedVersions"] == ["2026-07-28"]
+          and found["capabilities"] == {"tools": {}}
+          and (found["ttlMs"], found["cacheScope"]) == (0, "public"))
+    listed = srv.handle(_modern("tools/list"))["result"]
+    check("tools/list works as the first message, with caching hints and the same tools",
+          listed["tools"] == srv.handle(_req("tools/list"))["result"]["tools"]
+          and (listed["ttlMs"], listed["cacheScope"]) == (0, "public"))
+    called = srv.handle(_modern("tools/call", {"name": "estimate_tokens",
+                                               "arguments": {"text": "hi"}}))["result"]
+    check("so does tools/call, which isn't cacheable",
+          called["isError"] is False and "ttlMs" not in called)
+    check("every result says it's complete and which server sent it",
+          all(r["resultType"] == "complete"
+              and r["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "winnow"
+              for r in (found, listed, called)))
+    check("a failed tool is still a complete result",
+          srv.handle(_modern("tools/call", {"name": "compact_text"}))["result"]["resultType"]
+          == "complete")
+
+
+def test_conformance_2026_07_28_errors():
+    srv = WinnowServer()
+    error = srv.handle(_modern("tools/list", version="1900-01-01"))["error"]
+    check("an unknown version gets -32022 with the versions a client can retry with",
+          error["code"] == -32022
+          and error["data"] == {"supported": ["2026-07-28"], "requested": "1900-01-01"})
+    check("so does an older version sent the new way, since those need the handshake",
+          srv.handle(_modern("tools/list", version="2025-11-25"))["error"]["code"] == -32022)
+    missing = [_req("server/discover"), _req("server/discover", {"_meta": None}),
+               _req("tools/list", {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}),
+               _modern("tools/list", version=None),
+               _modern("tools/list", **{"io.modelcontextprotocol/clientCapabilities": []})]
+    check("a request without its version or capabilities gets -32602",
+          [srv.handle(m).get("error", {}).get("code") for m in missing] == [-32602] * 5)
+    check("ping is gone in 2026-07-28",
+          srv.handle(_modern("ping"))["error"]["code"] == -32601
+          and srv.handle(_req("ping"))["result"] == {})
+    check("a subscription is acknowledged with no notification types, and isn't answered",
+          srv.handle(_modern("subscriptions/listen", {"notifications": {"toolsListChanged": True}}))
+          == {"jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged",
+              "params": {"_meta": {"io.modelcontextprotocol/subscriptionId": 1},
+                         "notifications": {}}})
+
+
+def test_docs_list_the_versions_winnow_speaks():
+    from winnow.server import STATELESS_VERSIONS, SUPPORTED_VERSIONS
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    *most, oldest = STATELESS_VERSIONS + SUPPORTED_VERSIONS
+    for path in ("README.md", os.path.join("docs", "compat.md")):
+        with open(os.path.join(root, path), encoding="utf-8") as f:
+            check(f"{path} lists every version winnow speaks",
+                  f"{', '.join(most)} and {oldest}" in " ".join(f.read().split()))
+
+
+def test_conformance_older_clients_see_no_new_fields():
+    srv = WinnowServer()
+    srv.handle(_modern("server/discover"))          # one process may serve both
+    results = [srv.handle(m)["result"] for m in (
+        _req("initialize", {"protocolVersion": "2025-11-25"}), _req("tools/list"),
+        _req("tools/list", {"_meta": {"progressToken": 7}}),
+        _req("tools/call", {"name": "estimate_tokens", "arguments": {"text": "hi"}}))]
+    check("a client that used initialize gets results in the older shape",
+          not any(field in r for r in results
+                  for field in ("resultType", "_meta", "ttlMs", "cacheScope")))
+    check("server/discover is the only new method, and it needs the new _meta",
+          srv.handle(_req("subscriptions/listen"))["error"]["code"] == -32601)
 
 
 def test_conformance_tools_list_schemas_are_well_formed():

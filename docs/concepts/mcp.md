@@ -48,8 +48,8 @@ A request and its response look like this:
 
 ## The handshake
 
-Before anything else, the client and server agree on a protocol version and
-say what they can do:
+In versions up to 2025-11-25, the client and server first agree on a protocol
+version and say what they can do:
 
 1. The client sends `initialize` with the version it wants, its capabilities
    and its name.
@@ -61,9 +61,23 @@ say what they can do:
 If the server implements the version the client asked for, it must answer
 with that version. If not, it answers with a version it does implement,
 normally its newest, and the client decides whether it can carry on. winnow
-implements `2025-06-18` and `2024-11-05`. It leaves out `2025-03-26`, which
-requires accepting batches (several messages in one JSON array), because
-winnow doesn't accept them; the next revision removed batches again.
+implements `2025-11-25`, `2025-06-18` and `2024-11-05`. It leaves out
+`2025-03-26`, which requires accepting batches (several messages in one JSON
+array), because winnow doesn't accept them; the next revision removed batches
+again.
+
+`2026-07-28` has no handshake. The client puts the version and its capabilities
+in every request instead:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "method": "tools/list",
+ "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                      "io.modelcontextprotocol/clientCapabilities": {}}}}
+```
+
+The server doesn't have to remember anything between requests, so it can restart
+without the client starting over. winnow speaks this version too;
+[compat.md](../compat.md) has the details.
 
 ## Tools
 
@@ -97,8 +111,9 @@ JSON-RPC error and no tool runs.
 | -32700 | parse error | a line that isn't JSON |
 | -32600 | invalid request | a batch, a non-object, a missing or wrong `jsonrpc`, a non-string method, a null or boolean id |
 | -32601 | method not found | any method it doesn't implement |
-| -32602 | invalid params | params that aren't an object, a missing tool name, non-object arguments, an unknown tool |
+| -32602 | invalid params | params that aren't an object, a missing tool name, non-object arguments, an unknown tool, a 2026-07-28 request without its version or capabilities |
 | -32603 | internal error | an exception inside a handler; the server keeps running |
+| -32022 | unsupported version | a version in `_meta` other than 2026-07-28 |
 
 A notification never gets an answer, not even an error, so winnow stays silent
 for a notification it doesn't recognise. A message without an `id` that isn't
@@ -127,6 +142,7 @@ scanner.
 | Behavior | Test in `tests/test_winnow.py` |
 | -------- | ------------------------------ |
 | The version is negotiated, not echoed | `test_conformance_initialize_negotiates_the_version` |
+| 2026-07-28 works without a handshake, with its own errors, and older clients see nothing new | `test_conformance_2026_07_28_needs_no_handshake`, `test_conformance_2026_07_28_errors`, `test_conformance_older_clients_see_no_new_fields` |
 | Every tool schema is a well-formed JSON Schema object | `test_conformance_tools_list_schemas_are_well_formed` |
 | Tool results have the right shape, and tool failures use `isError` | `test_conformance_tools_call_result_shape` |
 | Each kind of bad message gets its error code | `test_conformance_jsonrpc_error_codes` |

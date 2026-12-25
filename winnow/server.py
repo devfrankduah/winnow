@@ -13,6 +13,11 @@ We implement just what a tool server needs:
     tools/call                 -> run a tool, return its text content
     ping                       -> {}
 
+MCP 2026-07-28 dropped the handshake: a client puts its protocol version in
+every request's _meta instead. Those requests get the same tools, plus
+server/discover and subscriptions/listen, and no ping. docs/compat.md has the
+details.
+
 Anything malformed gets the JSON-RPC error code for what's wrong with it, and
 no message, however broken, can stop the server.
 
@@ -36,11 +41,14 @@ from . import convert
 from . import scan
 from .estimate import estimate_tokens, savings
 
-# MCP revisions this server implements, newest first. 2025-03-26 is left out on
-# purpose: it requires accepting JSON-RPC batches, which winnow doesn't (and
-# which 2025-06-18 removed again).
-SUPPORTED_VERSIONS = ("2025-06-18", "2024-11-05")
+# MCP revisions a client can agree on through initialize, newest first.
+# 2025-03-26 is left out on purpose: it requires accepting JSON-RPC batches,
+# which winnow doesn't (and which 2025-06-18 removed again).
+SUPPORTED_VERSIONS = ("2025-11-25", "2025-06-18", "2024-11-05")
 PROTOCOL_VERSION = SUPPORTED_VERSIONS[0]
+# Revisions without a handshake: each request names its version in _meta.
+STATELESS_VERSIONS = ("2026-07-28",)
+_META = "io.modelcontextprotocol/"
 SERVER_INFO = {"name": "winnow", "version": "0.1.0"}
 
 # JSON-RPC 2.0 error codes
@@ -49,6 +57,7 @@ INVALID_REQUEST = -32600    # JSON, but not a valid request object
 METHOD_NOT_FOUND = -32601
 INVALID_PARAMS = -32602     # includes an unknown tool name, as the MCP spec does
 INTERNAL_ERROR = -32603
+UNSUPPORTED_VERSION = -32022    # MCP's own, since 2026-07-28
 
 
 def _warn_header(result):
@@ -277,8 +286,8 @@ class WinnowServer:
         self._lists_served = 0      # the rug-pull fixture changes after the first
 
     def handle(self, msg):
-        """Process one JSON-RPC message. Returns a response dict, or None when
-        nothing may be sent back: a valid notification, or a response object
+        """Process one JSON-RPC message. Returns the message to send back, or None
+        when nothing may be sent: for a valid notification, or a response object
         (winnow never sends requests, so there is nothing to match one to)."""
         if not isinstance(msg, dict):
             return self._error(None, INVALID_REQUEST,
@@ -304,13 +313,57 @@ class WinnowServer:
             params = {}
         if not isinstance(params, dict):
             return self._error(mid, INVALID_PARAMS, "params must be an object")
-        handler = self._METHODS.get(msg["method"])
+        method = msg["method"]
+        meta = params.get("_meta")
+        if not isinstance(meta, dict):
+            meta = {}
+        stateless = method != "initialize" and (
+            _META + "protocolVersion" in meta or method == "server/discover")
+        if stateless:
+            refusal = self._refuse_metadata(mid, meta)
+            if refusal is not None:
+                return refusal
+        handler = (self._STATELESS_METHODS if stateless else self._METHODS).get(method)
         if handler is None:
-            return self._error(mid, METHOD_NOT_FOUND, "method not found: " + msg["method"])
+            return self._error(mid, METHOD_NOT_FOUND, "method not found: " + method)
         try:
-            return handler(self, mid, params)
+            response = handler(self, mid, params)
         except Exception as e:
             return self._error(mid, INTERNAL_ERROR, "internal error: " + type(e).__name__)
+        if stateless and "result" in response:
+            response["result"] = {"resultType": "complete", **response["result"],
+                                  "_meta": {_META + "serverInfo": SERVER_INFO}}
+            if method in ("server/discover", "tools/list"):
+                # 0: always ask again, so nobody works from an old definition
+                response["result"].update(ttlMs=0, cacheScope="public")
+        return response
+
+    def _refuse_metadata(self, mid, meta):
+        """The error for a 2026-07-28 style request whose _meta is incomplete or
+        names a version winnow doesn't speak that way, or None."""
+        version = meta.get(_META + "protocolVersion")
+        if not isinstance(version, str) \
+                or not isinstance(meta.get(_META + "clientCapabilities"), dict):
+            return self._error(mid, INVALID_PARAMS,
+                               "_meta needs " + _META + "protocolVersion, a string, and "
+                               + _META + "clientCapabilities, an object")
+        if version not in STATELESS_VERSIONS:
+            return self._error(
+                mid, UNSUPPORTED_VERSION,
+                "unsupported protocol version; " + ", ".join(SUPPORTED_VERSIONS)
+                + " need an initialize request",
+                {"supported": list(STATELESS_VERSIONS), "requested": version})
+        return None
+
+    def _discover(self, mid, params):
+        return self._result(mid, {"supportedVersions": list(STATELESS_VERSIONS),
+                                  "capabilities": {"tools": {}}})
+
+    def _subscribe(self, mid, params):
+        # The tools never change while winnow runs, so it acknowledges the
+        # subscription without agreeing to send any type of notification.
+        return {"jsonrpc": "2.0", "method": "notifications/subscriptions/acknowledged",
+                "params": {"_meta": {_META + "subscriptionId": mid}, "notifications": {}}}
 
     def _initialize(self, mid, params):
         # Answer with the client's version if we implement it, otherwise with
@@ -360,14 +413,23 @@ class WinnowServer:
         "tools/list": _tools_list,
         "tools/call": _tools_call,
     }
+    _STATELESS_METHODS = {
+        "server/discover": _discover,
+        "subscriptions/listen": _subscribe,
+        "tools/list": _tools_list,
+        "tools/call": _tools_call,
+    }
 
     @staticmethod
     def _result(mid, result):
         return {"jsonrpc": "2.0", "id": mid, "result": result}
 
     @staticmethod
-    def _error(mid, code, message):
-        return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
+    def _error(mid, code, message, data=None):
+        error = {"code": code, "message": message}
+        if data is not None:
+            error["data"] = data
+        return {"jsonrpc": "2.0", "id": mid, "error": error}
 
 
 def main(argv=None):

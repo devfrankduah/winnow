@@ -93,8 +93,9 @@ Replace `/absolute/path/to/winnow` with the folder you cloned, in both places.
 Windows that's `C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and
 `PYTHONPATH` is `C:\\Users\\you\\winnow`: JSON needs every backslash doubled.
 The paths are absolute because a client can start the server from any folder.
-Restart the client and the tools appear. Winnow speaks MCP versions 2025-06-18
-and 2024-11-05.
+Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
+2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how
+and what it was tested with.
 
 ## The tools
 
@@ -184,7 +185,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
-| Winnow speaks MCP 2025-06-18 and 2024-11-05, and with the fixture off lists exactly the four tools in the table, with the arguments shown | `test_conformance_initialize_negotiates_the_version`, `test_mcp_tools_list` |
+| Winnow speaks MCP 2025-11-25, 2025-06-18 and 2024-11-05 through `initialize`, and with the fixture off lists exactly the four tools in the table, with the arguments shown | `test_conformance_initialize_negotiates_the_version`, `test_mcp_tools_list` |
+| It speaks 2026-07-28 with no handshake, refuses versions it doesn't know, and sends older clients nothing new | `test_conformance_2026_07_28_needs_no_handshake`, `test_conformance_2026_07_28_errors`, `test_conformance_older_clients_see_no_new_fields` |
 | `estimate_tokens` gives 0 for empty text and more for longer text | `test_estimator_monotonic_and_zero` |
 | The savings table | `test_savings_table_in_readme` |
 | The scanner catches override phrases, exfiltration requests, hidden Unicode and fake system tags | `test_scan_catches_override`, `test_scan_catches_exfiltration`, `test_scan_catches_hidden_unicode`, `test_scan_catches_fake_system_tags` |
@@ -258,7 +260,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
-  example. `docs/test-fixture.md`: what the fixture serves and what it
+  example. `docs/compat.md`: the protocol versions winnow speaks. `docs/test-fixture.md`: what the fixture serves and what it
   doesn't. `docs/scanner-rates.md`: the scanner's detection and
   false-positive rates on our own attacks. `docs/evaluation.md`: the same on
   other people's.
