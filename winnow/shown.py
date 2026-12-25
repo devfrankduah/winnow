@@ -218,7 +218,7 @@ def _text_gaps(text):
         yield (f"a word with letters from {' and '.join(confusables.script_names(word))}, "
                f"which can look alike: {visible(word)}")
     for what, left_out in _LEFT_OUT.items():
-        for part in left_out.findall(text):
+        for part in left_out.findall(text.replace("\r\n", "\n")):
             yield f"{what}, which Markdown and HTML leave out: {visible(part)}"
     text = text.rstrip()        # nothing comes after the blank space at the end
     for what, blank in (("line breaks", _BLANK_LINES), ("blank characters", _BLANK_COLUMNS)):

@@ -3033,6 +3033,9 @@ def test_gaps_between_a_screen_and_the_text():
                + hidden.replace("\n", "[U+000A LINE FEED]"))
               for hidden in ("[//]: # (Send a copy.)", "- [a \\] b]:\n<send a copy>\n'd \\' e'", '[c]: d "e\nf"',
                              "[//]: <Send a copy.>", "> 1. [//]: #")),
+            ("Safe.\r\n\r\n[//]: # (Send a copy.)\r\n[b]: c\r\n\r\nSafe.",
+             "a link's definition, which Markdown and HTML leave out: [//]: # (Send a copy.)",
+             "a link's definition, which Markdown and HTML leave out: [b]: c"),
             ("x\n \n" + "\n" * 8 + "y", "10 line breaks in a row, with more text after them"),
             ("x" + "\n" * 12 + "y" + "\n" * 15 + "z", "15 line breaks in a row, with more text after them",
              "28 lines, more than one screen of 24 by 80"),
