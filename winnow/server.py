@@ -100,7 +100,7 @@ def _tool_compact_text(args, root):
         return _err("provide 'text' to compact")
     kind = fmt if fmt in ("html", "csv", "json", "text") else _guess_kind(text)
     md = convert.convert_text(text, kind)
-    warn = _warn_header(scan.scan_text(text))
+    warn = _warn_header(scan.scan_conversion(text, md))
     s = savings(text, md)
     header = ("[winnow] treated as " + kind + " | ~" + str(s["tokens_before"])
               + " -> ~" + str(s["tokens_after"]) + " tokens (saved ~"
