@@ -283,6 +283,13 @@ def test_json_minified():
     # the content is minified (same data, no whitespace)
     check("JSON is minified (same data, whitespace removed)",
           '{"a":1,"b":[1,2,3]}' in md)
+    exact = '{ "a" : 0.10, "a" : 1E400,\n "n" : 12345678901234567890.5, "s" : "a  \\"b\\\\" }'
+    check("repeated keys, numbers and spaces in strings stay as they were written",
+          convert.json_to_markdown(exact)
+          == '```json\n{"a":0.10,"a":1E400,"n":12345678901234567890.5,"s":"a  \\"b\\\\"}\n```')
+    check("escaped letters are written out",
+          convert.json_to_markdown('["caf\\u00e9 \\ud83d\\ude00 \\u0022"]')
+          == '```json\n["caf\u00e9 \U0001f600 \\""]\n```')
     # on a realistically-sized pretty-printed blob, minifying nets a real saving
     import json as _json
     big = _json.dumps({"users": [{"id": i, "name": f"user {i}", "active": True}
@@ -1607,7 +1614,7 @@ def test_no_line_can_stop_the_server():
           got == [expected for _, expected in lines] and proc.returncode == 0)
     check("text with a lone surrogate comes back as it was",
           "a \ud800 b" in out[4]["result"]["content"][0]["text"])
-    nested = "[" * 100_000 + "]" * 100_000
+    nested = "[" * 1_000_000 + "]" * 1_000_000
     check("JSON nested too deep to read is passed through as text",
           convert.json_to_markdown(nested) == nested + "\n")
 

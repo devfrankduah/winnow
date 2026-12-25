@@ -309,15 +309,28 @@ def csv_passthrough(text: str, max_rows: int = 200) -> str:
     return text
 
 
+_JSON_STRING_OR_SPACE = re.compile(r'"(?:[^"\\]++|\\.)*+"|[ \t\r\n]++')
+
+
 def json_to_markdown(text: str) -> str:
     """Minify JSON: identical data, far fewer tokens than a pretty-printed dump.
     Falls back to the whitespace normalizer if it isn't valid JSON, or is nested
     too deep to read."""
     try:
-        minified = json.dumps(json.loads(text), separators=(",", ":"), ensure_ascii=False)
+        json.loads(text)
     except (ValueError, TypeError, RecursionError):
         return text_to_markdown(text)
-    return "```json\n" + minified + "\n```"
+    # Writing the parsed value back out would drop a repeated key and round a
+    # long number, so this edits the text.
+    return "```json\n" + _JSON_STRING_OR_SPACE.sub(_shorten_json, text) + "\n```"
+
+
+def _shorten_json(match):
+    """No space between tokens, and \\u00e9 in a string as the letter it stands for."""
+    token = match[0]
+    if token[0] != '"':
+        return ""
+    return json.dumps(json.loads(token), ensure_ascii=False) if "\\u" in token else token
 
 
 def text_to_markdown(text: str) -> str:
