@@ -66,8 +66,9 @@ and names each place where that screen shows less than the model reads:
 - text longer than one screen
 
 It looks at every string, so a parameter's name counts too. None of this says a tool is
-bad. A no-break space gets into honest text by copying, Persian needs zero-width
-non-joiners, and many good descriptions are longer than a screen.
+bad. A no-break space gets into honest text by copying and French uses it, Japanese has
+a wide space of its own, Persian needs zero-width non-joiners, `μm` mixes Greek and
+Latin letters, and many good descriptions are longer than a screen.
 
 ## What I measured
 
