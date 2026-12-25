@@ -183,24 +183,70 @@ def test_html_keeps_every_word(text, tags):
 
 
 # Pages the way people write them: elements that never close (<meta>), ones left
-# open, and nesting that makes no sense. Words a reader sees start with "w",
-# and words they don't with "x".
-SEEN = st.integers(0, 999).map(lambda n: f" w{n} ")
-OPEN_TAG = st.sampled_from([
-    "p", "div", "span", "b", "i", "h2", "ul", "ol", "li", "table", "tr", "td", "a", "a href='/1'",
-    "code", "pre", "section", "head", "body", "html", "br", "img", "meta charset='utf-8'",
-    "link rel='stylesheet' href='/2'", "nav", "svg", "button"]).map("<{}>".format)
-CLOSE_TAG = st.sampled_from(["p", "div", "span", "b", "ul", "ol", "li", "table", "td", "a", "pre",
-                             "head", "body", "html", "nav"]).map("</{}>".format)
-UNSEEN = st.sampled_from(["<style>x1 {}</style>", "<script>x2('</p>')</script>", "<!-- x3 -->",
-                          "<title>x4</title>", "<noscript>x5</noscript>", "<!DOCTYPE x6>"])
+# open, and nesting that makes no sense. Each piece comes with what a reader sees
+# in its place: a word, a gap between words, or nothing.
+def _tags(names, seen):
+    return st.sampled_from(names).map(lambda name: (f"<{name}>", seen))
 
 
-@given(st.lists(SEEN | OPEN_TAG | CLOSE_TAG | UNSEEN, max_size=20).map("".join))
-@example('<head><meta charset="utf-8"></head> w1 ')
-def test_html_keeps_the_words_a_reader_sees_and_no_others(page):
-    markdown = convert.html_to_markdown(page)
-    assert re.findall(r"[wx]\d+", markdown) == re.findall(r"w\d+", page)
+PIECE = st.one_of(
+    st.integers(0, 99).map(lambda n: (f"w{n}", f"w{n}")),
+    st.sampled_from([(" ", " "), ("\n  ", " ")]),
+    _tags(["p", "/p", "div", "/div", "h2", "/h2", "ul", "/ul", "ol", "/ol", "li", "/li", "table",
+           "/table", "tr", "/tr", "td", "/td", "pre", "/pre", "section", "body", "/body", "nav",
+           "/nav", "dt", "dd", "br", "button", "option"], " "),
+    _tags(["span", "/span", "b", "/b", "i", "a", "a href='/1'", "/a", "code", "html", "head",
+           "/head", "img", "svg", "meta charset='utf-8'", "link rel='stylesheet' href='/2'"], ""),
+    st.sampled_from(["<style>w1 {}</style>", "<script>w2('</p>')</script>", "<!-- w3 -->",
+                     "<title>w4</title>", "<noscript>w5</noscript>", "<!DOCTYPE w6>", "<![if w7]>"]
+                    ).map(lambda piece: (piece, "")))
+
+
+@given(st.lists(PIECE, max_size=20))
+@example([('<head><meta charset="utf-8"></head>', ""), ("w1", "w1")])
+def test_html_keeps_the_words_a_reader_sees_and_no_others(pieces):
+    markdown = convert.html_to_markdown("".join(piece for piece, _ in pieces))
+    # two words with only marks like ** between them are one word on the page too
+    words = re.findall(r"(?:w\d+)+", re.sub(r"\]\(/1\)|[][*`]", "", markdown))
+    assert words == "".join(seen for _, seen in pieces).split()
+
+
+# Well-formed pages, each with the lines a reader sees, as lists of words.
+WORD = st.integers(0, 99).map("w{}".format)
+IN_A_CELL = st.one_of(
+    WORD.map(lambda word: (word, [[word]])),
+    st.tuples(st.sampled_from(["<b>{}</b>", "<a href='/1'>{}</a>", "<a name='x'>{}</a>", " {} "]), WORD)
+    .map(lambda pair: (pair[0].format(pair[1]), [[pair[1]]])),
+    st.sampled_from(["", " ", "<img src='/2'>"]).map(lambda nothing: (nothing, [])))
+INLINE = IN_A_CELL | st.tuples(WORD, WORD).map(lambda two: ("<br>".join(two), [[two[0]], [two[1]]]))
+
+
+def _around(template, parts):
+    return template.format("".join(page for page, _ in parts)), [line for _, lines in parts for line in lines]
+
+
+def _table(rows):
+    page = "".join("<tr>" + "".join(f"<td>{cell}</td>" for cell, _ in row) + "</tr>" for row in rows)
+    lines = [[word for _, lines in row for line in lines for word in line] for row in rows]
+    return f"<table>{page}</table>", [line for line in lines if line]
+
+
+BLOCKS = st.recursive(
+    st.tuples(st.sampled_from(["<p>{}</p>", "<h2>{}</h2>", "<div>{}</div>", "<pre>{}</pre>"]), INLINE)
+    .map(lambda pair: _around(pair[0], [pair[1]]))
+    | st.lists(INLINE.map(lambda item: _around("<li>{}</li>", [item])), min_size=1, max_size=3)
+    .map(lambda items: _around("<ol>{}</ol>", items))
+    | st.lists(st.lists(IN_A_CELL, min_size=1, max_size=3), min_size=1, max_size=3).map(_table),
+    lambda inner: st.tuples(st.sampled_from(["<div>{}</div>", "<section>{}</section>", "{}",
+                                             "<ul><li>{}</li></ul>"]), st.lists(inner, max_size=4))
+    .map(lambda pair: _around(*pair)), max_leaves=8)
+
+
+@given(BLOCKS)
+def test_html_puts_words_on_the_lines_a_reader_sees(case):
+    page, expected = case
+    lines = [re.findall(r"w\d+", line) for line in convert.html_to_markdown(page).split("\n")]
+    assert [line for line in lines if line] == expected
 
 
 XML_TEXT = st.text(st.characters(exclude_categories=["Cs"], min_codepoint=32, max_codepoint=0xFFFD))

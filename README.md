@@ -191,6 +191,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Claim | Test |
 | ----- | ---- |
 | HTML keeps headings, emphasis, links and lists, and drops scripts and styles | `test_html_to_markdown_strips_bloat_and_keeps_content`, `test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code` |
+| Words in different paragraphs, headings, list items, table cells and other blocks of a page don't run together | `test_html_keeps_words_apart` |
 | A page keeps its text when its head has `<meta>` or `<link>` tags, and when a link or the page itself isn't finished | `test_html_keeps_the_text_of_real_pages` |
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
 | A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE, a namespace name of 300 characters or a compression Word doesn't use | `test_docx_limits`, `test_a_long_namespace_name_is_refused` |
@@ -251,6 +252,7 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 | Any text converts and scans without an error, and never grows more than fourfold | `test_any_text_converts_and_scans` |
 | Text and Word files keep every word | `test_text_keeps_every_word`, `test_a_word_file_keeps_every_word` |
 | HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
+| In a well-formed page, words come out on the lines a reader sees them on, even next to empty cells and list items | `test_html_puts_words_on_the_lines_a_reader_sees` |
 | Minified JSON has the same keys in the same order, the same strings, and numbers as they were written | `test_minified_json_is_the_same_json` |
 | CSV of up to 200 rows comes back as it was | `test_csv_under_the_limit_comes_back_as_it_was` |
 | No path reads a file outside the root | `test_no_path_reads_a_file_outside_the_root` |

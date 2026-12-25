@@ -44,27 +44,70 @@ class _HTMLToMarkdown(HTMLParser):
     # The elements of a page's head that hold text. Not <head> itself, whose
     # closing tag is optional, nor <meta> and <link>, which never have one.
     _SKIP = {"script", "style", "title", "noscript"}
-    _BLOCK = {"p", "div", "section", "article", "header", "footer", "br",
-              "tr", "table", "ul", "ol"}
+    # Elements that start and end on a line of their own,
+    _BLOCK = {"address", "article", "aside", "blockquote", "body", "button", "caption",
+              "center", "dd", "details", "dialog", "dir", "div", "dl", "dt", "fieldset",
+              "figcaption", "figure", "footer", "form", "header", "hgroup", "hr", "legend",
+              "li", "main", "menu", "nav", "optgroup", "option", "search", "section",
+              "select", "summary", "table", "textarea", "tr"}
+    # and, outside a list, with a blank line around them.
+    _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+    _APART = _HEADINGS | {"ol", "p", "pre", "ul"}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.out = []
+        self._line_empty = True   # nothing on this line yet but list or heading marks
+        self._mark_ends = ()      # the tags that end such a line all the same
+        self._breaks_owed = 0     # line breaks to write before the next text
         self.skip_depth = 0
         self.list_stack = []      # 'ul' or 'ol'
         self.ol_counter = []
         self._href = None
         self._link_text = []
+        self._link_empty = True
         self._pre = 0
+        self._in_row = False      # a table row that already has a cell
 
     # helpers
     def _emit(self, s):
-        if self.skip_depth:
-            return
+        """Write text, or a mark that belongs to it."""
         if self._href is not None:
             self._link_text.append(s)
+            self._link_empty = self._link_empty and not s.strip()
+            return
+        if not self._pre and (self._line_empty or self._breaks_owed):
+            s = s.lstrip(" ")
+        if s:
+            self._write(s)
+            self._line_empty = False
+
+    def _write(self, s):
+        self.out.append("\n" * self._breaks_owed + s)
+        self._breaks_owed = 0
+
+    def _end_line(self, breaks):
+        if not self._line_empty:
+            self._breaks_owed = max(self._breaks_owed, breaks)
+
+    def _start_line(self, breaks, mark, ends=()):
+        """Start a line with a list or heading mark. What follows stays on it, unless
+        it's one of the tags in ends: then the item or heading was empty."""
+        if self._href is not None and not self._link_empty:
+            return                          # halfway through a link's text
+        self._end_line(breaks)
+        self._write(mark)
+        self._line_empty, self._mark_ends = True, ends
+
+    def _boundary(self, tag):
+        """Keep the text before the start or end of an element off the text after."""
+        if self._href is not None:
+            self._link_text.append(" ")     # a link has to stay on one line
         else:
-            self.out.append(s)
+            if tag in self._mark_ends:
+                self._line_empty = False
+            lists_around = len(self.list_stack) - (tag in ("ul", "ol"))
+            self._end_line(2 if tag in self._APART and lists_around < 1 else 1)
 
     def handle_starttag(self, tag, attrs):
         if tag in self._SKIP:
@@ -72,44 +115,54 @@ class _HTMLToMarkdown(HTMLParser):
             return
         if self.skip_depth:
             return
-        a = dict(attrs)
-        if re.fullmatch(r"h[1-6]", tag):
-            self.out.append("\n\n" + "#" * int(tag[1]) + " ")
-        elif tag == "p":
-            self.out.append("\n\n")
+        if tag in ("ul", "ol"):
+            self.list_stack.append(tag)
+            if tag == "ol":
+                self.ol_counter.append(0)
+        if tag in ("table", "tr"):
+            self._in_row = False
+        if tag in self._BLOCK or tag in self._APART:
+            self._boundary(tag)
+        if tag in self._HEADINGS:
+            self._start_line(2, "#" * int(tag[1]) + " ", self._HEADINGS)
         elif tag == "br":
-            self.out.append("  \n")
+            if self._href is not None:
+                self._link_text.append(" ")
+            elif not self._line_empty:
+                self._breaks_owed += 1
         elif tag in ("strong", "b"):
             self._emit("**")
         elif tag in ("em", "i"):
             self._emit("*")
         elif tag in ("code", "tt"):
             self._emit("`")
-        elif tag == "pre":
+        elif tag == "pre" and self._href is None:
             self._pre += 1
-            self.out.append("\n\n```\n")
-        elif tag == "ul":
-            self.list_stack.append("ul")
-            self.out.append("\n")
-        elif tag == "ol":
-            self.list_stack.append("ol")
-            self.ol_counter.append(0)
-            self.out.append("\n")
+            self._start_line(2, "```\n")
         elif tag == "li":
             # one level is enough: _tidy shortens any longer run of spaces
             indent = "  " if len(self.list_stack) > 1 else ""
             if self.list_stack and self.list_stack[-1] == "ol":
                 self.ol_counter[-1] += 1
-                self.out.append(f"\n{indent}{self.ol_counter[-1]}. ")
+                self._start_line(1, f"{indent}{self.ol_counter[-1]}. ", ("li", "ol", "ul"))
             else:
-                self.out.append(f"\n{indent}- ")
+                self._start_line(1, f"{indent}- ", ("li", "ol", "ul"))
         elif tag == "a":
             self._end_link()        # a link can't hold another, so this ends it
-            self._href = a.get("href") or ""
-        elif tag in ("tr",):
-            self.out.append("\n")
+            self._href = dict(attrs).get("href") or None
+            self._link_empty = True
         elif tag in ("td", "th"):
-            self.out.append(" | ")
+            self._start_cell()
+
+    def _start_cell(self):
+        if self._href is not None:
+            self._link_text.append(" ")
+            return
+        if self._in_row:
+            self._breaks_owed = 0       # the cell before may end in a paragraph
+        self._in_row = True
+        self._write(" | ")
+        self._line_empty, self._mark_ends = True, ("table", "tr")
 
     def handle_endtag(self, tag):
         if tag in self._SKIP:
@@ -117,31 +170,36 @@ class _HTMLToMarkdown(HTMLParser):
             return
         if self.skip_depth:
             return
+        if tag in self._BLOCK or tag in self._APART:
+            if tag == "pre" and self._pre:
+                self._end_link()
+                self._pre -= 1
+                self._write("\n```")
+                self._line_empty = False
+            self._boundary(tag)
         if tag in ("strong", "b"):
             self._emit("**")
         elif tag in ("em", "i"):
             self._emit("*")
         elif tag in ("code", "tt"):
             self._emit("`")
-        elif tag == "pre":
-            self._pre = max(0, self._pre - 1)
-            self.out.append("\n```\n")
         elif tag in ("ul", "ol"):
             if self.list_stack:
                 popped = self.list_stack.pop()
                 if popped == "ol" and self.ol_counter:
                     self.ol_counter.pop()
-            self.out.append("\n")
         elif tag == "a":
             self._end_link()
+        elif tag in ("td", "th"):
+            self._emit(" ")
 
     def _end_link(self):
         """Write out the link that's open, if one is."""
         text, href = "".join(self._link_text), self._href
         self._link_text, self._href = [], None
-        if href and text.strip():
-            text = f"[{text.strip()}]({href})"
-        self.out.append(text)
+        if text.strip():
+            text = text.replace(text.strip(), f"[{text.strip()}]({href})", 1)
+        self._emit(text)
 
     def close(self):
         super().close()             # text after a last "&" waits for this
@@ -150,11 +208,8 @@ class _HTMLToMarkdown(HTMLParser):
     def handle_data(self, data):
         if self.skip_depth:
             return
-        if self._pre:
-            self._emit(data)
-        else:
-            # collapse runs of whitespace in flowing text
-            self._emit(re.sub(r"[ \t\r\n]+", " ", data))
+        # collapse runs of whitespace in flowing text
+        self._emit(data if self._pre else re.sub(r"[ \t\r\n]+", " ", data))
 
 
 def html_to_markdown(html: str) -> str:
