@@ -40,6 +40,7 @@ import re
 import signal
 import sys
 
+from . import __version__
 from . import convert
 from . import files
 from . import scan
@@ -53,7 +54,7 @@ PROTOCOL_VERSION = SUPPORTED_VERSIONS[0]
 # Revisions without a handshake: each request names its version in _meta.
 STATELESS_VERSIONS = ("2026-07-28",)
 _META = "io.modelcontextprotocol/"
-SERVER_INFO = {"name": "winnow", "version": "0.1.0"}
+SERVER_INFO = {"name": "winnow", "version": __version__}
 
 # JSON-RPC 2.0 error codes
 PARSE_ERROR = -32700        # the line isn't JSON
@@ -496,7 +497,7 @@ def main(argv=None):
     """stdio loop: read newline-delimited JSON-RPC from stdin, reply on stdout."""
     # allow_abbrev=False: only the full flag may turn on the poisoned fixture
     parser = argparse.ArgumentParser(
-        prog="winnow", description="Winnow MCP server, over stdio.",
+        prog="winnow-mcp", description="Winnow MCP server, over stdio.",
         allow_abbrev=False)
     parser.add_argument(
         FIXTURE_FLAG, action="store_true", dest="fixture",

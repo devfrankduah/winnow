@@ -1,0 +1,2 @@
+# the tests need experiments/ and docs/, which only a checkout has
+prune tests

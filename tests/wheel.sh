@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Builds the wheel from the last commit, installs it alone in a new environment, and
+# uses it from an empty folder, so nothing can come from this checkout. pip needs the
+# network once, to get setuptools for the build.
+set -euo pipefail
+
+repo=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/source" "$work/empty"
+git -C "$repo" archive HEAD | tar -x -C "$work/source"
+git -C "$repo" ls-tree -r --name-only HEAD winnow > "$work/files.txt"
+
+python3 -m pip wheel --quiet --no-deps --wheel-dir "$work" "$work/source"
+python3 -m venv "$work/venv"
+"$work/venv/bin/python" -m pip install --quiet --no-index "$work"/winnow_mcp-*.whl
+PATH="$work/venv/bin:$PATH"
+cd "$work/empty"
+
+echo "What's in it:"
+python - "$work" <<'PY'
+import glob, importlib.metadata, pathlib, sys, zipfile
+import winnow
+
+work = pathlib.Path(sys.argv[1])
+names = zipfile.ZipFile(glob.glob(str(work / "*.whl"))[0]).namelist()
+files = (work / "files.txt").read_text().split()
+missing = set(files) - set(names)
+extra = {name for name in names if ".dist-info/" not in name} - set(files)
+assert not missing and not extra, f"missing {missing}, extra {extra}"
+assert sum(name.endswith("LICENSE") or name.endswith("UNICODE-LICENSE.txt")
+           for name in names if ".dist-info/licenses/" in name) == 2, "a license is missing"
+assert (work / "venv").resolve() in pathlib.Path(winnow.__file__).resolve().parents, winnow.__file__
+about = importlib.metadata.metadata("winnow-mcp")
+assert about["Version"] == winnow.__version__ and not importlib.metadata.requires("winnow-mcp")
+print(f"  {len(files)} files, version {about['Version']}, no dependencies")
+PY
+
+echo "The server lists its tools:"
+printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"wheel","version":"1"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | winnow-mcp 2> log.txt | tail -n 1 > tools.json
+python -c 'import json; print("  " + ", ".join(t["name"] for t in json.load(open("tools.json"))["result"]["tools"]))' |
+    tee /dev/stderr | grep -qx '  compact_document, compact_text, scan_for_injection, estimate_tokens'
+
+echo "Its tools can be approved, and a change needs approval:"
+winnow-pins approve tools.json --pins pins > approved.txt
+winnow-pins check tools.json --pins pins
+sed 's/Markdown/markdown/' tools.json > changed.json
+status=0; winnow-pins check changed.json --pins pins > changed.txt || status=$?
+test "$status" = 1 && grep '^CHANGED' changed.txt
+
+echo "The demo runs:"
+python -m winnow.demo | grep 'HIGH risk'

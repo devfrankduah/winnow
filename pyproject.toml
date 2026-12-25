@@ -1,18 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]       # the first to read a license expression
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "winnow"
-version = "0.1.0"
+name = "winnow-mcp"                 # "winnow" on PyPI is someone else's project
 description = "A lightweight MCP server that compacts documents to Markdown and scans them for prompt injection. Pure standard library."
+readme = "README.md"
+license = "MIT AND Unicode-3.0"
+license-files = ["LICENSE", "winnow/data/UNICODE-LICENSE.txt"]
 requires-python = ">=3.11"
 dependencies = []          # none: standard library only
+dynamic = ["version"]
+
+[project.urls]
+Source = "https://github.com/devfrankduah/winnow"
+
+[project.scripts]
+winnow-mcp = "winnow.server:main"
+winnow-pins = "winnow.pins:main"
 
 [dependency-groups]
 dev = ["pytest==9.2.0", "coverage==7.18.0", "hypothesis==6.179.0"]   # for the tests only
 
-[project.scripts]
-winnow = "winnow.server:main"
-
 [tool.setuptools]
-packages = ["winnow"]
+packages = ["winnow", "winnow.data"]
+
+[tool.setuptools.dynamic]
+version = {attr = "winnow.__version__"}
 
 [tool.setuptools.package-data]
-winnow = ["data/*.txt"]   # the pinned Unicode data confusables.py reads
+"winnow.data" = ["*.txt"]   # the pinned Unicode data confusables.py reads

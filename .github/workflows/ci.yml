@@ -61,6 +61,17 @@ jobs:
           git config --global --add safe.directory '*'
           bash tests/readme_commands.sh
 
+  wheel:
+    # Installs the package the way pip would, away from this checkout.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the wheel, install it and use it
+        run: bash tests/wheel.sh
+
   workflows:
     # Checks this file for the mistakes that let a pull request or a moved tag
     # run its own code here.
