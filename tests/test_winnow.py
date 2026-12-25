@@ -2658,6 +2658,10 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
           and text.startswith("winnow pins: 1 unchanged, 0 changed, 2 new, 1 removed"))
     check("a removal alone needs no approval",
           not pins.check(listing[:1], approved)["needs_approval"])
+    many = pins.approve([{"name": f"tool{i}"} for i in range(300)])
+    with mock.patch.object(confusables, "skeleton", wraps=confusables.skeleton) as skeleton:
+        pins.check([{"name": f"other{i}", "n": i} for i in range(300)], many)
+    check("each name's skeleton is worked out once, however many tools there are", skeleton.call_count == 600)
 
 
 def test_a_name_cant_pass_for_what_the_report_says_about_it():

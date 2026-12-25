@@ -123,6 +123,7 @@ def check(tools: list, pins: dict) -> dict:
     shows less than now holds; scan is winnow's scan of all of now. Raises
     ValueError for a definition that can't be shown, or that JSON can't hold."""
     approved = pins.get("tools", {})
+    alike = {confusables.skeleton(name): name for name in reversed(approved)}
     result = {"unchanged": [], "changed": [], "new": [], "removed": []}
     for tool in tools:
         name = tool["name"]
@@ -136,9 +137,7 @@ def check(tools: list, pins: dict) -> dict:
         entry = {"name": name, "now": tool, "gaps": shown.gaps(tool),
                  "scan": scan.scan_text(definition_text(tool))}
         if pin is None:
-            looks_like = next((other for other in approved
-                               if other != name and confusables.confusable(other, name)), None)
-            result["new"].append({**entry, "looks_like": looks_like})
+            result["new"].append({**entry, "looks_like": alike.get(confusables.skeleton(name))})
         else:
             old = pin["definition"]
             # compared as JSON, since in Python 1 == 1.0 == True
