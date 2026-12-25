@@ -296,7 +296,9 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 - `claude_desktop_config.example.json`: the client config shown above.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 - `pyproject.toml`: the package metadata (no dependencies, and what the tests use).
-  `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15.
+  `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15, this README's
+  commands, and [zizmor](https://github.com/zizmorcore/zizmor) on the workflow
+  itself.
   `LICENSE`: MIT.
 
 ## Limitations

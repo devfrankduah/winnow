@@ -13,6 +13,11 @@ on:
   # re-confirmed without pushing an empty commit.
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Actions and the container image are pinned to one version: a tag like v7 can be
+# moved to other code at any time.
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -21,8 +26,10 @@ jobs:
       matrix:
         python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "${{ matrix.python-version }}"
       - name: Install test deps
@@ -37,16 +44,32 @@ jobs:
   readme:
     # Ubuntu's own Python and nothing else installed, like a newcomer's machine.
     runs-on: ubuntu-latest
-    container: ubuntu:24.04
+    container: ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
     timeout-minutes: 15
     steps:
       - name: Install git and Python
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git python3 python3-venv
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
       - name: Run the README's commands
         shell: bash
         run: |
           git config --global --add safe.directory '*'
           bash tests/readme_commands.sh
+
+  workflows:
+    # Checks this file for the mistakes that let a pull request or a moved tag
+    # run its own code here.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run zizmor
+        env:
+          GH_TOKEN: ${{ github.token }}     # to look up the pinned commits
+        run: pipx run zizmor==1.33.1 .github/workflows
