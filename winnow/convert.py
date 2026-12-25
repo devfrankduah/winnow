@@ -235,6 +235,8 @@ def html_to_markdown(html: str) -> str:
 # --------------------------------------------------------------------------
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+# the same, in a file saved as "Strict Open XML"
+_STRICT_W = "{http://purl.oclc.org/ooxml/wordprocessingml/main}"
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 # elements that stand for a character
 _WORD_CHARACTERS = {f"{_W}tab": " ", f"{_W}ptab": " ", f"{_W}br": " ", f"{_W}cr": " ",
@@ -276,8 +278,6 @@ def docx_xml(file: str | BinaryIO) -> str:
         text = xml.decode("utf-16" if xml[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
     except UnicodeDecodeError as e:
         raise ValueError(f"not a valid .docx file: its text isn't {e.encoding}") from e
-    # Word's "Strict Open XML" files say the same things under another name.
-    text = text.replace("http://purl.oclc.org/ooxml/wordprocessingml/main", _W[1:-1])
     # A DOCTYPE can define entities that repeat their text many times over.
     if "<!DOCTYPE" in text or _LONG_NAMESPACE.search(text):
         raise ValueError("the .docx has a DOCTYPE or a very long namespace name, "
@@ -311,6 +311,10 @@ def _docx_xml_to_markdown(xml: str) -> str:
     """Walk the paragraphs of a word/document.xml. Detects heading styles and list
     items so the result is real Markdown, not a flat blob."""
     root = ET.fromstring(xml)
+    if _STRICT_W[1:-1] in xml:
+        for element in root.iter():
+            element.tag = element.tag.replace(_STRICT_W, _W)
+            element.attrib = {k.replace(_STRICT_W, _W): v for k, v in element.attrib.items()}
     # Word writes a text box twice: once for itself and once for older programs. An
     # emoji only has text the second time. So keep the first version that has any,
     # or the first of all, which can still hold a tab.

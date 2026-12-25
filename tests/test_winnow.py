@@ -1020,6 +1020,11 @@ def test_docx_limits():
     strict = small.replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main",
                            "http://purl.oclc.org/ooxml/wordprocessingml/main")
     check("a file saved as Strict Open XML is read", strict != small and _docx_result(strict) == "hi\n")
+    name = "http://purl.oclc.org/ooxml/wordprocessingml/main"
+    title = '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>' + name + "</w:t></w:r></w:p>"
+    check("its headings too, and a text about the format keeps the name it mentions",
+          _docx_result(strict.replace(paragraph("hi"), title)) == f"# {name}\n"
+          and _docx_result(document(title)) == f"# {name}\n")
     for mark, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
         file = os.path.join(tempfile.mkdtemp(), "marked.docx")
         with zipfile.ZipFile(file, "w") as z:
