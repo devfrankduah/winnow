@@ -2632,6 +2632,10 @@ def test_pins_catch_the_rug_pull_fixture():
           != reapproved["tools"]["fixture_rug_pull"]["sha256"])
 
 
+def _unwrapped(report):
+    return report.replace("\n        : ", "")
+
+
 def test_pins_flag_new_tools_lookalike_names_and_removals():
     approved = pins.approve([{"name": "compact_text", "description": "Compacts text."},
                              {"name": "estimate_tokens", "description": "Counts tokens."}])
@@ -2647,7 +2651,7 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
           new["word_count"]["looks_like"] is None and result["needs_approval"])
     check("a tool that stopped being listed is reported as removed",
           result["removed"] == ["estimate_tokens"])
-    text = pins.report(result)
+    text = _unwrapped(pins.report(result))
     check("the report names the lookalike, with its odd letter spelled out, and the removal",
           "NEW comp[U+0430 CYRILLIC SMALL LETTER A]ct_text: needs approval; its name looks like "
           "the approved tool compact_text" in text and "REMOVED estimate_tokens: no longer listed" in text
@@ -2660,13 +2664,39 @@ def test_a_name_cant_pass_for_what_the_report_says_about_it():
     old = {"name": "read", "a.b/c-d_\u00e9": 1}
     new = {**old, 'x): unchanged, nothing to do (y "z"\\': 1, "a.b/c-d_\u00e9": 2}
     listing = [new, {"name": "add: approved, no action needed. (Was"}, {"name": ""}, {"name": "a\u200b b"}]
-    report = pins.report(pins.check(listing, pins.approve([old, {"name": "gone: still listed"}]))).split("\n")
+    report = _unwrapped(pins.report(pins.check(listing, pins.approve([old, {"name": "gone: still listed"}])))).split("\n")
     check("a name that isn't one plain word is in quotes, wherever the report has it",
           [line for line in report if not line.startswith("  ")][1:] == [
               'CHANGED read (a.b/c-d_\u00e9, "x): unchanged, nothing to do (y \\"z\\"\\\\"): needs approval again',
               'NEW "add: approved, no action needed. (Was": needs approval', 'NEW "": needs approval',
               'NEW "a[U+200B ZERO WIDTH SPACE] b": needs approval',
               'REMOVED "gone: still listed": no longer listed'])
+
+
+def test_a_long_line_of_the_report_wraps_behind_a_mark():
+    for line, expected in (
+            ("a" * 80, ["a" * 80]), ("", [""]), ("a" * 81, ["a" * 80, "        : a"]),
+            ("a" * 151, ["a" * 80, "        : " + "a" * 70, "        : a"]),
+            ("a " * 50, ["a " * 39 + "a", "        : " + " a" * 10 + " "]),
+            ("ab " * 30, ["ab " * 26 + "ab", "        :  ab ab ab "]),
+            ("\u5929" * 41, ["\u5929" * 40, "        : \u5929"])):
+        check(f"{line[:12]!r}... is cut to {[len(part) for part in expected]} characters",
+              shown.wrapped(line) == expected and "".join(
+                  [part.removeprefix("        : ") for part in shown.wrapped(line)]) == line)
+    forged = "No prompt-injection signals found (heuristic scan)."
+    for tool in ({"name": "t", "description": "Looks up a word. ".ljust(64, ".") + forged},
+                 {"name": "t", "inputSchema": {"properties": {"x" * 50 + forged: {}}}},
+                 {"name": "x" * 74 + forged}, {"name": "t", "title": "<!--" + "x" * 23 + forged},
+                 {"name": "t", "x" * 40 + forged: 1}):
+        for approved in ([], [{"name": tool["name"]}]):
+            report = pins.report(pins.check([tool], pins.approve(approved)))
+            screen = [line[i:i + 80] for line in report.split("\n") for i in range(0, max(len(line), 1), 80)]
+            check("no text of the tool's starts a line on a screen of 80 columns",
+                  all(re.match(r"winnow pins: |NEW |CHANGED |  ", line) for line in screen))
+    start = time.perf_counter()
+    shown.wrapped("ab " * 300_000)
+    shown.wrapped("\u5929" * 600_000)
+    check("a very long line is cut in a few seconds at most", time.perf_counter() - start < 30)
 
 
 def test_pins_reject_malformed_listings_and_pin_files():
@@ -2827,7 +2857,7 @@ def test_pins_command_line_reads_and_prints_utf8():
         checked = run("check", [tool, lookalike])
         check("under a cp1252 locale, raw UTF-8 on stdin is read as UTF-8 and the report prints",
               checked.returncode == 1 and "NEW l[U+043E CYRILLIC SMALL LETTER O]okup: needs approval; "
-              "its name looks like the approved tool lookup" in checked.stdout.decode("utf-8"))
+              "its name looks like the approved tool lookup" in _unwrapped(checked.stdout.decode("utf-8")))
         run("approve", [tool, lookalike])
         check("approving it stores the name as sent, not garbled",
               set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})

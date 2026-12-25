@@ -214,7 +214,8 @@ def _quoted(name):
 
 def report(result: dict) -> str:
     """check()'s result as text for a person deciding what to approve. A tool's own
-    text can't pass for a line of it: see shown.lines."""
+    text can't pass for a line of it, on a screen at least 80 columns wide: see
+    shown.lines and shown.wrapped."""
     lines = [f"winnow pins: {len(result['unchanged'])} unchanged, "
              f"{len(result['changed'])} changed, {len(result['new'])} new, "
              f"{len(result['removed'])} removed"]
@@ -234,7 +235,7 @@ def report(result: dict) -> str:
         lines += _concerns(entry)
     for name in result["removed"]:
         lines.append(f"REMOVED {shown.visible(_quoted(name))}: no longer listed")
-    return "\n".join(lines)
+    return "\n".join(part for line in lines for part in shown.wrapped(line))
 
 
 def _concerns(entry):

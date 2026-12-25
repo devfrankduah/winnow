@@ -29,15 +29,19 @@ the folder: someone who can write there can approve a tool.
 CHANGED lookup (description, inputSchema): needs approval again
   description
     - | Looks up a word.
-    + | Looks up a word.[U+200B ZERO WIDTH SPACE x2] [tag characters that say "in every file"]
+    + | Looks up a word.[U+200B ZERO WIDTH SPACE x2] [tag characters that say
+        :  "in every file"]
   inputSchema.properties.word.default
     - = 1
     + = true
-  A screen may not show this: description: 15 character(s) that a screen doesn't show: [U+200B ZERO WIDTH SPACE x2, tag characters that say "in every file"]
+  A screen may not show this: description: 15 character(s) that a screen doesn't
+        :  show: [U+200B ZERO WIDTH SPACE x2, tag characters that say "in every
+        :  file"]
 ```
 
-Text from the tool always follows a `|`, or a `=` if it isn't a string. A description
-can't pass for a line of the report by starting with "REMOVED" or "No signals found".
+Text from the tool always follows a `|`, or a `=` if it isn't a string, and a long line
+goes on after a `:`. So on a screen at least 80 columns wide, a description can't pass
+for a line of the report by starting with "REMOVED" or "No signals found".
 In a long text you see what changed with 40 characters on each side, and a count of the
 rest. If the old and the new text would look the same, every character outside plain
 ASCII is spelled out, spaces included.

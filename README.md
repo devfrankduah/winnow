@@ -160,7 +160,8 @@ CHANGED lookup (description): needs approval again
   description
     - | Looks up a word.
     + | Looks up a word.[U+200B ZERO WIDTH SPACE x2]
-  A screen may not show this: description: 2 character(s) that a screen doesn't show: [U+200B ZERO WIDTH SPACE x2]
+  A screen may not show this: description: 2 character(s) that a screen doesn't
+        :  show: [U+200B ZERO WIDTH SPACE x2]
 ```
 
 It also names other places where a screen shows less than the model reads, like
@@ -240,7 +241,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A pin is the sha256 of canonical JSON, so key order and whitespace don't matter and any change to any field does | `test_definition_hash_is_canonical_and_covers_every_field` |
 | Pins catch the fixture's rug pull, show what changed and scan its new version; approving it again shows it once more and clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
 | Each approved tool has a file of its own. No tool's name leads out of the folder or shares a file with another, and approving one tool writes one file | `test_each_tool_has_its_own_pin_file` |
-| Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same` |
+| Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report on a screen 80 columns wide or more | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same`, `test_a_long_line_of_the_report_wraps_behind_a_mark`, `test_a_name_cant_pass_for_what_the_report_says_about_it` |
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
 | The tables and the example in docs/rug-pulls.md match the measurement: every change flagged, no unchanged tool flagged | `test_rug_pulls_doc_matches_the_measurement` |

@@ -27,6 +27,7 @@ from . import confusables
 from .scan import _SUBDIVISION_FLAG
 
 SCREEN_LINES, SCREEN_COLUMNS = 24, 80
+_GOES_ON = " " * 8 + ": "
 CONTEXT = 40    # unchanged characters shown on each side of a change
 
 # Blank by design, though Unicode files them under symbols and letters
@@ -208,6 +209,23 @@ def lines(value, every=False) -> list:
     if isinstance(value, str):
         return ["| " + visible(line, every) for line in value.split("\n")]
     return ["= " + visible(json.dumps(value, ensure_ascii=False), every)]
+
+
+def wrapped(line: str) -> list:
+    """A line of a report, cut to fit SCREEN_COLUMNS, with a ":" in front of each part
+    after the first. A terminal would wrap it without one, and the tool's text could
+    then begin a line as winnow's own words do."""
+    parts, start, space, columns, room = [], 0, 0, 0, SCREEN_COLUMNS
+    for i, ch in enumerate(line):
+        columns += _columns(ch)
+        if ch == " ":
+            space = i
+        if columns > room:
+            cut = space if space - start > SCREEN_COLUMNS // 2 else i      # before a space, or in a long word
+            parts.append(line[start:cut])
+            start, room = cut, SCREEN_COLUMNS - len(_GOES_ON)
+            columns = sum(map(_columns, line[start:i + 1]))
+    return [_GOES_ON * (n > 0) + part for n, part in enumerate([*parts, line[start:]])]
 
 
 def diff(old: dict, new: dict) -> list:
