@@ -2683,7 +2683,10 @@ def test_a_long_line_of_the_report_wraps_behind_a_mark():
             ("a" * 151, ["a" * 80, "        : " + "a" * 70, "        : a"]),
             ("a " * 50, ["a " * 39 + "a", "        : " + " a" * 10 + " "]),
             ("ab " * 30, ["ab " * 26 + "ab", "        :  ab ab ab "]),
-            ("\u5929" * 41, ["\u5929" * 40, "        : \u5929"])):
+            ("\u5929" * 41, ["\u5929" * 40, "        : \u5929"]),
+            # One column or two: it depends on the terminal, and on how old its tables are. An emoji
+            # new in Unicode 16, a trigram and a counting rod made wide there, a circled 1, a Cyrillic es.
+            *((ch * 41, [ch * 40, "        : " + ch]) for ch in "\U0001fae9\u2630\U0001d360\u2460\u0441")):
         check(f"{line[:12]!r}... is cut to {[len(part) for part in expected]} characters",
               shown.wrapped(line) == expected and "".join(
                   [part.removeprefix("        : ") for part in shown.wrapped(line)]) == line)

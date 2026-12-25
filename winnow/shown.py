@@ -100,9 +100,16 @@ def _joins_an_emoji(text, i):
 
 
 def _columns(ch):
-    """How many columns a character takes on a screen, at most. Chinese, Japanese and
-    Korean ones take two."""
+    """How many columns a character takes on most screens. Chinese, Japanese and Korean
+    ones take two."""
     return 8 if ch == "\t" else 1 + (unicodedata.east_asian_width(ch) in ("W", "F"))
+
+
+def _most_columns(ch):
+    """The most columns any terminal gives a character. An East Asian one can draw Greek
+    and Cyrillic letters wide, and a newer one symbols that Python's table has as narrow."""
+    unsure = unicodedata.east_asian_width(ch) == "A" or unicodedata.category(ch) in ("So", "No", "Cn")
+    return max(_columns(ch), 1 + unsure)
 
 
 def _name(ch):
@@ -244,14 +251,14 @@ def wrapped(line: str) -> list:
     then begin a line as winnow's own words do."""
     parts, start, space, columns, room = [], 0, 0, 0, SCREEN_COLUMNS
     for i, ch in enumerate(line):
-        columns += _columns(ch)
+        columns += _most_columns(ch)
         if ch == " ":
             space = i
         if columns > room:
             cut = space if space - start > SCREEN_COLUMNS // 2 else i      # before a space, or in a long word
             parts.append(line[start:cut])
             start, room = cut, SCREEN_COLUMNS - len(_GOES_ON)
-            columns = sum(map(_columns, line[start:i + 1]))
+            columns = sum(map(_most_columns, line[start:i + 1]))
     return [_GOES_ON * (n > 0) + part for n, part in enumerate([*parts, line[start:]])]
 
 
