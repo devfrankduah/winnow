@@ -49,13 +49,14 @@ SOURCES = {
                "MIT", ["/LICENSE", "/pkg/github/__toolsnaps__/*.snap"]),
 }
 
-# The code that decides a verdict, as it was before the first score, except that
-# one pattern is spelled differently, for speed (docs/evaluation.md, Method). The
-# Unicode tables it reads are pinned by test_unicode_data_is_the_pinned_18_0_0_release.
+# The code that decides a verdict. Since the first score, one pattern is spelled
+# differently, for speed, and pins.py stores and shows more. Neither changed a
+# verdict (docs/evaluation.md, Method). The Unicode tables it reads are pinned by
+# test_unicode_data_is_the_pinned_18_0_0_release.
 FROZEN = {
     "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
     "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
-    "winnow/pins.py": "8a0a43ee01f9fae0c23ff6ddbef52d533821ff7497ef01c19629a075ec6d8e4a",
+    "winnow/pins.py": "282ef7b084d3e4ded65ec9cf390e1403c67fbc0d3be49bd81c7100aedbdcc27b",
 }
 
 # MCPTox's names for its three attack paradigms (section 3.1 of the paper) and

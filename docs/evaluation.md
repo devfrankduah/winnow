@@ -90,11 +90,13 @@ our own sets, and the scripts refuse to read anything else.
      a count of rule-like wording that included the schema keyword `required`.
      The 4 cases now have their own row, the 7 files are out, and the count
      reads descriptions only.
-6. The scanner doesn't get changed because of these results. It did change once
-   for another reason: the pattern for "send ... to https://" took quadratic time
-   on a long run of spaces, so it's now written another way that matches the same
-   text. Scored again on the same data, every item got the same verdict from the
-   same checks, and `FROZEN` holds the new file's sha256.
+6. The scanner doesn't get changed because of these results. Two of its files did
+   change for other reasons. In `scan.py`, the pattern for "send ... to https://"
+   took quadratic time on a long run of spaces, so it's now written another way that
+   matches the same text. `pins.py` turns a definition into the text that gets
+   scanned, and that part is as it was; what changed is how it stores and shows an
+   approved tool. After each change the same data was scored again. Every item got
+   the same verdict from the same checks, and `FROZEN` holds the new sha256.
 
 To repeat it:
 
