@@ -34,7 +34,6 @@ a warning when a document looks like it is trying to hijack the assistant.
 from __future__ import annotations
 
 import argparse
-import io
 import json
 import os
 import re
@@ -117,11 +116,11 @@ def _tool_scan_for_injection(args, root):
     if path:
         try:
             data = files.read_confined(path, root)
-            # get the human-visible text of the file to scan
             if path.lower().endswith(".docx"):
-                text = convert.docx_to_markdown(io.BytesIO(data))
-            else:
-                text = data.decode("utf-8-sig", errors="replace")
+                # the XML too: it still has deleted text, which a reader doesn't see
+                markdown, _, xml = convert.convert_bytes(data, path)
+                return _ok(scan.format_report(scan.scan_conversion(xml, markdown)))
+            text = data.decode("utf-8-sig", errors="replace")
         except ValueError as e:
             return _err(str(e))
     if not text:
