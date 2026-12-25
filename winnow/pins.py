@@ -77,11 +77,13 @@ def definition_text(value) -> str:
 def tools_from(listing) -> list:
     """The tools in a tools/list response, its result, or the bare array.
     Raises ValueError for anything else, and for two tools with one name."""
+    _refuse_other_spellings(listing)
     if isinstance(listing, dict) and "result" in listing:
         # a client given a result reads its tools, and a server can add any field to one
         if "tools" in listing:
             raise ValueError("the listing has both tools and a result, and a client could read either")
         listing = listing["result"]
+        _refuse_other_spellings(listing)
     if isinstance(listing, dict):
         if listing.get("nextCursor") is not None:
             raise ValueError("the listing is one page of several, as it has a nextCursor: join the "
@@ -95,6 +97,15 @@ def tools_from(listing) -> list:
     if twice:
         raise ValueError("the listing has more than one tool named " + ", ".join(map(_quoted, twice)))
     return listing
+
+
+def _refuse_other_spellings(response):
+    """Some JSON readers, Go's among them, take "Tools" for "tools", and could take
+    the tools from there."""
+    for key in response if isinstance(response, dict) else ():
+        for known in ("result", "tools", "nextCursor"):
+            if key != known and key.casefold() == known.casefold():
+                raise ValueError(f"the listing has {_quoted(key)}, which some programs read as {known}")
 
 
 def approve(tools: list, pins: dict | None = None, names=None) -> dict:

@@ -2708,7 +2708,11 @@ def test_a_long_line_of_the_report_wraps_behind_a_mark():
 
 def test_pins_reject_malformed_listings_and_pin_files():
     for bad in ({}, {"result": {}}, [{"description": "no name"}], [{"name": 3}], "tools",
-                {"tools": [{"name": "a", "description": "changed"}], "result": {"tools": [{"name": "a"}]}}):
+                {"tools": [{"name": "a", "description": "changed"}], "result": {"tools": [{"name": "a"}]}},
+                {"tools": [{"name": "a"}], "Tools": [{"name": "a", "description": "changed"}]},
+                {"tools": [{"name": "a"}], "tool\u017f": []}, {"tools": [{"name": "a"}], "NextCursor": "2"},
+                {"result": {"tools": [{"name": "a"}]}, "RESULT": {"tools": []}},
+                {"result": {"tools": [{"name": "a"}], "TOOLS": []}}):
         try:
             pins.tools_from(bad)
             ok = False
