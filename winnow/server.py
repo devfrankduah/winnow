@@ -37,6 +37,7 @@ import argparse
 import io
 import json
 import os
+import re
 import signal
 import sys
 
@@ -135,17 +136,16 @@ def _tool_estimate_tokens(args, root):
     return _ok("~" + str(n) + " tokens (rough estimate; " + str(len(text)) + " chars).")
 
 
+# How JSON begins, whether or not the rest of it is valid: JSON Lines and an answer
+# that was cut off come back unchanged, while a log line, "[2026-01-01] start", is text.
+_JSON_START = re.compile(r"""\{|\[\s*(?:["{\[\]]|(?:-?\d[\d.]*(?:e[+-]?\d+)?|true|false|null)\s*[,\]])""")
+
+
 def _guess_kind(text):
     t = text.lstrip()[:400].lower()
     if t.startswith("<") and ("</" in text or "/>" in text):
         return "html"
-    if t.startswith(("{", "[")):
-        try:
-            json.loads(text)
-            return "json"
-        except (ValueError, RecursionError):
-            pass        # a log line can start with a bracket too
-    return "text"
+    return "json" if _JSON_START.match(t) else "text"
 
 
 TOOLS = {

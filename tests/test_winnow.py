@@ -872,6 +872,12 @@ def test_json_to_markdown_invalid_falls_back():
     log = _tools_call("compact_text", {"text": "[2026-01-01] start      ok   \n\n\n\n[2026-01-02] stop"})
     check("pasted text that only starts like JSON is tidied as text",
           log["content"][0]["text"].endswith("\n\n[2026-01-01] start ok\n\n[2026-01-02] stop\n"))
+    for pasted in ('{"a": "x  y"}\n{"b":  1}\n', '["x  y"]\n["z"]\n', '[1, "x  y"]\n[2]\n',
+                   '[\n    {"a": "x  y"},\n    {"a": "cut o', "{'a': 'x  y'}", '{"a": "x  y",}',
+                   '{"n": ' + "9" * 5000 + ', "a": "x  y"} {'):
+        out = _tools_call("compact_text", {"text": pasted})["content"][0]["text"]
+        check(f"pasted JSON that isn't valid comes back as it was: {pasted[:24]!r}",
+              "treated as json" in out and out.endswith("Estimate.\n\n" + pasted))
 
 
 def test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code():
