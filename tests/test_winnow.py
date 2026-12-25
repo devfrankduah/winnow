@@ -1059,7 +1059,7 @@ def test_docx_text_in_a_box_comes_out_once():
     mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
     inside = "<w:txbxContent><w:p><w:r><w:t>in the box</w:t></w:r></w:p></w:txbxContent>"
     choice, fallback = f"<mc:Choice>{inside}</mc:Choice>", f"<mc:Fallback>{inside}</mc:Fallback>"
-    for versions in (choice + fallback, fallback):
+    for versions in (choice + fallback.replace("in the box", "for older programs"), fallback):
         _make_docx_xml(path, f"<w:p><w:r><w:t>before</w:t></w:r><w:r><mc:AlternateContent {mc}>"
                              f"{versions}</mc:AlternateContent></w:r></w:p>")
         check("a box with a version for older programs comes out once",
@@ -1069,6 +1069,10 @@ def test_docx_text_in_a_box_comes_out_once():
                          "</mc:AlternateContent><w:t> done</w:t></w:r></w:p>")
     check("an emoji, whose text is only in the version for older programs, is kept",
           convert.docx_to_markdown(path) == "well \U0001f603 done\n")
+    _make_docx_xml(path, f"<w:p><w:r><w:t>one</w:t><mc:AlternateContent {mc}><mc:Choice><w:tab/>"
+                         "</mc:Choice></mc:AlternateContent><w:t>two</w:t></w:r></w:p>")
+    check("a tab that comes in versions, with no text in any, still keeps words apart",
+          convert.docx_to_markdown(path) == "one two\n")
     _make_docx_xml(path, "<w:p><w:r><w:t>Name</w:t><w:tab/><w:t>Date</w:t><w:br/><w:t>co</w:t>"
                          "<w:noBreakHyphen/><w:t>op</w:t><w:cr/><w:t>page</w:t><w:ptab/><w:t>1</w:t></w:r></w:p>")
     check("tabs, line breaks and hard hyphens keep words apart",

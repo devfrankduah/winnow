@@ -312,11 +312,12 @@ def _docx_xml_to_markdown(xml: str) -> str:
     items so the result is real Markdown, not a flat blob."""
     root = ET.fromstring(xml)
     # Word writes a text box twice: once for itself and once for older programs. An
-    # emoji only has text the second time. So keep the first version that has any.
+    # emoji only has text the second time. So keep the first version that has any,
+    # or the first of all, which can still hold a tab.
     with_text = set()
     for element in reversed(list(root.iter())):     # what's inside an element first
         if element.tag == f"{_MC}AlternateContent":
-            element[:] = [version for version in element if version in with_text][:1]
+            element[:] = ([version for version in element if version in with_text] or list(element))[:1]
         if element.tag == f"{_W}t" or any(child in with_text for child in element):
             with_text.add(element)
     body = root.find(f"{_W}body")
