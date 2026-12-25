@@ -1,0 +1,7 @@
+- id: winnow-pins
+  name: winnow pins
+  description: Fails when the tools an MCP server lists aren't the ones you approved.
+  entry: winnow-pins check
+  language: python
+  pass_filenames: false
+  always_run: true    # git doesn't pass on a deleted file, and a deleted pin takes an approval back

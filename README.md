@@ -170,7 +170,7 @@ tool's name looks like an approved one's. In a set of 1,350 changes made for thi
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
 the same on both sides, and winnow's doesn't.
 [docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
-run the check in GitHub Actions.
+run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
 
 ## How much it saves

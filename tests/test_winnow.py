@@ -2994,6 +2994,21 @@ def test_the_github_action_checks_the_listing_and_nothing_else_talks():
               and "##[error]no" in refused.stdout.split("\n::")[0] and not refused.stderr)
 
 
+def test_the_package_the_hook_and_the_registry_file_agree():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def read(name):
+        with open(os.path.join(root, name), encoding="utf-8") as f:
+            return f.read()
+
+    project = tomllib.loads(read("pyproject.toml"))["project"]
+    hook = read(".pre-commit-hooks.yaml")
+    entry = re.search(r"^  entry: (.+)$", hook, re.M)[1].split()
+    check("the pre-commit hook runs a command the package installs, also when a commit only deletes a pin",
+          project["scripts"][entry[0]] == "winnow.pins:main" and entry[1:] == ["check"]
+          and re.search(r"^  always_run: true\b", hook, re.M))
+
+
 def test_pins_command_line_reads_and_prints_utf8():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}

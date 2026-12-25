@@ -83,6 +83,16 @@ action and upload that file with GitHub's `github/codeql-action/upload-sarif`, i
 with `if: always()`. The job needs `security-events: write` in its permissions for that.
 Outside GitHub, `python -m winnow.pins check` takes `--sarif` too.
 
+To check before each commit instead, use the [pre-commit](https://pre-commit.com) hook:
+
+```yaml
+- repo: https://github.com/devfrankduah/winnow
+  rev: <commit>
+  hooks:
+    - id: winnow-pins
+      args: [tools.json, --pins, pins]
+```
+
 ## What a screen leaves out
 
 Every client draws a tool its own way, and I don't know what yours shows. So this
