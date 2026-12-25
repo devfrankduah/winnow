@@ -217,6 +217,7 @@ example.
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
 | A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE, a namespace name of 300 characters or a compression Word doesn't use | `test_docx_limits`, `test_a_long_namespace_name_is_refused` |
 | Text in a Word text box comes out once, and tabs and line breaks keep words apart | `test_docx_text_in_a_box_comes_out_once` |
+| Plain text keeps its indentation, and so does code in a web page, but a Word paragraph doesn't. Spaces at the end of a line go, and a run of blank lines, or of spaces inside a line, becomes one | `test_indentation_is_kept` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified with every key, string and number kept. A string with a `\u` code in it is written with the character itself, except for control characters, which JSON has to escape. Invalid JSON passes through unchanged | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF, images and other binary files are refused with a message saying why. A binary file is one that ends in .pdf, .xlsx, .pptx, .png, .jpg, .jpeg or .gif, or has a zero byte in it | `test_convert_file_dispatch_and_unsupported`, `test_a_binary_file_is_refused_whatever_its_name` |

@@ -145,7 +145,7 @@ class _HTMLToMarkdown(HTMLParser):
             self._pre += 1
             self._start_line(2, "```\n")
         elif tag == "li":
-            # one level is enough: _tidy shortens any longer run of spaces
+            # one level is enough: lists nested 10,000 deep would come to 100 MB of spaces
             indent = "  " if len(self.list_stack) > 1 else ""
             if self.list_stack and self.list_stack[-1] == "ol":
                 self.ol_counter[-1] += 1
@@ -236,7 +236,7 @@ def html_to_markdown(html: str) -> str:
     # character reference would lose the page. Both mean "no such character".
     p.feed(re.sub(r"(?<=&#)\d{4000,}", "9999999", html))
     p.close()
-    return _tidy("".join(p.out))
+    return _tidy("".join(p.out).lstrip())
 
 
 # --------------------------------------------------------------------------
@@ -473,8 +473,8 @@ def _shorten_json(match):
 
 
 def text_to_markdown(text: str) -> str:
-    """Plain text / already-markdown: strip trailing spaces, collapse 3+ blank
-    lines to one. Cheap, lossless-enough, always safe."""
+    """Plain text / already-markdown: drop trailing spaces, and shorten a run of blank
+    lines, or of spaces inside a line, to one. Indentation stays: code needs it."""
     return _tidy(text)
 
 
@@ -486,8 +486,8 @@ def _tidy(md: str) -> str:
     # trailing spaces; the lookbehind starts each run once, so long ones stay fast
     md = re.sub(r"(?<![ \t])[ \t]+\n", "\n", md)
     md = re.sub(r"\n{3,}", "\n\n", md)          # excess blank lines
-    md = re.sub(r"[ \t]{2,}", " ", md)          # runs of inline spaces
-    return md.strip() + "\n"
+    md = re.sub(r"(?<=[^ \t\n\f])[ \t]{2,}", " ", md)   # runs of spaces, but not indentation
+    return md.lstrip("\n").rstrip() + "\n"
 
 
 EXT_MAP = {

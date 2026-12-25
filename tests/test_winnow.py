@@ -222,6 +222,22 @@ def test_html_keeps_words_apart():
     check("a phrase split over two elements is still found", answer.startswith("[winnow] WARNING"))
 
 
+def test_indentation_is_kept():
+    code = "def f():\n    if x:\n        return 1\n\tpass"
+    check("a file's indentation is kept, its first line's too",
+          convert.convert_text(f"\n \n  {code}\n", "text") == f"  {code}\n")
+    check("so is what comes after a page break", convert.convert_text("a\n\f    b", "text") == "a\n\f    b\n")
+    check("so is that of code in a web page",
+          convert.html_to_markdown(f"<p>Try:</p><pre>{code}</pre>") == f"Try:\n\n```\n{code}\n```\n")
+    check("a list in a list is indented", convert.html_to_markdown(
+        "<ol><li>a<ul><li>b</ul><li>c</ol>") == "1. a\n  - b\n2. c\n")
+    check("a run of spaces in a line or of blank lines becomes one, and spaces at the end go",
+          convert.convert_text("\n\na   b\t\tc\u00a0   d  \n \n\n\n\n  e   f\n\n", "text") == "a b c\u00a0 d\n\n  e f\n")
+    p = os.path.join(tempfile.mkdtemp(), "a.docx")
+    _make_docx(p, [(None, "    return 1")])
+    check("a Word paragraph loses its indentation", convert.docx_to_markdown(p) == "return 1\n")
+
+
 def test_html_conversion_saves_tokens():
     html = "<div class='a'><div class='b'><p>" + ("word " * 40) + "</p></div></div>"
     md = convert.html_to_markdown(html)
