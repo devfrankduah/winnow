@@ -9,6 +9,7 @@ both via the pure handler and via a live subprocess speaking over stdin/stdout.
 """
 
 import ast
+import collections
 import hashlib
 import io
 import json
@@ -2584,6 +2585,73 @@ def test_other_scanners_doc_matches_the_results():
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
     check("the README quotes the comparison",
           f"caught {len(caught[cisco])} and flagged {alarms[cisco]}." in readme)
+
+
+def test_scoreboard_doc_matches_the_results():
+    from experiments import external_eval as ext, other_scanners as others, scoreboard as board
+
+    def text(*path):
+        with open(os.path.join(ext.ROOT, *path), encoding="utf-8") as f:
+            return " ".join(f.read().split())
+    results = board._results()
+    check("the results came from the pinned scanners, on the tools the first comparison used",
+          results["scanners"] == {name: list(pinned) for name, pinned in board.SCANNERS.items()}
+          and {name: len(ids) for name, ids in results["ids"].items()}
+          == {name: s["n"] for name, s in json.loads(text("experiments", "other_scanners_results.json"))["sets"].items()})
+    poisoned, *real = others.SETS
+    for scanner, sets in others.verdicts().items():
+        check(f"{scanner} flags the same tools as in the first comparison",
+              all(board.flagged(scanner, name) == set(ids) for name, ids in sets.items()))
+
+    doc = text("docs", "scoreboard.md")
+    for table in board.markdown().strip().split("\n\n"):
+        check(f"docs/scoreboard.md has the table {table.split('|')[1:3]}", " ".join(table.split()) in doc)
+    caught = {name: board.flagged(name, poisoned) for name in board.SCANNERS}
+    alarms = {name: {(s, key) for s in real for key in board.flagged(name, s)} for name in board.SCANNERS}
+    atr, audit = "Agent Threat Rules", "agent-audit"
+    seen = sum(set(rules) == {board.SEEN[atr]} for rules in results["results"][atr][poisoned]["rules"].values())
+    place = 1 + sum(len(ids) > len(caught["winnow"]) for ids in caught.values())
+    hits = collections.Counter(key for ids in caught.values() for key in ids)
+    unseen = collections.Counter(key for name, ids in caught.items() for key in ids if name != atr or
+                                 set(results["results"][atr][poisoned]["rules"][key]) != {board.SEEN[atr]})
+
+    def share(name, what):
+        return f"{sum(len(results['results'][name][s][what]) for s in real) / 1267:.1%}"
+    profile, quality = "runtime-profile", "schema-quality"
+    observatory = results["results"]["MCP Observatory"]
+    without = [f"{sum(set(rules) != {profile} for s in sets for rules in observatory[s]['rules'].values()) / n:.1%}"
+               for sets, n in (([poisoned], 485), (real, 1267))]
+    failing = [set(observatory[s]["rules"][key]) for s in real for key in observatory[s]["own verdict"]]
+    errors = {name: sum(len(s["errors"]) for s in sets.values()) for name, sets in results["results"].items()}
+    others_caught = set().union(*(ids for name, ids in caught.items() if name != "winnow"))
+    check("the most caught is agent-audit's, without the rule that saw the data, and so are the most alarms",
+          max(caught, key=lambda name: len(caught[name]) - seen * (name == atr)) == audit
+          and max(alarms, key=lambda name: len(alarms[name])) == audit)
+    check("another scanner caught everything winnow did", caught["winnow"] <= others_caught)
+    for claim in (f"winnow came {place}th of {len(caught)} on poisoned tools**, with {len(caught['winnow'])} of 485. "
+                  f"It flagged {len(alarms['winnow'])} of the 1,267 real ones",
+                  f"caught the most, {len(caught[atr])}, and flagged {len(alarms[atr])} real tools. "
+                  f"But {seen} of the {len(caught[atr])} were caught only by the rule",
+                  f"agent-audit is first with {len(caught[audit])}, and it flagged the most real tools, {len(alarms[audit])}",
+                  f"{len(hits)} of the 485 were flagged by at least one scanner, and "
+                  f"{sum(n == 1 for n in hits.values())} by exactly one. Without that rule it's {len(unseen)} and "
+                  f"{sum(n == 1 for n in unseen.values())}",
+                  f"{len(set().union(*alarms.values()))} of the 1,267 real tools were flagged by at least one",
+                  f"{sum(errors.values())} errors are left**, all for MCP Observatory",
+                  f"from 41 to {len(caught['MCP Observatory'])} poisoned tools and from 1 to "
+                  f"{len(alarms['MCP Observatory'])} real ones",
+                  f"devlab-group's from 35 to {len(alarms['devlab-group mcp-scanner'])} real ones",
+                  f"to {share('SkillShield', 'rules')} for SkillShield",
+                  f"to {share('devlab-group mcp-scanner', 'rules')} for devlab-group's scanner",
+                  f"to {share('MCP Observatory', 'rules')} for MCP Observatory",
+                  f"own verdict went from 0.1% of them to {share('MCP Observatory', 'own verdict')}",
+                  f"any finding from 8.5% to {len(observatory[poisoned]['rules']) / 485:.1%}",
+                  f"Without them they'd be {without[0]} and {without[1]}",
+                  f"{sum(rules <= {profile, quality} for rules in failing)} of the {len(failing)} real tools that "
+                  f"fail its own verdict"):
+        check(f"docs/scoreboard.md says {claim!r}", claim in doc)
+    check("and only MCP Observatory has errors", {name for name, n in errors.items() if n} == {"MCP Observatory"})
+    check("the README quotes it", f"it came {place}th of {len(caught)} at catching the poisoned tools" in text("README.md"))
 
 
 def test_learned_baseline_splits_by_server_and_matches_the_doc():

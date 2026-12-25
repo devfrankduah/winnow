@@ -133,7 +133,8 @@ Those attacks were written by the scanner's author, which flatters it.
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
 1,267 real ones (0.5%). On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
-flagged 12.
+flagged 12. [docs/scoreboard.md](docs/scoreboard.md) runs winnow and 13 other
+open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
 
 ## Pin tool definitions against rug pulls
 
@@ -266,6 +267,7 @@ example.
 | The scanner-rate tables in docs/scanner-rates.md match the measurement, with a row for every count from the scanner at 4544c1f | `test_scanner_rates_doc_matches_the_measurement` |
 | The tables in docs/evaluation.md, and the numbers quoted from it here, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
 | The comparison with two other scanners in docs/evaluation.md matches the stored results | `test_other_scanners_doc_matches_the_results` |
+| The tables and the results in docs/scoreboard.md match the stored results of all 14 scanners | `test_scoreboard_doc_matches_the_results` |
 | The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
@@ -329,7 +331,10 @@ or newer, then `pytest`):
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,
   on the same tools. `experiments/other_scanners_results.json` holds what they
-  flagged.
+  flagged. `experiments/scoreboard.py` runs those and eleven more with the network
+  blocked, and prints the tables in `docs/scoreboard.md`.
+  `experiments/scoreboard_results.json` holds each scanner's result on each tool,
+  without the text.
 - `experiments/learned_baseline.py`: a small classifier trained on MCPTox, for
   comparison only. `experiments/learned_results.json` holds what it flagged.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
@@ -341,6 +346,7 @@ or newer, then `pytest`):
   `docs/test-fixture.md`: what the fixture serves and what it doesn't.
   `docs/scanner-rates.md`: the scanner's detection and false-positive rates on
   our own attacks. `docs/evaluation.md`: the same on other people's.
+  `docs/scoreboard.md`: winnow and 13 other scanners on those.
   `docs/performance.md`: speed and memory. `docs/releasing.md`: what's ready for
   a first release, and what's left.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs

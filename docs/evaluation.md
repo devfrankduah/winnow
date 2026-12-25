@@ -292,11 +292,12 @@ in the registry, GitHub's and MCPTox's 45 had none.
 
 ## Next to other scanners
 
-Two open-source scanners can check tool definitions on your own machine, with no
-account and nothing sent anywhere: [Cisco's mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner)
-4.8.9 with its YARA rules, and [mcp-shield](https://github.com/riseandignite/mcp-shield)
-1.0.4. Both ran on the same tools with the network blocked, and a tool counts as
-flagged if any check fires, as for winnow.
+I first compared winnow with two open-source scanners that check tool definitions on
+your own machine, with no account and nothing sent anywhere:
+[Cisco's mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) 4.8.9 with its
+YARA rules, and [mcp-shield](https://github.com/riseandignite/mcp-shield) 1.0.4. Both
+ran on the same tools with the network blocked, and a tool counts as flagged if any
+check fires, as for winnow.
 
 | Scanner | MCPTox tools caught | Rate | 95% interval | Real tools flagged | Rate | 95% interval |
 | ------- | ------------------: | ---: | -----------: | -----------------: | ---: | -----------: |
@@ -375,7 +376,9 @@ only by winnow.
 - Left out: [Snyk's agent-scan](https://github.com/snyk/agent-scan) needs an
   account token, [Ramparts](https://github.com/highflame-ai/ramparts) connects
   to running servers, and [mcp-watch](https://github.com/kapilduraphe/mcp-watch)
-  reads a server's source code.
+  reads a server's source code. [scoreboard.md](scoreboard.md) came later. It runs
+  Ramparts and ten more, by starting a small server that lists one tool where a
+  scanner needs one.
 
 To repeat it, with Node and the packages named in the script:
 
