@@ -86,7 +86,9 @@ def _tool_compact_document(args, root):
         return _err(str(e))
     warn = _warn_header(scan.scan_conversion(raw, md))
     s = savings(raw, md)
-    action = " passed through unchanged" if kind == "csv" else " -> markdown"
+    action = " -> markdown"
+    if kind == "csv":
+        action = " passed through unchanged" if md == raw else " cut after 200 rows"
     header = ("[winnow] " + kind + action + " | ~" + str(s["tokens_before"])
               + " tokens -> ~" + str(s["tokens_after"]) + " (saved ~"
               + str(s["saved"]) + ", " + str(s["percent"]) + "%). Estimate.\n\n")

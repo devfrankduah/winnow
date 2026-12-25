@@ -276,6 +276,11 @@ def test_csv_passes_through_unchanged():
           and text.endswith("id,name\n1,A\u200bd\u200ba\u200b\n"))
     check("a CSV is scanned once, so its 3 zero-width characters count as 3",
           "contains 3 invisible" in text)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("id\n" + "1\n" * 201)
+    text = _tools_call("compact_document", {"path": path}, d)["content"][0]["text"]
+    check("one that was cut says so instead",
+          "csv cut after 200 rows |" in text and text.endswith("(+1 more rows omitted)\n"))
     pasted = _tools_call("compact_text", {"text": "x,y\n1,2\n", "format": "csv"})
     check("compact_text returns pasted CSV unchanged",
           pasted["content"][0]["text"].endswith("\n\nx,y\n1,2\n"))
