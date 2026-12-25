@@ -212,7 +212,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Text in a Word text box comes out once, and tabs and line breaks keep words apart | `test_docx_text_in_a_box_comes_out_once` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified with every key and number as it was written, and invalid JSON passes through unchanged | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
-| PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
+| PDF, images and other binary files are refused with a message saying why. A binary file is one that ends in .pdf, .xlsx, .pptx, .png, .jpg, .jpeg or .gif, or has a zero byte in it | `test_convert_file_dispatch_and_unsupported`, `test_a_binary_file_is_refused_whatever_its_name` |
 | A tool call is stopped after 30 seconds and the server goes on, and an answer is cut at 400,000 characters with a note | `test_a_slow_call_is_stopped_and_the_server_goes_on`, `test_an_alarm_after_the_call_does_nothing`, `test_the_server_starts_with_a_time_limit`, `test_answers_are_cut_at_400_000_characters` |
 | A long run of spaces or of nested lists doesn't take quadratic time, and the scanner pattern rewritten for that matches the same text | `test_long_runs_dont_take_quadratic_time`, `test_the_faster_exfiltration_pattern_matches_the_same_text` |
 | Winnow speaks MCP 2025-11-25, 2025-06-18 and 2024-11-05 through `initialize`, and with the fixture off lists exactly the four tools in the table, with the arguments shown | `test_conformance_initialize_negotiates_the_version`, `test_mcp_tools_list` |
@@ -348,7 +348,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 
 - **No PDF or images.** Extracting text from a PDF reliably, or reading an
   image, needs heavy dependencies. Winnow says so and asks you to convert the
-  file first.
+  file first. It also refuses text saved as UTF-16, and a text file with zero bytes
+  in it, such as a damaged log.
 - **It reads a Word file's body and nothing else.** Headers, footers, notes and
   comments are left out of the Markdown and aren't scanned, and the same goes for
   equations. Pictures' descriptions, and WordArt from before Word 2010, are left

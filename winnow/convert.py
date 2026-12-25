@@ -525,6 +525,25 @@ def convert_text(text: str, kind: str) -> str:
     return text_to_markdown(text)
 
 
+def decode_text(data: bytes, name: str) -> str:
+    """The text of a file with this name. Raises ValueError for a binary file, which would
+    come out as noise. Nearly all of them have a zero byte, and ordinary text doesn't. A
+    few PDFs have none, so the commonest kinds are known by name too."""
+    ext = os.path.splitext(name)[1].lower()
+    if ext in NEEDS_HEAVY:
+        raise ValueError(
+            f"{ext} needs {NEEDS_HEAVY[ext]}, which Winnow keeps out of scope to "
+            f"stay dependency-free. Convert it to text/HTML/DOCX first, or use a "
+            f"dedicated extractor.")
+    if b"\0" in data:
+        raise ValueError(
+            "this file isn't plain text: it has zero bytes in it. Convert it to "
+            "text/HTML/DOCX first. If it is text, save it as UTF-8 with no zero bytes.")
+    # -sig: Windows programs start a file with a mark that isn't part of its text,
+    # and in the middle of a text the same character is a way to hide something.
+    return data.decode("utf-8-sig", errors="replace")
+
+
 def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
     """Convert the contents of a file with this name to compact Markdown.
 
@@ -532,19 +551,11 @@ def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
     scanner and the token estimate: for a .docx it's the XML inside, because the
     zip's compressed bytes are noise to both. Raises ValueError for formats out of
     scope, with a message meant to be shown to the user."""
-    ext = os.path.splitext(name)[1].lower()
-    if ext in NEEDS_HEAVY:
-        raise ValueError(
-            f"{ext} needs {NEEDS_HEAVY[ext]}, which Winnow keeps out of scope to "
-            f"stay dependency-free. Convert it to text/HTML/DOCX first, or use a "
-            f"dedicated extractor.")
     kind = detect_kind(name)
     if kind == "docx":
         xml = docx_xml(io.BytesIO(data))
         return _docx_xml_to_markdown(xml), kind, xml
-    # -sig: Windows programs start a file with a mark that isn't part of its text,
-    # and in the middle of a text the same character is a way to hide something.
-    raw = data.decode("utf-8-sig", errors="replace")
+    raw = decode_text(data, name)
     # these keep their line endings, so what isn't converted comes back as stored
     text = raw if kind in ("csv", "json") else raw.replace("\r\n", "\n").replace("\r", "\n")
     return convert_text(text, kind), kind, raw

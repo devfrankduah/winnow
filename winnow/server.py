@@ -127,7 +127,7 @@ def _tool_scan_for_injection(args, root):
             if path.lower().endswith(".docx"):
                 markdown, kind, xml = convert.convert_bytes(data, path)
                 return _ok(scan.format_report(scan_file(xml, markdown, kind)))
-            text = data.decode("utf-8-sig", errors="replace")
+            text = convert.decode_text(data, path)
         except ValueError as e:
             return _err(str(e))
     if not text:

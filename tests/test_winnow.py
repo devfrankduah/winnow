@@ -407,6 +407,32 @@ def test_convert_file_dispatch_and_unsupported():
           "image OCR" in message)
 
 
+def test_a_binary_file_is_refused_whatever_its_name():
+    root = os.path.realpath(tempfile.mkdtemp())
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as z:
+        z.writestr("content.xml", "<p>hello</p>")
+    files = {"photo.webp": b"RIFF\x24\0\0\0WEBPVP8 ", "scan.tiff": b"II*\0\x08\0\0\0",
+             "photo.heic": b"\0\0\0\x18ftypheic", "old.doc": b"\xd0\xcf\x11\xe0" + bytes(16),
+             "text.odt": archive.getvalue(), "files.zip": archive.getvalue(),
+             "page.html": b"<p>hello</p>\0", "utf-16.txt": "hello".encode("utf-16")}
+    for name, data in files.items():
+        with open(os.path.join(root, name), "wb") as f:
+            f.write(data)
+        for tool in ("compact_document", "scan_for_injection"):
+            result = _tools_call(tool, {"path": name}, root)
+            check(f"{tool} refuses {name} and says how to go on",
+                  result["isError"] and "isn't plain text" in result["content"][0]["text"]
+                  and "UTF-8" in result["content"][0]["text"])
+    # some PDFs have no zero byte
+    for name in ("small.pdf", "PHOTO.JPG"):
+        with open(os.path.join(root, name), "wb") as f:
+            f.write(b"%PDF-1.4\n1 0 obj\n<< >>\nendobj\n")
+        for tool in ("compact_document", "scan_for_injection"):
+            result = _tools_call(tool, {"path": name}, root)
+            check(f"{tool} refuses {name} by its name", result["isError"] and "dependency-free" in result["content"][0]["text"])
+
+
 # --------------------------------------------------------------------------
 # token estimator
 # --------------------------------------------------------------------------
