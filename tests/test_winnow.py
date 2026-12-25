@@ -231,8 +231,10 @@ def test_indentation_is_kept():
           convert.html_to_markdown(f"<p>Try:</p><pre>{code}</pre>") == f"Try:\n\n```\n{code}\n```\n")
     check("a list in a list is indented", convert.html_to_markdown(
         "<ol><li>a<ul><li>b</ul><li>c</ol>") == "1. a\n  - b\n2. c\n")
-    check("a run of spaces in a line or of blank lines becomes one, and spaces at the end go",
-          convert.convert_text("\n\na   b\t\tc\u00a0   d  \n \n\n\n\n  e   f\n\n", "text") == "a b c\u00a0 d\n\n  e f\n")
+    lines = "\n\na   b\t\tc\u00a0   d  \n \n\n\n\n  e   f\n\n"
+    for end in ("\n", "\r\n", "\r"):
+        check(f"with {end!r}, a run of spaces in a line or of blank lines becomes one, and spaces at the end go",
+              convert.convert_text(lines.replace("\n", end), "text") == "a b c\u00a0 d\n\n  e f\n")
     p = os.path.join(tempfile.mkdtemp(), "a.docx")
     _make_docx(p, [(None, "    return 1")])
     check("a Word paragraph loses its indentation", convert.docx_to_markdown(p) == "return 1\n")

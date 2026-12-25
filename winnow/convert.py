@@ -483,6 +483,7 @@ def text_to_markdown(text: str) -> str:
 # --------------------------------------------------------------------------
 
 def _tidy(md: str) -> str:
+    md = md.replace("\r\n", "\n").replace("\r", "\n")
     # trailing spaces; the lookbehind starts each run once, so long ones stay fast
     md = re.sub(r"(?<![ \t])[ \t]+\n", "\n", md)
     md = re.sub(r"\n{3,}", "\n\n", md)          # excess blank lines
@@ -556,9 +557,7 @@ def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
         xml = docx_xml(io.BytesIO(data))
         return _docx_xml_to_markdown(xml), kind, xml
     raw = decode_text(data, name)
-    # these keep their line endings, so what isn't converted comes back as stored
-    text = raw if kind in ("csv", "json") else raw.replace("\r\n", "\n").replace("\r", "\n")
-    return convert_text(text, kind), kind, raw
+    return convert_text(raw, kind), kind, raw
 
 
 def convert_file(path: str):
