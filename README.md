@@ -213,6 +213,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
 | `compact_document` puts the warning first, and a clean Word file gets none | `test_mcp_compact_document_prepends_warning`, `test_compact_document_scans_docx_xml_not_zip_bytes` |
 | `compact_text` scans the Markdown it returns too, so escapes, entities or tags inside a phrase don't hide it | `test_compact_text_scans_what_it_returns` |
+| A byte-order mark at the start of a file isn't flagged, and one inside the text is | `test_a_byte_order_mark_is_not_hidden_text` |
 | Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |

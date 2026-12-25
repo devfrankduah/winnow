@@ -487,7 +487,9 @@ def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
     if kind == "docx":
         xml = docx_xml(io.BytesIO(data))
         return _docx_xml_to_markdown(xml), kind, xml
-    raw = data.decode("utf-8", errors="replace")
+    # -sig: Windows programs start a file with a mark that isn't part of its text,
+    # and in the middle of a text the same character is a way to hide something.
+    raw = data.decode("utf-8-sig", errors="replace")
     # these keep their line endings, so what isn't converted comes back as stored
     text = raw if kind in ("csv", "json") else raw.replace("\r\n", "\n").replace("\r", "\n")
     return convert_text(text, kind), kind, raw

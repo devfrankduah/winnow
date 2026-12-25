@@ -118,7 +118,7 @@ def _tool_scan_for_injection(args, root):
             if path.lower().endswith(".docx"):
                 text = convert.docx_to_markdown(io.BytesIO(data))
             else:
-                text = data.decode("utf-8", errors="replace")
+                text = data.decode("utf-8-sig", errors="replace")
         except ValueError as e:
             return _err(str(e))
     if not text:
