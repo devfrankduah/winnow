@@ -9,8 +9,8 @@ Cheat Sheet's advice is to hash each complete tool definition when it is
 approved and to ask again whenever the hash changes. This does that for any
 server's tools/list result:
 
-    python -m winnow.pins approve tools.json --pins pins.json
-    python -m winnow.pins check tools.json --pins pins.json
+    python -m winnow.pins check tools.json --pins pins
+    python -m winnow.pins approve tools.json --pins pins
 
 tools.json is a saved tools/list response, its result, or the bare tools
 array ("-" reads it from stdin). A server that pages its listing needs its
@@ -22,8 +22,9 @@ approve records the listed tools (or only those named with --tool) as
 approved. Approving is a person's decision, so nothing here approves on its
 own.
 
-The pin file keeps each approved definition beside its hash, so a change is
-reported field by field instead of as a bare mismatch.
+pins is a folder with one file for each approved tool. Kept in version
+control, an approval is a change to one file. The file holds the definition
+beside its hash, so a later change can be shown field by field.
 """
 
 from __future__ import annotations
@@ -33,12 +34,13 @@ import collections
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 
 from . import confusables, scan
 
-PIN_FORMAT = 1
+PIN_FORMAT = 2      # 1 kept every tool in one file
 
 
 def definition_hash(tool: dict) -> str:
@@ -97,7 +99,7 @@ def approve(tools: list, pins: dict | None = None, names=None) -> dict:
     approved = dict((pins or {}).get("tools", {}))
     for name in chosen:
         approved[name] = {"sha256": definition_hash(listed[name]), "definition": listed[name]}
-    return {"winnow_pins": PIN_FORMAT, "tools": approved}
+    return {"tools": approved}
 
 
 def check(tools: list, pins: dict) -> dict:
@@ -134,38 +136,58 @@ def check(tools: list, pins: dict) -> dict:
     return result
 
 
-def load_pins(path: str) -> dict:
-    """The pin file at path, or no pins if it doesn't exist yet. Raises
-    ValueError if it is malformed or a stored definition no longer matches
-    its hash (edited by hand, or corrupted)."""
-    if not os.path.exists(path):
-        return {"winnow_pins": PIN_FORMAT, "tools": {}}
-    with open(path, encoding="utf-8") as f:
-        pins = json.load(f)
-    if not isinstance(pins, dict) or pins.get("winnow_pins") != PIN_FORMAT \
-            or not isinstance(pins.get("tools"), dict):
-        raise ValueError(f"{path} isn't a winnow pin file (format {PIN_FORMAT})")
+def _file_name(tool_name: str) -> str:
+    """The name of a tool's pin file: enough of the tool's name to recognize, and
+    a hash of all of it. So a name can't lead out of the folder, and "Read" and
+    "read" don't share a file on a disk that takes them for the same."""
+    readable = re.sub(r"[^A-Za-z0-9_-]+", "_", tool_name)[:40].strip("-") or "tool"
+    return f"{readable}-{hashlib.sha256(_canonical(tool_name).encode('ascii')).hexdigest()[:16]}.json"
+
+
+def load_pins(folder: str) -> dict:
+    """The pins in a folder, or none if it doesn't exist yet. Raises ValueError
+    for a .json file that isn't a pin, or whose definition no longer matches its
+    hash or its file's name (edited by hand, or corrupted)."""
+    pins = {}
+    if os.path.isfile(folder):
+        raise ValueError(f"{folder} is a file, and pins are kept in a folder now, one file for "
+                         f"each tool: approve the tools again with another --pins")
+    for file in sorted(os.listdir(folder)) if os.path.exists(folder) else []:
+        if file.startswith(".") or not file.endswith(".json"):
+            continue
+        path = os.path.join(folder, file)
+        with open(path, encoding="utf-8") as f:
+            try:
+                pin = json.load(f)
+            except ValueError as e:
+                raise ValueError(f"{path} isn't JSON: {e}") from e
+        if not isinstance(pin, dict) or pin.get("winnow_pins") != PIN_FORMAT:
+            raise ValueError(f"{path} isn't a winnow pin (format {PIN_FORMAT})")
+        tool = pin.get("definition")
+        if not (isinstance(tool, dict) and isinstance(tool.get("name"), str)
+                and pin.get("sha256") == definition_hash(tool) and file == _file_name(tool["name"])):
+            raise ValueError(f"{path} doesn't match the definition in it")
+        pins[tool["name"]] = {"sha256": pin["sha256"], "definition": tool}
+    return {"tools": pins}
+
+
+def save_pins(folder: str, pins: dict) -> None:
+    """Write each pin to its own file, atomically, so a crash mid-write can't leave
+    half of one. Other pins in the folder stay as they are. Non-ASCII is escaped:
+    JSON allows a lone surrogate ("\\ud800") that UTF-8 can't encode, and a
+    lookalike name reads as its code points."""
+    os.makedirs(folder, exist_ok=True)
     for name, pin in pins["tools"].items():
-        if not (isinstance(pin, dict) and isinstance(pin.get("definition"), dict)
-                and pin.get("sha256") == definition_hash(pin["definition"])):
-            raise ValueError(f"{path}: the pin for {name!r} doesn't match its stored definition")
-    return pins
-
-
-def save_pins(path: str, pins: dict) -> None:
-    """Write the pin file atomically, so a crash mid-write can't leave half of it.
-    Non-ASCII is escaped: JSON allows a lone surrogate ("\\ud800") that UTF-8
-    can't encode, and a lookalike name reads as its code points."""
-    folder = os.path.dirname(os.path.abspath(path))
-    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".winnow-pins-", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(pins, f, ensure_ascii=True, indent=2, sort_keys=True)
-            f.write("\n")
-        os.replace(tmp, path)
-    except BaseException:
-        os.unlink(tmp)
-        raise
+        fd, tmp = tempfile.mkstemp(dir=folder, prefix=".winnow-pins-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"winnow_pins": PIN_FORMAT, **pin}, f, ensure_ascii=True, indent=2,
+                          sort_keys=True)
+                f.write("\n")
+            os.replace(tmp, os.path.join(folder, _file_name(name)))
+        except BaseException:
+            os.unlink(tmp)
+            raise
 
 
 def report(result: dict) -> str:
@@ -200,7 +222,7 @@ def main(argv=None) -> int:
         description="Pin approved MCP tool definitions and flag changes.")
     parser.add_argument("command", choices=("check", "approve"))
     parser.add_argument("listing", help="a saved tools/list result, or - for stdin")
-    parser.add_argument("--pins", required=True, help="the pin file (created by approve)")
+    parser.add_argument("--pins", required=True, help="the folder of pins (created by approve)")
     parser.add_argument("--tool", action="append", dest="names",
                         help="approve only this tool (repeatable); default: all listed")
     opts = parser.parse_args(argv)
@@ -223,8 +245,9 @@ def main(argv=None) -> int:
         if opts.command == "approve":
             if opts.names is not None and not opts.names:
                 raise ValueError("--tool needs a name")
-            save_pins(opts.pins, approve(tools, pins, opts.names))
-            print(f"approved {len(opts.names or tools)} tool(s) in {opts.pins}")
+            approved = approve(tools, names=opts.names)
+            save_pins(opts.pins, approved)
+            print(f"approved {len(approved['tools'])} tool(s) in {opts.pins}")
             return 0
         result = check(tools, pins)
     except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError

@@ -2677,34 +2677,70 @@ def test_pins_reject_malformed_listings_and_pin_files():
             message = str(e)
         check(f"refused with a message naming the problem ({needle})", needle in message)
     with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "pins.json")
-        check("a pin file that doesn't exist yet means nothing is approved",
-              pins.load_pins(path) == {"winnow_pins": 1, "tools": {}})
+        folder = os.path.join(d, "pins")
+        check("a folder that doesn't exist yet means nothing is approved",
+              pins.load_pins(folder) == {"tools": {}})
         approved = pins.approve([{"name": "a", "description": "caf\u00e9"}])
-        pins.save_pins(path, approved)
-        check("the pin file round-trips and the atomic write leaves no temp file",
-              pins.load_pins(path) == approved and os.listdir(d) == ["pins.json"])
+        pins.save_pins(folder, approved)
+        [file] = os.listdir(folder)
+        check("a pin round-trips and the atomic write leaves no temp file",
+              pins.load_pins(folder) == approved and re.fullmatch(r"a-[0-9a-f]{16}\.json", file))
+        path = os.path.join(folder, file)
         with open(path, encoding="utf-8") as f:
-            stored = json.load(f)
-        stored["tools"]["a"]["definition"]["description"] = "changed by hand"
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(stored, f)
-        for content in (stored, {"tools": {}}, ["not", "pins"]):
+            good = f.read()
+        edited = json.loads(good)
+        edited["definition"]["description"] = "changed by hand"
+        renamed = {**json.loads(good), **pins.approve([{"name": "b"}])["tools"]["b"]}
+        for content, problem in ((json.dumps(edited), "doesn't match"), (json.dumps(renamed), "doesn't match"),
+                                 (good.replace('"winnow_pins": 2', '"winnow_pins": 1'), "isn't a winnow pin"),
+                                 ('["not", "a pin"]', "isn't a winnow pin"), ("{", "isn't JSON")):
             with open(path, "w", encoding="utf-8") as f:
-                json.dump(content, f)
-            try:
-                pins.load_pins(path)
-                ok = False
-            except ValueError:
-                ok = True
-            check("a hand-edited pin, or a file that isn't a pin file, is refused", ok)
+                f.write(content)
+            for call in (lambda: pins.load_pins(folder), lambda: pins.load_pins(path)):
+                try:
+                    call()
+                    message = ""
+                except ValueError as e:
+                    message = str(e)
+                check(f"refused: a file in the folder that {problem}, and a file for a folder",
+                      path in message and (problem in message or "kept in a folder" in message))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(good)
+        for other in ("notes.md", ".hidden.json"):
+            with open(os.path.join(folder, other), "w") as f:
+                f.write("not a pin")
+        check("other files in the folder are left alone", pins.load_pins(folder) == approved)
+
+
+def test_each_tool_has_its_own_pin_file():
+    names = ["read", "Read", "../../etc/passwd", "a/b", "", ".", "-rf", "con", "x" * 300, "l\u043eokup",
+             "lookup", "\ud800", "a\nb"]
+    with tempfile.TemporaryDirectory() as d:
+        folder = os.path.join(d, "pins")
+        pins.save_pins(folder, pins.approve([{"name": name} for name in names]))
+        files_now = os.listdir(folder)
+        check("no name leads out of the folder, names that differ only in case don't share a "
+              "file, and every file name is plain",
+              os.listdir(d) == ["pins"] and len({f.lower() for f in files_now}) == len(names)
+              and all(re.fullmatch(r"\w[\w-]{0,56}\.json", f, re.ASCII) for f in files_now)
+              and set(pins.load_pins(folder)["tools"]) == set(names))
+        before = {f: os.stat(os.path.join(folder, f)).st_mtime_ns for f in files_now}
+        pins.save_pins(folder, pins.approve([{"name": "read", "description": "new"}, {"name": "b"}],
+                                            names=["read"]))
+        changed = [f for f in files_now if os.stat(os.path.join(folder, f)).st_mtime_ns != before[f]]
+        check("approving one tool writes that tool's file and no other",
+              len(changed) == 1 and changed[0].startswith("read-") and sorted(os.listdir(folder)) == sorted(files_now)
+              and pins.load_pins(folder)["tools"]["read"]["definition"]["description"] == "new")
+        os.remove(os.path.join(folder, changed[0]))
+        check("deleting a tool's file takes its approval back",
+              pins.check([{"name": "read", "description": "new"}], pins.load_pins(folder))["needs_approval"])
 
 
 def test_pins_command_line():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     server = WinnowServer(fixture=True)
     with tempfile.TemporaryDirectory() as d:
-        listing, pin_file = os.path.join(d, "tools.json"), os.path.join(d, "pins.json")
+        listing, pin_file = os.path.join(d, "tools.json"), os.path.join(d, "pins")
 
         def run(*args, stdin=None):
             return subprocess.run([sys.executable, "-m", "winnow.pins", *args, "--pins", pin_file],
@@ -2747,7 +2783,7 @@ def test_pins_command_line_reads_and_prints_utf8():
     tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}
     lookalike = dict(tool, name="l\u043eokup")
     with tempfile.TemporaryDirectory() as d:
-        pin_file = os.path.join(d, "pins.json")
+        pin_file = os.path.join(d, "pins")
 
         def run(command, listing):
             # cp1252 is what Python 3.11 to 3.14 use for a pipe on Windows
@@ -2767,14 +2803,16 @@ def test_pins_command_line_reads_and_prints_utf8():
               set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})
 
 
-def test_pins_file_holds_any_definition_json_allows():
+def test_a_pin_holds_any_definition_json_allows():
     tool = {"name": "odd", "description": "half a pair: \ud800", "inputSchema": {"type": "object"}}
     lookalike = {"name": "l\u043eokup", "description": "Looks up a word."}
     with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "pins.json")
+        path = os.path.join(d, "pins")
         pins.save_pins(path, pins.approve([tool, lookalike]))
-        with open(path, "rb") as f:
-            raw = f.read()
+        raw = b""
+        for file in os.listdir(path):
+            with open(os.path.join(path, file), "rb") as f:
+                raw += f.read()
         check("a lone surrogate, which JSON allows and UTF-8 can't encode, is saved escaped "
               "and reads back unchanged, so it can't stop the whole listing's approval",
               raw.isascii() and b"\\u043e" in raw
@@ -2805,7 +2843,7 @@ def test_pins_command_line_warns_about_one_page_of_a_listing():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tools = [{"name": "lookup", "description": "Looks up a word."}]
     with tempfile.TemporaryDirectory() as d:
-        pin_file = os.path.join(d, "pins.json")
+        pin_file = os.path.join(d, "pins")
 
         def stderr(listing):
             return subprocess.run(

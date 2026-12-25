@@ -137,20 +137,20 @@ flagged 12.
 ## Pin tool definitions against rug pulls
 
 A server can list a harmless tool when you approve it and change it later.
-`winnow.pins` records a sha256 of each approved definition (every field,
-as canonical JSON) and checks later listings against it:
+`winnow.pins` keeps each definition you approve, with its sha256, in a file of
+its own, and checks later listings against them:
 
 ```bash
-python -m winnow.pins approve tools.json --pins pins.json
-python -m winnow.pins check tools.json --pins pins.json
+python -m winnow.pins approve tools.json --pins pins
+python -m winnow.pins check tools.json --pins pins
 ```
 
-`tools.json` is a saved `tools/list` response (or `-` for stdin). `check` exits
-with 1 if anything needs approval. After reading a change, approve that one
-tool by name:
+`tools.json` is a saved `tools/list` response (or `-` for stdin), and `pins` is a
+folder. `check` exits with 1 if anything needs approval. After reading a change,
+approve that one tool by name:
 
 ```bash
-python -m winnow.pins approve tools.json --pins pins.json --tool lookup
+python -m winnow.pins approve tools.json --pins pins --tool lookup
 ```
 
 `check` lists each changed tool with the fields that changed and a scan of its new
@@ -227,6 +227,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
 | A pin is the sha256 of canonical JSON, so key order and whitespace don't matter and any change to any field does | `test_definition_hash_is_canonical_and_covers_every_field` |
 | Pins catch the fixture's rug pull, name the field that changed, and scan its new version; approving it again clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
+| Each approved tool has a file of its own. No tool's name leads out of the folder or shares a file with another, and approving one tool writes one file | `test_each_tool_has_its_own_pin_file` |
 | Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same` |
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
