@@ -173,9 +173,13 @@ _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 # A .docx of a few kilobytes can unpack to gigabytes.
 MAX_XML_BYTES = 10_000_000
 MAX_ZIP_ENTRIES = 10_000
+# The parser writes a namespace's name out in full for every element in it, so
+# a few kilobytes of zip can take hours. Word's own are under 100 characters.
+# A name can't hold a "<", so text that only mentions xmlns doesn't match for long.
+_LONG_NAMESPACE = re.compile(r"""\sxmlns(?::[^\s=]*+)?\s*+=\s*+(?:"[^"<]{300}|'[^'<]{300})""")
 
 
-def docx_xml(file: str | BinaryIO) -> bytes:
+def docx_xml(file: str | BinaryIO) -> str:
     """The raw word/document.xml of a .docx, given as a path or an open file: the
     encoding its text lives in."""
     try:
@@ -196,15 +200,17 @@ def docx_xml(file: str | BinaryIO) -> bytes:
     if len(xml) > MAX_XML_BYTES:
         raise ValueError(f"the text of the .docx is over {MAX_XML_BYTES} bytes once "
                          "unpacked, the most winnow reads")
-    return xml
-
-
-class _RefuseDoctype(ET.TreeBuilder):
-    """A DOCTYPE can define entities that repeat their text many times over. Word
-    never writes one."""
-
-    def doctype(self, name, pubid, system):
-        raise ValueError("the .docx has a DOCTYPE, which Word files never do")
+    # The format allows these two encodings. Decoding here means the checks below
+    # and the parser read the same text, whatever encoding the file claims.
+    try:
+        text = xml.decode("utf-16" if xml[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"not a valid .docx file: its text isn't {e.encoding}") from e
+    # A DOCTYPE can define entities that repeat their text many times over.
+    if "<!DOCTYPE" in text or _LONG_NAMESPACE.search(text):
+        raise ValueError("the .docx has a DOCTYPE or a very long namespace name, "
+                         "which Word doesn't write")
+    return text
 
 
 def _own_text(para) -> str:
@@ -224,10 +230,10 @@ def docx_to_markdown(file: str | BinaryIO) -> str:
     return _docx_xml_to_markdown(docx_xml(file))
 
 
-def _docx_xml_to_markdown(xml: bytes) -> str:
+def _docx_xml_to_markdown(xml: str) -> str:
     """Walk the paragraphs of a word/document.xml. Detects heading styles and list
     items so the result is real Markdown, not a flat blob."""
-    root = ET.fromstring(xml, parser=ET.XMLParser(target=_RefuseDoctype()))
+    root = ET.fromstring(xml)
     body = root.find(f"{_W}body")
     lines = []
     for para in body.iter(f"{_W}p") if body is not None else []:
@@ -402,7 +408,7 @@ def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
     kind = detect_kind(name)
     if kind == "docx":
         xml = docx_xml(io.BytesIO(data))
-        return _docx_xml_to_markdown(xml), kind, xml.decode("utf-8", errors="replace")
+        return _docx_xml_to_markdown(xml), kind, xml
     raw = data.decode("utf-8", errors="replace")
     # a CSV keeps its line endings, so it comes back exactly as stored
     text = raw if kind == "csv" else raw.replace("\r\n", "\n").replace("\r", "\n")

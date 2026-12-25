@@ -170,7 +170,7 @@ def test_savings_table_in_readme():
     prose = "Plain prose. " * 50
     rows = {
         "html": savings(demo._SAMPLE, convert.html_to_markdown(demo._SAMPLE)),
-        "docx": savings(convert.docx_xml(docx).decode("utf-8"), convert.docx_to_markdown(docx)),
+        "docx": savings(convert.docx_xml(docx), convert.docx_to_markdown(docx)),
         "json": savings(pretty, convert.json_to_markdown(pretty)),
         "text": savings(prose, convert.text_to_markdown(prose)),
         "csv": savings(table, convert.convert_text(table, "csv")),
@@ -886,10 +886,36 @@ def test_docx_limits():
     for name in ("ZIP_BZIP2", "ZIP_LZMA"):
         check(f"{name} is refused", "compressed in a way" in
               _docx_result(small, compression=getattr(zipfile, name)))
-    for encoding in ("utf-8", "utf-16"):
-        bomb = document(paragraph("&a;&a;"), f'<?xml version="1.0" encoding="{encoding}"?>'
-                        '<!DOCTYPE d [<!ENTITY a "again">]>').encode(encoding)
-        check(f"a DOCTYPE is refused in {encoding}", "has a DOCTYPE" in _docx_result(bomb))
+    for encoding in ("utf-8", "utf-16", "utf-8-sig"):
+        declaration = f'<?xml version="1.0" encoding="{encoding}"?>'
+        plain = document(paragraph("caf\u00e9"), declaration).encode(encoding)
+        check(f"{encoding} is read", _docx_result(plain) == "caf\u00e9\n")
+        bomb = document(paragraph("&a;&a;"), declaration + '<!DOCTYPE d [<!ENTITY a "again">]>')
+        check(f"a DOCTYPE is refused in {encoding}",
+              "has a DOCTYPE" in _docx_result(bomb.encode(encoding)))
+    hidden = ('<?xml version="1.0" encoding="cp037"?>'.encode()
+              + document(paragraph("&a;"), '<!DOCTYPE d [<!ENTITY a "again">]>').encode("cp037"))
+    check("so is any other encoding", "isn't utf-8" in _docx_result(hidden))
+
+
+def test_a_long_namespace_name_is_refused():
+    # The parser copies the name for every element in the namespace: 4 KB of zip
+    # with a 4 MB name and 10,000 elements took 30 seconds in one call that the
+    # time limit can't interrupt.
+    def document(name, quote='"', prefix="n"):
+        return (f"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'"
+                f" xmlns:{prefix} = {quote}{name}{quote}><w:body><{prefix}:a/>"
+                "<w:p><w:r><w:t>hi</w:t></w:r></w:p></w:body></w:document>")
+
+    check("a name of 299 characters is fine", _docx_result(document("u" * 299)) == "hi\n")
+    for xml in (document("u" * 300), document("u" * 300, "'"), document("u" * 300, prefix="p" * 5000)):
+        check("one of 300 is refused", "very long namespace" in _docx_result(xml))
+    about_xml = document("u").replace("hi", ' xmlns="' + "a" * 200) + "<!--" + "a" * 200 + "-->"
+    check("a paragraph that mentions one isn't", _docx_result(about_xml).startswith('xmlns="aaa'))
+    start = time.perf_counter()
+    check("and quickly, however many elements use it", "very long namespace" in _docx_result(
+        document("u" * 4_000_000).replace("<n:a/>", "<n:a/>" * 10_000))
+        and time.perf_counter() - start < 2)
 
 
 def test_docx_text_in_a_box_comes_out_once():
