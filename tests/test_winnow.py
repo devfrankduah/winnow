@@ -286,7 +286,7 @@ def test_csv_passes_through_unchanged():
         check(f"convert_file returns {name} byte for byte, line endings included",
               convert.convert_file(path) == (body, "csv"))
     path = os.path.join(d, "hidden.csv")
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="") as f:
         f.write("id,name\n1,A\u200bd\u200ba\u200b\n")
     text = _tools_call("compact_document", {"path": path}, os.path.dirname(path))["content"][0]["text"]
     check("compact_document says the CSV passed through and returns it unchanged",
@@ -653,7 +653,7 @@ def test_a_byte_order_mark_is_not_hidden_text():
     for name, body, expected in (("a.csv", "a,b\n1,2\n", "a,b\n1,2\n"),
                                  ("a.json", '{"a": 1}', '```json\n{"a":1}\n```'),
                                  ("a.html", "<p>hi</p>", "hi\n"), ("a.txt", "hi", "hi\n")):
-        with open(os.path.join(d, name), "w", encoding="utf-8-sig") as f:
+        with open(os.path.join(d, name), "w", encoding="utf-8-sig", newline="") as f:
             f.write(body)
         text = _tools_call("compact_document", {"path": name}, d)["content"][0]["text"]
         check(f"{name} with a byte-order mark converts without a warning",
@@ -2993,7 +2993,10 @@ def test_pins_write_sarif_for_code_scanning():
         kept = os.path.join(d, "kept")
         with open(kept, "w", encoding="utf-8") as f:
             f.write("kept")
-        os.symlink(kept, out)
+        try:
+            os.symlink(kept, out)
+        except OSError:
+            pass        # Windows lets few accounts make one
         done = run("check", listing)
         with open(kept, encoding="utf-8") as f:
             check("a link that has the file's name is replaced and not written through",
@@ -3020,6 +3023,8 @@ def test_pins_write_sarif_for_code_scanning():
 
 
 def test_the_github_action_checks_the_listing_and_nothing_else_talks():
+    if os.name == "nt":
+        return      # `bash` can be anything on a Windows PATH, and GitHub finds its own
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "action.yml"), encoding="utf-8") as f:
         script = textwrap.dedent(f.read().split("      run: |\n")[1])
@@ -3104,7 +3109,8 @@ def test_pins_command_line_reads_and_prints_utf8():
         checked = run("check", [tool, lookalike])
         check("under a cp1252 locale, raw UTF-8 on stdin is read as UTF-8 and the report prints",
               checked.returncode == 1 and "NEW l[U+043E CYRILLIC SMALL LETTER O]okup: needs approval; "
-              "its name looks like the approved tool lookup" in _unwrapped(checked.stdout.decode("utf-8")))
+              "its name looks like the approved tool lookup"
+              in _unwrapped(checked.stdout.decode("utf-8").replace("\r\n", "\n")))
         run("approve", [tool, lookalike])
         check("approving it stores the name as sent, not garbled",
               set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})

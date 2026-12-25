@@ -66,7 +66,8 @@ tool changed or is new:
 
 Put the full id of a commit you've read in place of `<commit>`. There are no releases to
 point to, and a branch can change under you. The action needs Python 3.11, installs
-nothing and only reads those two paths.
+nothing and only reads those two paths. CI runs it on Ubuntu. I haven't tried it on a
+Windows runner.
 
 Saving the listing is up to you, because it means starting the server. For one that
 speaks over stdio and stops when its input ends, as winnow does, this is enough:
