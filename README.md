@@ -406,6 +406,17 @@ or newer, then `pytest`):
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 
+## Related repos
+
+- [cleave](https://github.com/devfrankduah/cleave): a byte-level BPE tokenizer.
+  winnow's tests use a copy of its list of invisible characters and lookalikes.
+- [glassbox](https://github.com/devfrankduah/glassbox): a small transformer in
+  NumPy with every backward pass written by hand.
+- [forge](https://github.com/devfrankduah/forge): LoRA and DoRA fine-tuning in
+  NumPy, on a copy of glassbox's transformer.
+
+winnow shares no code with them.
+
 Inspired by [MarkItDown](https://github.com/microsoft/markitdown), rebuilt
 without dependencies and with a security scan added.
 
