@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import decimal
 import hashlib
 import json
 import os
@@ -172,7 +173,7 @@ def load_pins(folder: str) -> dict:
         path = os.path.join(folder, file)
         with open(path, encoding="utf-8") as f:
             try:
-                pin = json.load(f, object_pairs_hook=_no_duplicates)
+                pin = _parse(f.read())
                 _canonical(pin)     # refuses NaN
             except ValueError as e:
                 raise ValueError(f"{path} isn't JSON winnow wrote: {e}") from e
@@ -246,6 +247,25 @@ def _concerns(entry):
                     for line in scan.format_report(entry["scan"]).split("\n")]
 
 
+def _parse(text):
+    """JSON, refused where a change could go unseen: a key that's given twice, or a
+    number with more digits than Python keeps."""
+    return json.loads(text, object_pairs_hook=_no_duplicates, parse_float=_exact)
+
+
+def _exact(digits):
+    """The number as a float, refused if that isn't the number written. 0.1 and
+    0.10000000000000001 are one float, so they'd have one hash."""
+    number = float(digits)
+    try:
+        same = decimal.Decimal(digits) == decimal.Decimal(repr(number))
+    except decimal.InvalidOperation:    # an exponent of 19 digits or more
+        same = False
+    if not same:
+        raise ValueError(f"the number {digits[:40]} can't be read exactly, so a change to it could go unseen")
+    return number
+
+
 def _no_duplicates(pairs):
     """A JSON object, refused if it gives a key twice: programs differ on which one
     counts, so the client, or someone reading a pin, could take the other one."""
@@ -272,10 +292,10 @@ def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         if opts.listing == "-":
-            listing = json.load(sys.stdin, object_pairs_hook=_no_duplicates)
+            listing = _parse(sys.stdin.read())
         else:
             with open(opts.listing, encoding="utf-8") as f:
-                listing = json.load(f, object_pairs_hook=_no_duplicates)
+                listing = _parse(f.read())
         tools = tools_from(listing)
         pins = load_pins(opts.pins)
         if opts.command == "approve":

@@ -2740,7 +2740,9 @@ def test_pins_reject_malformed_listings_and_pin_files():
                                  ('["not", "a pin"]', "isn't a winnow pin"), ("{", "isn't JSON"),
                                  (good.replace('"definition": {', '"definition": {"name": "a"}, "definition": {'),
                                   "two values for definition"),
-                                 (good.replace('"winnow_pins": 2', '"winnow_pins": NaN'), "isn't JSON")):
+                                 (good.replace('"winnow_pins": 2', '"winnow_pins": NaN'), "isn't JSON"),
+                                 (good.replace('"winnow_pins": 2', '"winnow_pins": 2.0000000000000000001'),
+                                  "can't be read exactly")):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(content)
             for call in (lambda: pins.load_pins(folder), lambda: pins.load_pins(path)):
@@ -2827,11 +2829,16 @@ def test_pins_command_line():
         for odd, needle in (('[{"name": "a", "description": "x", "description": "y"}]', "two values for description"),
                             ('[{"name": "a", "inputSchema": {"b": 1, "b": 1}}]', "two values for b"),
                             ("[" * 200_000, "error: "), ('[{"name": "a", "n": NaN}]', "not JSON"),
-                            ('[{"name": "a", "n": 1e999}]', "not JSON"),
+                            ('[{"name": "a", "n": 0.10000000000000001}]', "number 0.10000000000000001 can't"),
+                            ('[{"name": "a", "n": 1e999}]', "can't be read exactly"),
+                            ('[{"name": "a", "n": 1e-9999999999999999999}]', "can't be read exactly"),
                             ('[{"name": "a\\u001b[2J"}, {"name": "a\\u001b[2J"}]', 'named "a[U+001B ESCAPE][2J"')):
             refused = run("check", "-", stdin=odd)
             check(f"a listing that can be read two ways, or not at all, exits 2: {odd[:30]}",
                   refused.returncode == 2 and needle in refused.stderr and refused.stderr.count("\n") == 1)
+        numbers = run("check", "-", stdin='[{"name": "a", "n": [0.1, 1.50, -0.0, 0.0e9, 1e22, 5e-324, 123456789012345678901]}]')
+        check("ordinary decimals, exponents and long whole numbers are read",
+              numbers.returncode == 1 and "= [0.1, 1.5, -0.0, 0.0, 1e+22, 5e-324, 123456789012345678901]" in numbers.stdout)
         with open(listing, "w", encoding="utf-8") as f:
             f.write("not json")
         broken = run("check", listing)
