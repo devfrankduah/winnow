@@ -193,7 +193,8 @@ def test_html_keeps_words_apart():
             ("<pre><a href='/u'>one</pre>two", "```\n[one](/u)\n```\n\ntwo\n"),
             # one without an address is only a place to jump to
             ("<a name='top'><h1>one</h1><ul><li>two</li><li>three</li></ul>",
-             "# one\n\n- two\n- three\n")):
+             "# one\n\n- two\n- three\n"),
+            ("<a href=''><p>one</p><p>two</p></a>", "one\n\ntwo\n")):
         check(f"{page!r} keeps its words apart", convert.html_to_markdown(page) == expected)
     for tag in ("address article aside blockquote body button caption center dd details dialog dir "
                 "div dl dt fieldset figcaption figure footer form header hgroup hr legend li main "

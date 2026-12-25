@@ -253,7 +253,7 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 | Any text converts and scans without an error, and never grows more than fourfold | `test_any_text_converts_and_scans` |
 | Text and Word files keep every word | `test_text_keeps_every_word`, `test_a_word_file_keeps_every_word` |
 | HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
-| In a well-formed page, words come out on the lines a reader sees them on, even next to empty cells and list items | `test_html_puts_words_on_the_lines_a_reader_sees` |
+| In a well-formed page, words come out on the lines a reader sees them on, even next to empty cells and list items, except that a link's text stays on one line | `test_html_puts_words_on_the_lines_a_reader_sees` |
 | Minified JSON has the same keys in the same order, the same strings, and numbers as they were written | `test_minified_json_is_the_same_json` |
 | CSV of up to 200 rows comes back as it was | `test_csv_under_the_limit_comes_back_as_it_was` |
 | No path reads a file outside the root | `test_no_path_reads_a_file_outside_the_root` |
