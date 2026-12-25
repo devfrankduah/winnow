@@ -72,6 +72,38 @@ jobs:
       - name: Build the wheel, install it and use it
         run: bash tests/wheel.sh
 
+  action:
+    # Runs winnow's own action on winnow's own tools.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Save the tools the server lists, and approve them
+        run: |
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | python3 -m winnow.server | tail -n 1 > tools.json
+          python3 -m winnow.pins approve tools.json --pins pins
+          sed 's/Markdown/markdown/' tools.json > changed.json
+      - uses: $/
+        with:
+          listing: tools.json
+          pins: pins
+      - id: changed
+        uses: $/
+        with:
+          listing: changed.json
+          pins: pins
+          sarif: winnow.sarif
+        continue-on-error: true
+      - name: The change was caught
+        run: test "$OUTCOME" = failure && grep -q tool-changed winnow.sarif
+        env:
+          OUTCOME: ${{ steps.changed.outcome }}
+
   workflows:
     # Checks this file for the mistakes that let a pull request or a moved tag
     # run its own code here.
@@ -84,4 +116,4 @@ jobs:
       - name: Run zizmor
         env:
           GH_TOKEN: ${{ github.token }}     # to look up the pinned commits
-        run: pipx run zizmor==1.33.1 .github/workflows
+        run: pipx run zizmor==1.33.1 .github/workflows action.yml

@@ -1,0 +1,35 @@
+name: winnow pins
+description: Fails when the tools an MCP server lists aren't the ones you approved.
+inputs:
+  listing:
+    description: The file with the server's tools/list response.
+    required: true
+  pins:
+    description: The folder of pins that `python -m winnow.pins approve` wrote.
+    required: true
+  sarif:
+    description: A file to write the findings to, for GitHub code scanning. Optional.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        LISTING: ${{ inputs.listing }}
+        PINS: ${{ inputs.pins }}
+        SARIF: ${{ inputs.sarif }}
+        PYTHONPATH: ${{ github.action_path }}
+      run: |
+        # -P: the folder this runs in is the caller's, and a json.py there isn't Python's
+        python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || {
+          echo "::error::winnow needs Python 3.11 or newer. Add actions/setup-python before it."
+          exit 2
+        }
+        # GitHub acts on lines like ::add-mask:: in a step's output, and a tool's text is
+        # about to be printed. Nothing counts until the token, which no tool can know.
+        token=$(python3 -P -c 'import secrets; print(secrets.token_hex(16))')
+        echo "::stop-commands::$token"
+        status=0
+        python3 -P -m winnow.pins check --pins="$PINS" ${SARIF:+--sarif="$SARIF"} -- "$LISTING" 2>&1 || status=$?
+        echo "::$token::"
+        exit "$status"

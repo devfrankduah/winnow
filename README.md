@@ -169,7 +169,8 @@ an HTML comment or a sentence fifty blank lines down, and it says so when a new
 tool's name looks like an approved one's. In a set of 1,350 changes made for this, it
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
 the same on both sides, and winnow's doesn't.
-[docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do.
+[docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
+run the check in GitHub Actions.
 Every honest update needs approval again too, so someone has to read each change.
 
 ## How much it saves
@@ -247,6 +248,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The tables and the example in docs/rug-pulls.md match the measurement: every change flagged, no unchanged tool flagged | `test_rug_pulls_doc_matches_the_measurement` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | `check --sarif` writes an alert for each tool that needs approval, on the tool's line, and a new one if the tool changes again | `test_pins_write_sarif_for_code_scanning` |
+| The GitHub Action passes on what was approved and fails on a change. Files in the checked-out repository can't stand in for its code, and GitHub ignores commands in a tool's text | `test_the_github_action_checks_the_listing_and_nothing_else_talks` |
 | A listing that isn't a list of tools with names, one with a key like `Tools`, a name or a key that's there twice, a number with more digits than Python keeps, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |

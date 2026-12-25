@@ -52,6 +52,37 @@ would pass unseen: join the tools of all of them into one array first.
 `approve` prints the same thing for what it records. If you check a saved file and
 then approve what a server sends, you'd otherwise never see the second one.
 
+## In CI
+
+Keep the pins in the repository and check them in a workflow. The check fails when a
+tool changed or is new:
+
+```yaml
+- uses: devfrankduah/winnow@<commit>
+  with:
+    listing: tools.json
+    pins: pins
+```
+
+Put the full id of a commit you've read in place of `<commit>`. There are no releases to
+point to, and a branch can change under you. The action needs Python 3.11, installs
+nothing and only reads those two paths.
+
+Saving the listing is up to you, because it means starting the server. For one that
+speaks over stdio and stops when its input ends, as winnow does, this is enough:
+
+```bash
+printf '%s\n' \
+    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
+    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | your-server | tail -n 1 > tools.json
+```
+
+To see the changes under the repository's Security tab, add `sarif: winnow.sarif` to the
+action and upload that file with GitHub's `github/codeql-action/upload-sarif`, in a step
+with `if: always()`. The job needs `security-events: write` in its permissions for that.
+Outside GitHub, `python -m winnow.pins check` takes `--sarif` too.
+
 ## What a screen leaves out
 
 Every client draws a tool its own way, and I don't know what yours shows. So this

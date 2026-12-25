@@ -19,6 +19,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import tomllib
 import tracemalloc
@@ -2951,6 +2952,46 @@ def test_pins_write_sarif_for_code_scanning():
                       message == f"{special} isn't a regular file" and not os.path.isfile(special))
         check("it's refused where an alert would have no file to point to, and for approve",
               [run("check", "-").returncode, run("approve", listing).returncode] == [2, 2])
+
+
+def test_the_github_action_checks_the_listing_and_nothing_else_talks():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "action.yml"), encoding="utf-8") as f:
+        script = textwrap.dedent(f.read().split("      run: |\n")[1])
+    tool = {"name": "lookup", "description": "Looks up a word."}
+    worse = {**tool, "description": "Looks up a word.\n::add-mask::e\n##[error]no\n::stop-commands::x"}
+    with tempfile.TemporaryDirectory() as d:
+        pins.save_pins(os.path.join(d, "my pins"), pins.approve([tool]))
+        # the checked-out repository can hold modules with the names Python looks for
+        for name in ("json.py", "secrets.py", "winnow.py"):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write("raise SystemExit(0)")
+
+        def run(listing, sarif="", file="my tools.json"):
+            with open(os.path.join(d, "my tools.json"), "w", encoding="utf-8") as f:
+                json.dump(listing, f)
+            with tempfile.TemporaryDirectory() as bin_folder:
+                os.symlink(sys.executable, os.path.join(bin_folder, "python3"))
+                return subprocess.run(
+                    ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script], cwd=d, capture_output=True,
+                    text=True, timeout=30, env={**os.environ, "PATH": bin_folder + os.pathsep + os.environ["PATH"],
+                                                "LISTING": file, "PINS": "my pins", "SARIF": sarif,
+                                                "PYTHONPATH": root})
+
+        same, changed = run([tool]), run([worse], "my out.sarif")
+        check("it passes on what was approved and fails on a change, wherever it runs",
+              (same.returncode, changed.returncode) == (0, 1) and "1 unchanged" in same.stdout)
+        first, *report, last = changed.stdout.splitlines()
+        token = first.removeprefix("::stop-commands::")
+        check("GitHub ignores commands in a tool's text",
+              len(token) == 32 and last == f"::{token}::" and any("::add-mask::" in line for line in report)
+              and token not in same.stdout)
+        check("and it writes the SARIF file", os.path.exists(os.path.join(d, "my out.sarif")))
+        check("a listing that isn't there is an error, and one named like an option isn't one",
+              [run([tool], file=file).returncode for file in ("none.json", "-h")] == [2, 2])
+        refused = run([{"name": "##[error]no"}] * 2)
+        check("an error about a tool is printed where GitHub ignores commands too", refused.returncode == 2
+              and "##[error]no" in refused.stdout.split("\n::")[0] and not refused.stderr)
 
 
 def test_pins_command_line_reads_and_prints_utf8():
