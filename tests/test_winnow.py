@@ -2657,7 +2657,8 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
 
 
 def test_pins_reject_malformed_listings_and_pin_files():
-    for bad in ({}, {"result": {}}, [{"description": "no name"}], [{"name": 3}], "tools"):
+    for bad in ({}, {"result": {}}, [{"description": "no name"}], [{"name": 3}], "tools",
+                {"tools": [{"name": "a", "description": "changed"}], "result": {"tools": [{"name": "a"}]}}):
         try:
             pins.tools_from(bad)
             ok = False

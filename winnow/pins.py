@@ -77,6 +77,9 @@ def tools_from(listing) -> list:
     """The tools in a tools/list response, its result, or the bare array.
     Raises ValueError for anything else, and for two tools with one name."""
     if isinstance(listing, dict) and "result" in listing:
+        # a client given a result reads its tools, and a server can add any field to one
+        if "tools" in listing:
+            raise ValueError("the listing has both tools and a result, and a client could read either")
         listing = listing["result"]
     if isinstance(listing, dict):
         listing = listing.get("tools")
