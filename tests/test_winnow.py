@@ -1003,6 +1003,9 @@ def test_docx_limits():
         bomb = document(paragraph("&a;&a;"), declaration + '<!DOCTYPE d [<!ENTITY a "again">]>')
         check(f"a DOCTYPE is refused in {encoding}",
               "has a DOCTYPE" in _docx_result(bomb.encode(encoding)))
+    strict = small.replace("http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                           "http://purl.oclc.org/ooxml/wordprocessingml/main")
+    check("a file saved as Strict Open XML is read", strict != small and _docx_result(strict) == "hi\n")
     for mark, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
         file = os.path.join(tempfile.mkdtemp(), "marked.docx")
         with zipfile.ZipFile(file, "w") as z:

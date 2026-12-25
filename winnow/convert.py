@@ -274,6 +274,8 @@ def docx_xml(file: str | BinaryIO) -> str:
         text = xml.decode("utf-16" if xml[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
     except UnicodeDecodeError as e:
         raise ValueError(f"not a valid .docx file: its text isn't {e.encoding}") from e
+    # Word's "Strict Open XML" files say the same things under another name.
+    text = text.replace("http://purl.oclc.org/ooxml/wordprocessingml/main", _W[1:-1])
     # A DOCTYPE can define entities that repeat their text many times over.
     if "<!DOCTYPE" in text or _LONG_NAMESPACE.search(text):
         raise ValueError("the .docx has a DOCTYPE or a very long namespace name, "
