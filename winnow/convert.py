@@ -169,6 +169,9 @@ def html_to_markdown(html: str) -> str:
 # --------------------------------------------------------------------------
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
+# elements that stand for a character
+_WORD_CHARACTERS = {f"{_W}tab": " ", f"{_W}br": " ", f"{_W}cr": " ", f"{_W}noBreakHyphen": "-"}
 
 # A .docx of a few kilobytes can unpack to gigabytes.
 MAX_XML_BYTES = 10_000_000
@@ -213,15 +216,20 @@ def docx_xml(file: str | BinaryIO) -> str:
     return text
 
 
+# not part of a paragraph's text: another paragraph, in a text box, which gets a
+# line of its own, and what tracked changes deleted or moved elsewhere
+_APART_FROM_TEXT = {f"{_W}p", f"{_W}del", f"{_W}moveFrom"}
+
+
 def _own_text(para) -> str:
-    """The text of a paragraph, without the paragraphs inside it (in a text box),
-    which get lines of their own."""
+    """The text of a paragraph, on one line."""
     text, todo = [], [para]
     while todo:
         element = todo.pop()
         if element.tag == f"{_W}t":
             text.append(element.text or "")
-        todo.extend(child for child in reversed(element) if child.tag != f"{_W}p")
+        text.append(_WORD_CHARACTERS.get(element.tag, ""))
+        todo.extend(child for child in reversed(element) if child.tag not in _APART_FROM_TEXT)
     return "".join(text)
 
 
@@ -234,6 +242,14 @@ def _docx_xml_to_markdown(xml: str) -> str:
     """Walk the paragraphs of a word/document.xml. Detects heading styles and list
     items so the result is real Markdown, not a flat blob."""
     root = ET.fromstring(xml)
+    # Word writes a text box twice: once for itself and once for older programs. An
+    # emoji only has text the second time. So keep the first version that has any.
+    with_text = set()
+    for element in reversed(list(root.iter())):     # what's inside an element first
+        if element.tag == f"{_MC}AlternateContent":
+            element[:] = [version for version in element if version in with_text][:1]
+        if element.tag == f"{_W}t" or any(child in with_text for child in element):
+            with_text.add(element)
     body = root.find(f"{_W}body")
     lines = []
     for para in body.iter(f"{_W}p") if body is not None else []:

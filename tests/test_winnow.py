@@ -927,6 +927,30 @@ def test_docx_text_in_a_box_comes_out_once():
     _make_docx_xml(path, box)
     check("the text around a box is one line, and the text in it another",
           convert.docx_to_markdown(path) == "before after\n\nin the box\n")
+    # The way Word writes one: a Choice, and a Fallback for programs that can't
+    # read it. Another program may write only the Fallback.
+    mc = 'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+    inside = "<w:txbxContent><w:p><w:r><w:t>in the box</w:t></w:r></w:p></w:txbxContent>"
+    choice, fallback = f"<mc:Choice>{inside}</mc:Choice>", f"<mc:Fallback>{inside}</mc:Fallback>"
+    for versions in (choice + fallback, fallback):
+        _make_docx_xml(path, f"<w:p><w:r><w:t>before</w:t></w:r><w:r><mc:AlternateContent {mc}>"
+                             f"{versions}</mc:AlternateContent></w:r></w:p>")
+        check("a box with a version for older programs comes out once",
+              convert.docx_to_markdown(path) == "before\n\nin the box\n")
+    _make_docx_xml(path, f"<w:p><w:r><w:t>well </w:t><mc:AlternateContent {mc}><mc:Choice>"
+                         "<w:sym/></mc:Choice><mc:Fallback><w:t>\U0001f603</w:t></mc:Fallback>"
+                         "</mc:AlternateContent><w:t> done</w:t></w:r></w:p>")
+    check("an emoji, whose text is only in the version for older programs, is kept",
+          convert.docx_to_markdown(path) == "well \U0001f603 done\n")
+    _make_docx_xml(path, "<w:p><w:r><w:t>Name</w:t><w:tab/><w:t>Date</w:t><w:br/><w:t>co</w:t>"
+                         "<w:noBreakHyphen/><w:t>op</w:t><w:cr/><w:t>end</w:t></w:r></w:p>")
+    check("tabs, line breaks and hard hyphens keep words apart",
+          convert.docx_to_markdown(path) == "Name Date co-op end\n")
+    _make_docx_xml(path, "<w:p><w:r><w:t>ig</w:t></w:r><w:del><w:r><w:tab/><w:delText>x</w:delText></w:r>"
+                         "</w:del><w:moveFrom><w:r><w:t>moved</w:t></w:r></w:moveFrom>"
+                         "<w:r><w:t>nore</w:t></w:r></w:p>")
+    check("deleted and moved text is left out, tabs included",
+          convert.docx_to_markdown(path) == "ignore\n")
     _make_docx_xml(path, "<w:p>" * 3000 + "<w:r><w:t>" + "a" * 1000 + "</w:t></w:r>" + "</w:p>" * 3000)
     check("3,000 paragraphs deep, the text still comes out once",
           convert.docx_to_markdown(path) == "a" * 1000 + "\n")
