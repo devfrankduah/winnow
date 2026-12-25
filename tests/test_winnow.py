@@ -2737,7 +2737,10 @@ def test_pins_reject_malformed_listings_and_pin_files():
         renamed = {**json.loads(good), **pins.approve([{"name": "b"}])["tools"]["b"]}
         for content, problem in ((json.dumps(edited), "doesn't match"), (json.dumps(renamed), "doesn't match"),
                                  (good.replace('"winnow_pins": 2', '"winnow_pins": 1'), "isn't a winnow pin"),
-                                 ('["not", "a pin"]', "isn't a winnow pin"), ("{", "isn't JSON")):
+                                 ('["not", "a pin"]', "isn't a winnow pin"), ("{", "isn't JSON"),
+                                 (good.replace('"definition": {', '"definition": {"name": "a"}, "definition": {'),
+                                  "two values for definition"),
+                                 (good.replace('"winnow_pins": 2', '"winnow_pins": NaN'), "isn't JSON")):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(content)
             for call in (lambda: pins.load_pins(folder), lambda: pins.load_pins(path)):

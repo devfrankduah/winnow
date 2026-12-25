@@ -172,9 +172,10 @@ def load_pins(folder: str) -> dict:
         path = os.path.join(folder, file)
         with open(path, encoding="utf-8") as f:
             try:
-                pin = json.load(f)
+                pin = json.load(f, object_pairs_hook=_no_duplicates)
+                _canonical(pin)     # refuses NaN
             except ValueError as e:
-                raise ValueError(f"{path} isn't JSON: {e}") from e
+                raise ValueError(f"{path} isn't JSON winnow wrote: {e}") from e
         if not isinstance(pin, dict) or pin.get("winnow_pins") != PIN_FORMAT:
             raise ValueError(f"{path} isn't a winnow pin (format {PIN_FORMAT})")
         tool = pin.get("definition")
@@ -247,10 +248,10 @@ def _concerns(entry):
 
 def _no_duplicates(pairs):
     """A JSON object, refused if it gives a key twice: programs differ on which one
-    counts, so the client could read a definition other than the one approved."""
+    counts, so the client, or someone reading a pin, could take the other one."""
     twice = [key for key, n in collections.Counter(key for key, _ in pairs).items() if n > 1]
     if twice:
-        raise ValueError("an object in the listing has two values for " + ", ".join(twice))
+        raise ValueError("an object has two values for " + ", ".join(map(_quoted, twice)))
     return dict(pairs)
 
 
