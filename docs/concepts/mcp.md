@@ -108,8 +108,8 @@ JSON-RPC error and no tool runs.
 
 | Code | Meaning | winnow sends it for |
 | ---- | ------- | ------------------- |
-| -32700 | parse error | a line that isn't JSON |
-| -32600 | invalid request | a batch, a non-object, a missing or wrong `jsonrpc`, a non-string method, a null or boolean id |
+| -32700 | parse error | a line that isn't UTF-8 or JSON, or is nested too deep to read |
+| -32600 | invalid request | a batch, a non-object, a missing or wrong `jsonrpc`, a non-string method, a null or boolean id, a message over 10 MB |
 | -32601 | method not found | any method it doesn't implement |
 | -32602 | invalid params | params that aren't an object, a missing tool name, non-object arguments, an unknown tool, a 2026-07-28 request without its version or capabilities |
 | -32603 | internal error | an exception inside a handler; the server keeps running |
@@ -149,4 +149,4 @@ scanner.
 | A crash in a handler becomes -32603 | `test_conformance_internal_error_does_not_escape` |
 | Notifications never get replies | `test_conformance_notifications_never_get_replies` |
 | `null` params or arguments count as empty | `test_conformance_null_params_and_arguments_mean_none` |
-| Over real stdio, bad lines can't stop the server | `test_conformance_live_server_survives_bad_messages` |
+| Over real stdio, bad lines can't stop the server | `test_conformance_live_server_survives_bad_messages`, `test_no_line_can_stop_the_server` |

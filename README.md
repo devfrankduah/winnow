@@ -197,7 +197,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
-| A crash inside a handler becomes an error reply, and over real stdio bad lines don't stop the server | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages` |
+| A crash inside a handler becomes an error reply, and no line stops the server: bad UTF-8, JSON nested 100,000 deep, a 5,000-digit number, half of a surrogate pair, or a message over 10 MB | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages`, `test_no_line_can_stop_the_server` |
 | The demo runs with no arguments, and on a Word file it scans the text, not the zip | `test_demo_smoke_subprocess`, `test_demo_scans_the_text_of_a_word_file` |
 | The client config above starts the server from any folder, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |

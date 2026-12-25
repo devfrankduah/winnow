@@ -59,6 +59,8 @@ INVALID_PARAMS = -32602     # includes an unknown tool name, as the MCP spec doe
 INTERNAL_ERROR = -32603
 UNSUPPORTED_VERSION = -32022    # MCP's own, since 2026-07-28
 
+MAX_MESSAGE_BYTES = 10_000_000
+
 
 def _warn_header(result):
     """If a scan found anything, build a warning banner to prepend to output."""
@@ -443,32 +445,48 @@ def main(argv=None):
         help="test fixture: also list tools with deliberately poisoned "
              "definitions, for testing MCP scanners")
     opts = parser.parse_args(argv)
-    # MCP's stdio transport is UTF-8; the locale's encoding may not be (Windows
-    # code pages), and then any non-ASCII text in or out would crash the loop.
-    sys.stdin.reconfigure(encoding="utf-8")
-    sys.stdout.reconfigure(encoding="utf-8")
     server = WinnowServer(fixture=opts.fixture)
     _log("winnow MCP server started (stdio)")
     if opts.fixture:
         _log("TEST FIXTURE: also serving " + str(len(FIXTURE_TOOLS)) + " tools "
              "with deliberately poisoned definitions (" + FIXTURE_FLAG + ")")
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
+    # bytes, so a line that isn't UTF-8 fails on its own
+    for line in _read_lines(sys.stdin.buffer):
+        if line is None:
+            _write(server._error(None, INVALID_REQUEST, "a message can be at most "
+                                 + str(MAX_MESSAGE_BYTES) + " bytes"))
+            continue
+        if not line.strip():
             continue
         try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            _write({"jsonrpc": "2.0", "id": None,
-                    "error": {"code": PARSE_ERROR, "message": "parse error"}})
+            msg = json.loads(line.decode("utf-8"))
+        except (ValueError, RecursionError):
+            # ValueError covers bad UTF-8, bad JSON and a number too long to read;
+            # RecursionError is JSON nested too deep
+            _write(server._error(None, PARSE_ERROR, "parse error"))
             continue
         resp = server.handle(msg)
         if resp is not None:
             _write(resp)
 
 
+def _read_lines(stream):
+    """Yield each line of a binary stream, or None for one over the size limit,
+    which is skipped without being held in memory."""
+    while line := stream.readline(MAX_MESSAGE_BYTES + 1):
+        if len(line) <= MAX_MESSAGE_BYTES:
+            yield line
+            continue
+        while line and not line.endswith(b"\n"):
+            line = stream.readline(MAX_MESSAGE_BYTES)
+        yield None
+
+
 def _write(obj):
-    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    # ASCII, with every other character escaped: it's valid whatever encoding the
+    # system gave stdout, half of a surrogate pair included, and nothing in it
+    # looks like the end of a line.
+    sys.stdout.write(json.dumps(obj) + "\n")
     sys.stdout.flush()
 
 

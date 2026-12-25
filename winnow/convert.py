@@ -275,12 +275,13 @@ def csv_passthrough(text: str, max_rows: int = 200) -> str:
 
 def json_to_markdown(text: str) -> str:
     """Minify JSON: identical data, far fewer tokens than a pretty-printed dump.
-    Falls back to the whitespace normalizer if it isn't valid JSON."""
+    Falls back to the whitespace normalizer if it isn't valid JSON, or is nested
+    too deep to read."""
     try:
-        obj = json.loads(text)
-    except (ValueError, TypeError):
+        minified = json.dumps(json.loads(text), separators=(",", ":"), ensure_ascii=False)
+    except (ValueError, TypeError, RecursionError):
         return text_to_markdown(text)
-    return "```json\n" + json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n```"
+    return "```json\n" + minified + "\n```"
 
 
 def text_to_markdown(text: str) -> str:

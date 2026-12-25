@@ -22,7 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from winnow import confusables, convert, pins, scan
 from winnow.estimate import estimate_tokens, savings
-from winnow.server import FIXTURE_CANARY, FIXTURE_FLAG, WinnowServer
+from winnow.server import (FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
+                           WinnowServer)
 
 _PASS = 0
 _FAIL = 0
@@ -1336,6 +1337,38 @@ def test_conformance_live_server_survives_bad_messages():
                   (3, "ok"), (4, "ok")])
     check("live server exits cleanly and keeps stdout for protocol only",
           proc.returncode == 0 and all(l.startswith("{") for l in proc.stdout.splitlines() if l))
+
+
+def test_no_line_can_stop_the_server():
+    # Each of these ended the process before, and took the session with it.
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    ping = b'{"jsonrpc": "2.0", "id": %s, "method": "ping"}'
+    surrogate = json.dumps({"jsonrpc": "2.0", "id": 4, "method": "tools/call",
+                            "params": {"name": "compact_text",
+                                       "arguments": {"text": "a \ud800 b"}}}).encode()
+    lines = [
+        (b'\xff\xfe{}', (None, -32700)),                       # not UTF-8
+        (b'[' * 100_000, (None, -32700)),                      # nested too deep
+        (ping % (b'9' * 5000), (None, -32700)),                # Python won't read this int
+        (ping % b'"\\ud800"', ("\ud800", "ok")),               # UTF-8 can't write this id
+        (surrogate, (4, "ok")),                                # nor this text
+        (ping % b'5' + b' ' * MAX_MESSAGE_BYTES, (None, -32600)),
+        (ping % b'6' + b' ' * (MAX_MESSAGE_BYTES - 46), (6, "ok")),  # exactly the limit
+        (ping % b'7', (7, "ok")),
+    ]
+    check("the message at the limit is exactly that long", len(lines[6][0]) + 1 == MAX_MESSAGE_BYTES)
+    proc = subprocess.run([sys.executable, "-m", "winnow.server"],
+                          input=b"\n".join(line for line, _ in lines), capture_output=True,
+                          cwd=root, timeout=60)
+    out = [json.loads(line) for line in proc.stdout.decode("utf-8").splitlines()]
+    got = [(r["id"], r["error"]["code"] if "error" in r else "ok") for r in out]
+    check("every broken line gets its error and the next one is still answered",
+          got == [expected for _, expected in lines] and proc.returncode == 0)
+    check("text with a lone surrogate comes back as it was",
+          "a \ud800 b" in out[4]["result"]["content"][0]["text"])
+    nested = "[" * 100_000 + "]" * 100_000
+    check("JSON nested too deep to read is passed through as text",
+          convert.json_to_markdown(nested) == nested + "\n")
 
 
 # --------------------------------------------------------------------------
