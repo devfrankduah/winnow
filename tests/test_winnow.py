@@ -1564,6 +1564,24 @@ server.main([])
           results[0]["content"][0]["text"] == "error: stopped after 0.3 seconds. Try a smaller piece")
 
 
+def test_an_alarm_after_the_call_does_nothing():
+    # On macOS the signal can arrive once the timer is already off. It used to
+    # stop the server.
+    if not hasattr(signal, "SIGALRM"):
+        print("skip  the time limit: Windows has no signal to stop a call with")
+        return
+    from winnow import server
+    before = signal.signal(signal.SIGALRM, server._raise_out_of_time)
+    try:
+        s = WinnowServer(call_seconds=30)
+        s.handle(_req("tools/call", {"name": "estimate_tokens", "arguments": {"text": "x"}}))
+        check("the timer is off once a call has ended", signal.getitimer(signal.ITIMER_REAL)[0] == 0)
+        signal.raise_signal(signal.SIGALRM)
+        check("a late alarm is ignored", s.handle(_req("ping"))["result"] == {})
+    finally:
+        signal.signal(signal.SIGALRM, before)
+
+
 def test_the_server_starts_with_a_time_limit():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     script = ("from winnow import server\n"

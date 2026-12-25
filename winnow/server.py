@@ -292,8 +292,13 @@ class _OutOfTime(BaseException):
     """Not an Exception, so that no handler inside a tool can catch it."""
 
 
+_call_running = False
+
+
 def _raise_out_of_time(signum, frame):
-    raise _OutOfTime
+    # The signal can arrive just after the call it was for has ended.
+    if _call_running:
+        raise _OutOfTime
 
 
 def _cut(text):
@@ -439,12 +444,15 @@ class WinnowServer:
 
     def _run_in_time(self, tool, args):
         """Run a tool, raising _OutOfTime if it takes over call_seconds."""
+        global _call_running
         if self.call_seconds is None:
             return tool(args, self.root)
+        _call_running = True
         signal.setitimer(signal.ITIMER_REAL, self.call_seconds)
         try:
             return tool(args, self.root)
         finally:
+            _call_running = False
             signal.setitimer(signal.ITIMER_REAL, 0)
 
     _METHODS = {
