@@ -164,6 +164,9 @@ def test_html_keeps_words_apart():
              "Items:\n\n- one\n- two\n\nafter\n"),
             ("<table><tr><td><p>1</p></td><td><div>2</div></td></tr><tr><td>3</td></tr></table>",
              "| 1 | 2\n | 3\n"),
+            # so is a row with a table in one of its cells
+            ("<table><tr><td>Name</td><td><table><tr><td>x</td></tr></table></td></tr></table>",
+             "| Name | | x\n"),
             ("<p>one<b>two</b></p>", "one**two**\n"),      # one word on the page too
             # an empty cell, item or heading still ends its line
             ("<table><tr><td>Name</td><td></td></tr><tr><td>Bob</td><td>3</td></tr></table>",

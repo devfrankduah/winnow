@@ -121,6 +121,8 @@ class _HTMLToMarkdown(HTMLParser):
                 self.ol_counter.append(0)
         if tag in ("table", "tr"):
             self._in_row = False
+            if tag == "table" and tag in self._mark_ends:
+                self._mark_ends = ()    # a table in a cell: the cell isn't empty
         if tag in self._BLOCK or tag in self._APART:
             self._boundary(tag)
         if tag in self._HEADINGS:

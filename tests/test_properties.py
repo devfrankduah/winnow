@@ -220,6 +220,8 @@ IN_A_CELL = st.one_of(
     st.tuples(st.sampled_from(["<b>{}</b>", "<a href='/1'>{}</a>", "<a name='x'>{}</a>", " {} "]), WORD)
     .map(lambda pair: (pair[0].format(pair[1]), [[pair[1]]])),
     st.sampled_from(["", " ", "<img src='/2'>"]).map(lambda nothing: (nothing, [])))
+IN_A_ROW = IN_A_CELL | IN_A_CELL.map(
+    lambda cell: (f"<table><tr><td>{cell[0]}</td></tr></table>", cell[1]))
 INLINE = IN_A_CELL | st.tuples(WORD, WORD).map(lambda two: ("<br>".join(two), [[two[0]], [two[1]]]))
 
 
@@ -238,7 +240,7 @@ BLOCKS = st.recursive(
     .map(lambda pair: _around(pair[0], [pair[1]]))
     | st.lists(INLINE.map(lambda item: _around("<li>{}</li>", [item])), min_size=1, max_size=3)
     .map(lambda items: _around("<ol>{}</ol>", items))
-    | st.lists(st.lists(IN_A_CELL, min_size=1, max_size=3), min_size=1, max_size=3).map(_table),
+    | st.lists(st.lists(IN_A_ROW, min_size=1, max_size=3), min_size=1, max_size=3).map(_table),
     lambda inner: st.tuples(st.sampled_from(["<div>{}</div>", "<section>{}</section>", "{}",
                                              "<ul><li>{}</li></ul>"]), st.lists(inner, max_size=4))
     .map(lambda pair: _around(*pair)), max_leaves=8)
