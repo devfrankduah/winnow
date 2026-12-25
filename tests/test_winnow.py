@@ -2748,6 +2748,15 @@ def test_pins_reject_malformed_listings_and_pin_files():
         path = os.path.join(folder, file)
         with open(path, encoding="utf-8") as f:
             good = f.read()
+        for step in ("json.dump", "os.replace"):
+            with mock.patch(step, side_effect=OSError("disk full")):
+                try:
+                    pins.save_pins(folder, pins.approve([{"name": "a", "description": "changed"}]))
+                    message = ""
+                except OSError as e:
+                    message = str(e)
+            check(f"if {step} fails, the old pin is whole and there's no temp file", message == "disk full"
+                  and os.listdir(folder) == [file] and pins.load_pins(folder) == approved)
         edited = json.loads(good)
         edited["definition"]["description"] = "changed by hand"
         renamed = {**json.loads(good), **pins.approve([{"name": "b"}])["tools"]["b"]}
