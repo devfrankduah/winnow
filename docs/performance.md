@@ -34,8 +34,11 @@ in a row, and the first took up to 50% longer. When the computer had more work t
 cores, a scan's p95 was three times this and the first 10 MB page took 25 seconds.
 
 I tried 50 kinds of input at 1 MB and the worst twelve at 10 MB. The first page was
-the slowest, and the second took the most memory. A call is stopped after 30 seconds, so on a computer
-half as fast as this one, a page like the first would be stopped before it finished.
+the slowest, and the second took the most memory. Later I timed a page of unfinished
+`<h1>` headings against the first, three times each while the computer was busier. They
+took 16 to 22 and 16 to 19 seconds of processor time, which is too close to rank. A call
+is stopped after 30 seconds, so on a computer half as fast as this one, a page like
+either would be stopped before it finished.
 
 To run it yourself, on macOS or Linux:
 

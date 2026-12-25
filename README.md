@@ -352,7 +352,7 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB input we found took about 17 seconds, and
+  size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds, and
   another used 1.4 GB of memory ([measured](docs/performance.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
