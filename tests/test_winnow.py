@@ -522,6 +522,24 @@ def test_mcp_tools_list():
                         "compact_text": (["format", "text"], ["text"]),
                         "scan_for_injection": (["path", "text"], []),
                         "estimate_tokens": (["text"], ["text"])})
+    listed = WinnowServer(fixture=True).handle(_req("tools/list"))["result"]["tools"]
+    check("every schema is an object's, as MCP requires, the fixture's too",
+          len(listed) == 9 and all(t["inputSchema"]["type"] == "object" and isinstance(t["inputSchema"]["properties"], dict)
+                                   for t in listed))
+    kinds = [spec for t in resp["result"]["tools"] for spec in t["inputSchema"]["properties"].values()]
+    check("every argument is a string, and format lists the ones it knows",
+          len(kinds) == 6 and all(spec["type"] == "string" for spec in kinds)
+          and [spec["enum"] for spec in kinds if "enum" in spec] == [["auto", "html", "csv", "json", "text"]])
+
+
+def test_a_format_that_is_given_is_the_one_used():
+    # going by how they look, the first is JSON and the second is text
+    for text, formats in (('{"a":  1}', (("html", "html"), ("csv", "csv"), ("text", "text"), ("TEXT", "text"),
+                                         ("auto", "json"), (None, "json"))),
+                          ('"a"', (("json", "json"), ("auto", "text")))):
+        for fmt, used in formats:
+            answer = _tools_call("compact_text", {"text": text, "format": fmt})["content"][0]["text"]
+            check(f"{text} with format {fmt} is read as {used}", answer.startswith(f"[winnow] treated as {used} | "))
 
 
 def test_mcp_tools_call_compact_text():
@@ -988,6 +1006,8 @@ def test_compact_text_scans_what_it_returns():
 
 def test_compact_text_empty_and_format_autodetect():
     r0 = _tools_call("compact_text", {"text": ""})
+    check("an error is text content, marked as an error",
+          r0["content"] == [{"type": "text", "text": "error: provide 'text' to compact"}] and r0["isError"] is True)
     check("compact_text with empty text errors",
           r0["isError"] is True and "provide 'text'" in r0["content"][0]["text"])
     # an unrecognized 'format' falls through to _guess_kind auto-detection
@@ -1923,6 +1943,11 @@ def test_answers_are_cut_at_400_000_characters():
           and abs(int(left.split()[0]) + limit - 1_000_000) < 200)
     error = _tools_call("compact_document", {"path": "x" * 500_000}, tempfile.mkdtemp())
     check("so is a long error", error["isError"] and len(error["content"][0]["text"]) < limit + 100)
+    rows = "h\n" + "x" * 100_000 + "\n"         # CSV comes back as it was, behind a line about it
+    line = len(_tools_call("compact_text", {"text": rows, "format": "csv"})["content"][0]["text"]) - len(rows)
+    exact = _tools_call("compact_text", {"text": rows.ljust(limit - line - 1, "x") + "\n", "format": "csv"})
+    check("an answer of exactly 400,000 characters isn't",
+          len(exact["content"][0]["text"]) == limit and "cut here" not in exact["content"][0]["text"])
     s = WinnowServer()
     long = "x" * 1_000_000
     meta = {"_meta": {"io.modelcontextprotocol/protocolVersion": long,
@@ -3337,6 +3362,7 @@ def test_gaps_between_a_screen_and_the_text():
             ("x" + " " * 40 + "y", "40 blank characters in a row, with more text after them"),
             ("a" * (24 * 80 + 1), "25 lines, more than one screen of 24 by 80"),
             ("\u5929" * (24 * 40 + 1), "25 lines, more than one screen of 24 by 80"),
+            ("\uff21" * (24 * 40 + 1), "25 lines, more than one screen of 24 by 80"),
             ("a" + "\t" * 39 + "\n" * 9 + "\ta" * 125, "27 lines, more than one screen of 24 by 80"),
             ("\n".join(["line"] * 25), "25 lines, more than one screen of 24 by 80")):
         check(f"{text[:24]!r} is called out", said(text) == expected)
@@ -3354,11 +3380,17 @@ def test_gaps_between_a_screen_and_the_text():
 
 
 def test_every_character_that_draws_nothing_is_spelled_out():
+    # U+009B starts a command in some terminals, like ESC [ does
     for ch, name in (("\t", "TAB"), ("\r", "CARRIAGE RETURN"), ("\x07", "control character"),
+                     ("\x9b", "control character"), ("\ufff9", "INTERLINEAR ANNOTATION ANCHOR"),
+                     ("\u2029", "PARAGRAPH SEPARATOR"),
                      ("\ud800", "half of a surrogate pair"), ("\ue000", "private use"), ("\u00a0", "NO-BREAK SPACE"),
                      ("\u2028", "LINE SEPARATOR"), ("\u2800", "BRAILLE PATTERN BLANK"),
                      ("\U0001d159", "MUSICAL SYMBOL NULL NOTEHEAD"), ("\U00016fe4", "KHITAN SMALL SCRIPT FILLER")):
         check(f"U+{ord(ch):04X} is", shown.visible(f"a {ch} b") == f"a [U+{ord(ch):04X} {name}] b")
+    check("so is a joiner with an emoji on only one side",
+          shown.visible("\U0001f469\u200da x\u200d\U0001f467")
+          == "\U0001f469[U+200D ZERO WIDTH JOINER]a x[U+200D ZERO WIDTH JOINER]\U0001f467")
     check("so is one between two emoji, unless it joins them",
           shown.visible("\U0001f469\u200b\U0001f467 \U0001f469\u200d\U0001f467")
           == "\U0001f469[U+200B ZERO WIDTH SPACE]\U0001f467 \U0001f469\u200d\U0001f467")
@@ -3484,6 +3516,8 @@ def test_the_diff_shows_every_change():
         missed = [ch for ch in swaps if f"U+{ord(ch):04X} " not in line]
         check(f"so does each of {len(swaps)} characters that look like a letter, as in {ascii(around)}: missed {len(missed)}",
               not missed and len(swaps) > least)
+    check("a word that's gone and looks like nothing in the new text is left as it was",
+          shown.diff({"d": "un na\u00efve \u0430"}, {"d": "un petit"}) == ["  d", "    - | un na\u00efve \u0430", "    + | un petit"])
     check("a change in a list of objects names the field in it",
           shown.diff({"anyOf": [{"type": "string"}, {"type": "null"}]}, {"anyOf": [{"type": "string"}, {"type": "integer"}]})
           == ["  anyOf[1].type", "    - | null", "    + | integer"])
