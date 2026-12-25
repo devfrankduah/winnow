@@ -391,6 +391,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 Inspired by [MarkItDown](https://github.com/microsoft/markitdown), rebuilt
 without dependencies and with a security scan added.
 
+<!-- mcp-name: io.github.devfrankduah/winnow -->
+
 ## License
 
 MIT. See [LICENSE](LICENSE). The four Unicode data files in `winnow/data` are

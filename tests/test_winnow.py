@@ -3007,6 +3007,17 @@ def test_the_package_the_hook_and_the_registry_file_agree():
     check("the pre-commit hook runs a command the package installs, also when a commit only deletes a pin",
           project["scripts"][entry[0]] == "winnow.pins:main" and entry[1:] == ["check"]
           and re.search(r"^  always_run: true\b", hook, re.M))
+    server = json.loads(read("server.json"))
+    package = server["packages"][0]
+    from winnow import __version__
+    check("the registry file names this package at this version",
+          (package["identifier"], package["version"], server["version"])
+          == (project["name"], __version__, __version__))
+    check("the server is started by a command with the package's name",
+          project["scripts"][package["identifier"]] == "winnow.server:main"
+          and [a["name"] for a in package["packageArguments"]] == ["--root"])
+    check("the README has the line the registry looks for", f"<!-- mcp-name: {server['name']} -->\n" in read("README.md"))
+    check("the registry takes a description of at most 100 characters", len(server["description"]) <= 100)
 
 
 def test_pins_command_line_reads_and_prints_utf8():
