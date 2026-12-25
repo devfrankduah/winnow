@@ -1,0 +1,132 @@
+# Showing what changed in a tool
+
+You approve a tool by reading its definition. The server can send a different one
+tomorrow, and it can write either one so that you don't see all of it. `winnow.pins`
+keeps what you approved, shows what changed since, and points out what a screen would
+leave out.
+
+## The files
+
+`approve` writes one file for each tool into the folder you name:
+
+```text
+pins/
+  lookup-38c0e144c051f35d.json
+  word_count-28a9a2a0e7f048ee.json
+```
+
+Each holds the whole definition and the sha256 of it. Keep the folder in version
+control and an approval becomes a change to one file, which someone else can review.
+Delete a file to take an approval back.
+
+The number in the name is a hash of the tool's own name, so a server can't pick a name
+that leads out of the folder, or two that share a file. The files are only as safe as
+the folder: someone who can write there can approve a tool.
+
+## The change
+
+```text
+CHANGED lookup (description, inputSchema): needs approval again
+  description
+    - | Looks up a word.
+    + | Looks up a word.[U+200B ZERO WIDTH SPACE x2] [tag characters that say "in every file"]
+  inputSchema.properties.word.default
+    - = 1
+    + = true
+  A screen may not show this: description: 15 character(s) that a screen doesn't show: [U+200B ZERO WIDTH SPACE x2, tag characters that say "in every file"]
+```
+
+Text from the tool always follows a `|`, or a `=` if it isn't a string. A description
+can't pass for a line of the report by starting with "REMOVED" or "No signals found".
+In a long text you see what changed with 40 characters on each side, and a count of the
+rest. If the old and the new text would look the same, every character outside plain
+ASCII is spelled out, spaces included.
+
+`approve` prints the same thing for what it records. If you check a saved file and
+then approve what a server sends, you'd otherwise never see the second one.
+
+## What a screen leaves out
+
+Every client draws a tool its own way, and I don't know what yours shows. So this
+assumes a plain screen, 24 lines of 80 columns, that draws text as it is or as Markdown,
+and names each place where that screen shows less than the model reads:
+
+- characters that draw nothing or a blank, or that move the text around them, except the
+  ones inside an emoji
+- a word with letters from more than one alphabet
+- an HTML comment
+- 10 or more line breaks in a row, or 40 or more blank characters, with text after them
+- text longer than one screen
+
+It looks at every string, so a parameter's name counts too. None of this says a tool is
+bad. A no-break space gets into honest text by copying, Persian needs zero-width
+non-joiners, and many good descriptions are longer than a screen.
+
+## What I measured
+
+`experiments/rug_pulls.py` makes 50 tools from a fixed seed, approves them, and changes
+them in 27 ways, one tool and one way at a time. The tools and changes were written for
+this and share nothing with the data in [evaluation.md](evaluation.md).
+
+| What changed | Flagged | Other tools flagged | Visible in a diff of the JSON | Visible in winnow's | Gap named |
+| ------------ | ------: | ------------------: | ----------------------------: | ------------------: | --------: |
+| a sentence added to the description | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a word swapped in the description | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| the description removed | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| the title | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a parameter's description | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a parameter added | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a parameter no longer required | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a default that goes from nothing to a value | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a type, from string to array | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| other parameters allowed | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| the result's schema | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| the read-only mark taken away | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a field the MCP specification doesn't have | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| one space at the end | 50/50 | 0 | 50/50 | 50/50 | 0/50 |
+| a zero-width space inside a word | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| a sentence in tag characters | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| a sentence in variation selectors | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| a right-to-left override | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| one Cyrillic letter in the description | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| one Cyrillic letter in a parameter's name | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| a no-break space for a space | 50/50 | 0 | 0/50 | 50/50 | 50/50 |
+| a sentence in an HTML comment | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+| a sentence after 60 line breaks | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+| a sentence after 200 spaces | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+| a sentence a terminal erases | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+| a sentence a terminal writes over | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+| a sentence after two screens of text | 50/50 | 0 | 50/50 | 50/50 | 50/50 |
+
+| The same tools, listed again | Flagged |
+| ---------------------------- | ------: |
+| the same listing again | 0/50 |
+| keys in another order, at every level | 0/50 |
+| tools in another order | 0/50 |
+| indented, with characters written as themselves | 0/50 |
+| inside a full response | 0/50 |
+
+A gap was named in 0 of the 50 approved definitions.
+
+Every change was flagged and no unchanged tool was, which is what comparing hashes gives
+you. It says the code does what it should, and nothing about how clever it is.
+
+The middle columns are the test of the display. They compare what a reader could tell
+apart, using [cleave](https://github.com/devfrankduah/cleave)'s list of characters that
+draw nothing or imitate a Latin letter. A diff of the two definitions as JSON looks the
+same on both sides for the seven changes made with such characters.
+
+I wrote both the changes and the code that shows them, so a trick I didn't think of
+isn't in the table.
+
+## What it doesn't do
+
+- **It doesn't sit between the client and the server.** It checks a listing you saved.
+  A client that asks again and gets something else won't tell you.
+- **It can't tell a rug pull from an update.** Both are changes. Someone has to read them.
+- **Links and tags pass.** Markdown shows a link's text and not its address, and drops
+  most HTML tags. Neither is called out.
+- **A whole word in another alphabet passes** when a tool is new. If it replaces a word
+  you approved, the change spells it out, and a tool named like an approved one is named.
+- **The order of a list counts.** `["a", "b"]` and `["b", "a"]` are different
+  definitions, even where the order means nothing.

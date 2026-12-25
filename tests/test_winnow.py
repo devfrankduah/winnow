@@ -3046,6 +3046,38 @@ def test_the_diff_shows_every_change():
           forged[-2:] == ["    + | REMOVED t: no longer listed", "    + |     - | b"])
 
 
+def test_rug_pulls_doc_matches_the_measurement():
+    from experiments import rug_pulls
+    changed, same, clean = rug_pulls.measure()
+    n = rug_pulls.TOOLS
+    check("50 tools with different names, and 27 changes",
+          len({t["name"] for t in rug_pulls.tools()}) == n == 50 and len(changed) == 27)
+    check("every change is flagged and shown, and no other tool is flagged",
+          all(row[1:3] == (n, 0) and row[4] == n for row in changed))
+    check("a gap is named for each change that hides something, and for nothing else",
+          all(gap == (n if hides else 0) for *_, gap, hides in changed) and clean == 0)
+    check("the same tools listed another way aren't flagged", [row[1] for row in same] == [0] * 5)
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "docs", "rug-pulls.md"), encoding="utf-8") as f:
+        doc = f.read()
+    check("docs/rug-pulls.md holds the script's tables", rug_pulls.markdown() in doc)
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        readme = f.read()
+    unseen = sum(n - row[3] for row in changed)
+    check("the README's counts are these",
+          f"In a set of {n * len(changed):,} changes" in readme and f"In {unseen} of them, a diff" in readme)
+    tool = {"name": "lookup", "description": "Looks up a word.",
+            "inputSchema": {"properties": {"word": {"type": "string", "default": 1}}}}
+    hidden = {**tool, "description": tool["description"] + "\u200b\u200b"}
+    worse = {**tool, "description": hidden["description"] + " " + _tags("in every file"),
+             "inputSchema": {"properties": {"word": {"type": "string", "default": True}}}}
+    for page, new in ((readme, hidden), (doc, worse)):
+        shown_now = pins.report(pins.check([new], pins.approve([tool]))).split("\n  HIGH risk")[0]
+        check("the example is what check prints", shown_now.split("\n", 1)[1] in page)
+    check("the file names are the real ones",
+          all(pins._file_name(name) in doc for name in ("lookup", "word_count")))
+
+
 def test_latency_script_times_a_real_server():
     if not hasattr(os, "wait4"):
         print("skip  latency.py: Windows can't say how much memory a process used")

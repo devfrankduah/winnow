@@ -165,7 +165,10 @@ CHANGED lookup (description): needs approval again
 
 It also names other places where a screen shows less than the model reads, like
 an HTML comment or a sentence fifty blank lines down, and it says so when a new
-tool's name looks like an approved one's.
+tool's name looks like an approved one's. In a set of 1,350 changes made for this, it
+flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
+the same on both sides, and winnow's doesn't.
+[docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do.
 Every honest update needs approval again too, so someone has to read each change.
 
 ## How much it saves
@@ -240,6 +243,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same` |
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
+| The tables and the example in docs/rug-pulls.md match the measurement: every change flagged, no unchanged tool flagged | `test_rug_pulls_doc_matches_the_measurement` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | Malformed listings, a name or a key that's there twice, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | A definition whose report would be thousands of times its size is refused | `test_a_definition_too_big_to_show_is_refused` |
@@ -301,6 +305,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   prints the tables in `docs/scanner-rates.md`.
 - `experiments/benign_tools.json`: 222 benign tool definitions in 16
   languages, for the false-positive rate.
+- `experiments/rug_pulls.py`: makes 50 tools, changes them 27 ways and prints
+  the tables in `docs/rug-pulls.md`.
 - `experiments/external_eval.py`: fetches two published attack sets and real
   servers' tools at pinned commits, scores the frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
