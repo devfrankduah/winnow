@@ -897,6 +897,13 @@ def test_json_to_markdown_invalid_falls_back():
               "treated as json" in out and out.endswith("Estimate.\n\n" + pasted))
 
 
+def test_pasted_arrays_are_known_as_json():
+    for first in ("1", "-1.5e-3", "true", "null", "NaN", "Infinity", "-Infinity", '"a"', "{}", "[]"):
+        out = _tools_call("compact_text", {"text": f'[{first}, "x  y"]'})["content"][0]["text"]
+        check(f"an array that starts with {first} keeps its strings",
+              "treated as json" in out and f'[{first},"x  y"]' in out)
+
+
 def test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code():
     md_ol = convert.html_to_markdown("<ol><li>first</li><li>second</li></ol>")
     check("HTML ordered list -> '1.'/'2.' numbering",

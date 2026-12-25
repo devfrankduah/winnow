@@ -136,8 +136,9 @@ def _tool_estimate_tokens(args, root):
 
 
 # How JSON begins, whether or not the rest of it is valid: JSON Lines and an answer
-# that was cut off come back unchanged, while a log line, "[2026-01-01] start", is text.
-_JSON_START = re.compile(r"""\{|\[\s*(?:["{\[\]]|(?:-?\d[\d.]*(?:e[+-]?\d+)?|true|false|null)\s*[,\]])""")
+# that was cut off come back unchanged, while "[2026-01-01] start" in a log is text.
+# Python writes NaN and Infinity, though JSON doesn't have them.
+_JSON_START = re.compile(r"""\{|\[\s*(?:["{\[\]]|(?:-?\d[\d.]*(?:e[+-]?\d+)?|true|false|null|nan|-?infinity)\s*[,\]])""")
 
 
 def _guess_kind(text):
