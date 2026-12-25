@@ -225,6 +225,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Tag characters are flagged, but England's, Scotland's and Wales's flags pass | `test_scan_flags_tag_characters_outside_flags`, `test_scan_lets_subdivision_flags_through` |
 | Files are read only inside `--root`: `..`, absolute paths and symlinks that lead outside are refused, and without `--root` so is everything | `test_files_are_read_only_inside_the_root`, `test_root_must_be_a_folder` |
 | A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
+| A document with scripts, remote links, formulas or a remote template in it is only read: nothing else is opened, and nothing is run, written or connected to | `test_no_document_makes_winnow_write_run_or_connect` |
 | `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
 | `compact_text` scans the Markdown it returns too, so escapes, entities or tags inside a phrase don't hide it | `test_compact_text_scans_what_it_returns` |
 | A byte-order mark at the start of a file isn't flagged, and one inside the text is | `test_a_byte_order_mark_is_not_hidden_text` |

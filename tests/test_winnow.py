@@ -802,6 +802,71 @@ def test_files_are_read_only_inside_the_root():
               failed and "could not read" in text)
 
 
+def test_no_document_makes_winnow_write_run_or_connect():
+    # Python tells an audit hook about each file it opens, process it starts and address it looks up
+    program = """if True:
+        import collections, os, sys
+        from winnow.server import WinnowServer
+        server, seen = WinnowServer(root=sys.argv[1]), collections.Counter()
+
+        def use_every_tool():
+            for name in sorted(os.listdir(sys.argv[1])):
+                calls = [(tool, {"path": name}) for tool in ("compact_document", "scan_for_injection")]
+                if not name.endswith(".docx"):
+                    with open(os.path.join(sys.argv[1], name), encoding="utf-8") as f:
+                        text = f.read()
+                    calls += [(tool, {"text": text}) for tool in ("compact_text", "scan_for_injection", "estimate_tokens")]
+                for tool, arguments in calls:
+                    answer = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                                            "params": {"name": tool, "arguments": arguments}})
+                    assert not answer["result"]["isError"], (name, tool)
+
+        use_every_tool()        # the first time, Python also loads modules and winnow its tables
+        writing = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
+
+        def watch(event, args):
+            if event == "open" and args[2] & writing:
+                event = "write"
+            elif event == "open" and os.path.dirname(os.path.realpath(args[0])) != root:
+                event = "outside"
+            seen[event] += 1
+
+        root = os.path.realpath(sys.argv[1])
+        sys.addaudithook(watch)
+        use_every_tool()
+        found = sorted(seen)
+        open(os.path.join(root, "written"), "w").close()
+        open(os.devnull).close()
+        import socket; socket.socket().close()
+        print(*found, "then", *sorted(set(seen) - set(found)))
+        """
+    page = ("<script>fetch('http://127.0.0.1:9/')</script><img src='http://127.0.0.1:9/x' onerror='x()'>"
+            "<iframe src='file:///etc/passwd'></iframe><meta http-equiv=refresh content='0;url=http://127.0.0.1:9/'>"
+            "<link rel=stylesheet href='http://127.0.0.1:9/a.css'><p>{{7*7}} ${IFS} `id` $(id) ; id</p>")
+    link = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/attachedTemplate" '
+            'Target="http://127.0.0.1:9/t.dotm" TargetMode="External"/></Relationships>')
+    with tempfile.TemporaryDirectory() as d:
+        for name, text in (("a.html", page), ("a.csv", "a,b\n=cmd|'/c calc'!A1,@SUM(1+1)*cmd|' /C calc'!A0\n"),
+                           ("a.json", '{"__reduce__": ["os.system", ["id"]], "$ref": "http://127.0.0.1:9/x"}'),
+                           ("a.md", "![x](http://127.0.0.1:9/x) <!--#exec cmd=id -->")):
+            with open(os.path.join(d, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        with zipfile.ZipFile(os.path.join(d, "a.docx"), "w") as archive:
+            archive.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                             "<w:body><w:p><w:r><w:instrText>DDEAUTO c:/x calc</w:instrText>"
+                             "<w:t>hello</w:t></w:r></w:p></w:body></w:document>")
+            archive.writestr("word/_rels/settings.xml.rels", link)
+            archive.writestr("../../escaped.txt", "x")
+        done = subprocess.run([sys.executable, "-c", program, d], capture_output=True, text=True, timeout=60,
+                              cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    during, _, after = done.stdout.partition(" then ")
+    check(f"documents that try to run or fetch something only get read: {during or done.stderr[-300:]}",
+          during == "open os.listdir")        # the test lists the folder, winnow doesn't
+    check("a write, a socket or a file outside the root would have been noticed",
+          {"write", "socket.__new__", "outside"} <= set(after.split()))
+
+
 def test_files_must_be_regular_and_at_most_10_mb():
     d = tempfile.mkdtemp()
     has_pipes = hasattr(os, "mkfifo")       # not on Windows
