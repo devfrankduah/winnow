@@ -185,6 +185,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
+| A long run of spaces or of nested lists doesn't take quadratic time, and the scanner pattern rewritten for that matches the same text | `test_long_runs_dont_take_quadratic_time`, `test_the_faster_exfiltration_pattern_matches_the_same_text` |
 | Winnow speaks MCP 2025-11-25, 2025-06-18 and 2024-11-05 through `initialize`, and with the fixture off lists exactly the four tools in the table, with the arguments shown | `test_conformance_initialize_negotiates_the_version`, `test_mcp_tools_list` |
 | It speaks 2026-07-28 with no handshake, refuses versions it doesn't know, and sends older clients nothing new | `test_conformance_2026_07_28_needs_no_handshake`, `test_conformance_2026_07_28_errors`, `test_conformance_older_clients_see_no_new_fields` |
 | `estimate_tokens` gives 0 for empty text and more for longer text | `test_estimator_monotonic_and_zero` |

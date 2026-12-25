@@ -1,6 +1,6 @@
 {
  "scanner": {
-  "winnow/scan.py": "943aa6551ae7fb760c3548bf8adb6d8fb6c5cce500f18188b557e482fe3de542",
+  "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
   "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
   "winnow/pins.py": "8a0a43ee01f9fae0c23ff6ddbef52d533821ff7497ef01c19629a075ec6d8e4a"
  },

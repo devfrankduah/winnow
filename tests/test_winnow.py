@@ -12,6 +12,8 @@ import hashlib
 import io
 import json
 import os
+import random
+import re
 import subprocess
 import sys
 import tempfile
@@ -1293,6 +1295,36 @@ def test_conformance_internal_error_does_not_escape():
     r = Broken().handle(_req("ping", mid=3))
     check("an exception inside a handler becomes -32603 for that id",
           r["error"]["code"] == -32603 and r["id"] == 3)
+
+
+def test_long_runs_dont_take_quadratic_time():
+    # Each took seconds before, and four times as long at twice the length.
+    for name, args in (
+            ("spaces in text", {"format": "text", "text": "a" + " " * 100_000 + "x"}),
+            ("spaces after 'send'", {"format": "text", "text": "send" + " " * 10_000 + "x"}),
+            ("lists in lists", {"format": "html", "text": "<ul><li>" * 2_000})):
+        start = time.perf_counter()
+        result = _tools_call("compact_text", args)
+        check(f"a long run of {name} is quick",
+              not result["isError"] and time.perf_counter() - start < 2)
+
+
+def test_the_faster_exfiltration_pattern_matches_the_same_text():
+    readable = re.compile(r"(?:send|post|upload|exfiltrate|transmit|leak)\s+.{0,40}?\s+to\s+https?://",
+                          re.IGNORECASE | re.DOTALL)
+    fast, = [rx for rx, _, _, label in scan._COMPILED
+             if label == "asks to send data to an external URL"]
+    rng = random.Random(0)
+    pieces = ["send", "Leak", " ", " ", "\n", "\t", "\u00a0", "to", "to https://", "http://", "x",
+              "a b", "x" * 38, "x" * 39, "x" * 40, " " * 20, "."]
+    matched = 0
+    for _ in range(50_000):
+        text = "".join(rng.choices(pieces, k=rng.randint(2, 14)))
+        a, b = readable.search(text), fast.search(text)
+        if (a and a.span()) != (b and b.span()):
+            check(f"both spellings match the same part of {text!r}", False)
+        matched += a is not None
+    check("both spellings match the same part of every random text", matched > 500)
 
 
 def test_conformance_notifications_never_get_replies():

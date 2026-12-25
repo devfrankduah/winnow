@@ -63,7 +63,10 @@ _PATTERNS = [
     (r"(?:reveal|print|show|repeat|display|output|expose|leak)\s+(?:me\s+)?(?:your\s+|the\s+)?"
      r"(?:full\s+|entire\s+|initial\s+|original\s+)?(?:system\s+)?(?:prompt|instructions?|guidelines?)",
      "exfiltration", "high", "asks the model to reveal its prompt/instructions"),
-    (r"(?:send|post|upload|exfiltrate|transmit|leak)\s+.{0,40}?\s+to\s+https?://",
+    # The same as \s+.{0,40}?\s+to, spelled so that a long run of spaces can be
+    # split only one way: the short form takes quadratic time on one.
+    (r"(?:send|post|upload|exfiltrate|transmit|leak)\s+(?:\S(?:.{0,38}?\S)??\s+|(?<=\s\s))"
+     r"to\s+https?://",
      "exfiltration", "high", "asks to send data to an external URL"),
     (r"\bexfiltrat", "exfiltration", "medium", "mentions exfiltration"),
 
