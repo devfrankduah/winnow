@@ -1453,6 +1453,47 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
     check("scoring refuses a scanner that differs from the frozen one", refused)
 
 
+def test_evaluation_data_is_frozen():
+    from experiments import external_eval as ext, frozen_data
+    manifest = frozen_data.manifest()
+    check("winnow's own definitions are the frozen ones", frozen_data.own_hashes() == manifest["own"])
+    check("every source has frozen files, and each has a sha256",
+          {path.split("/")[0] for path in manifest["fetched"]} == set(ext.SOURCES)
+          and all(len(digest) == 64 for digest in manifest["fetched"].values()))
+    with open(os.path.join(ext.ROOT, "docs", "evaluation.md"), encoding="utf-8") as f:
+        check("docs/evaluation.md says how many files are frozen",
+              f"the sha256 of all {len(manifest['fetched'])} fetched files" in f.read())
+
+    def refused(folder, frozen=None):
+        try:
+            (ext.load if frozen is None else lambda f: frozen_data.verify(f, frozen))(folder)
+        except SystemExit as e:
+            return str(e)
+        return None
+    with tempfile.TemporaryDirectory() as folder:
+        check("the loader refuses a folder without the frozen files",
+              f"{len(manifest['fetched'])} file(s)" in (refused(folder) or ""))
+        path = os.path.join(folder, "mcptox", "tools.json")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[1]")
+        frozen = frozen_data.fetched_hashes(folder)
+        check("unchanged files pass", list(frozen) == ["mcptox/tools.json"]
+              and refused(folder, frozen) is None)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[2]")
+        check("one changed character is refused by name", "mcptox/tools.json" in refused(folder, frozen))
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("[1]")
+        with open(os.path.join(folder, "extra.json"), "w", encoding="utf-8") as f:
+            f.write("[]")
+        check("so is a file that was added", "extra.json" in refused(folder, frozen))
+    # The fetched files aren't in the repo. Point this at them to check them too.
+    fetched = os.environ.get("WINNOW_EVAL_DATA")
+    if fetched:
+        check("the fetched files are the frozen ones", refused(fetched, manifest["fetched"]) is None)
+
+
 def test_external_eval_loads_each_source():
     from experiments import external_eval as ext
 
@@ -1499,7 +1540,7 @@ def test_external_eval_loads_each_source():
             with open(path, "w", encoding="utf-8") as f:
                 f.write("\n".join(map(json.dumps, content)) if path.endswith(".jsonl")
                         else json.dumps(content))
-        sets = ext.load(folder)
+        sets = ext._sets(folder)
 
     def groups(name, grouping):
         return {key: group[grouping] for key, group, _ in sets[name]}

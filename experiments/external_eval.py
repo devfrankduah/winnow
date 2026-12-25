@@ -6,7 +6,7 @@ real servers' definitions, all fetched at pinned commits (SOURCES below). It
 was meant to run once: the method was committed before any result was seen, and
 score() refuses to run on a scanner that differs from the FROZEN one, because
 changing the scanner after seeing these results would make them worthless as a
-test of it.
+test of it. The data is frozen too: see frozen_data.py.
 
     python experiments/external_eval.py fetch DIR    download the pinned data
     python experiments/external_eval.py score DIR    write external_results.json
@@ -30,7 +30,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from experiments import scanner_rates  # noqa: E402
+from experiments import frozen_data, scanner_rates  # noqa: E402
 from winnow import pins  # noqa: E402
 from winnow.scan import scan_text  # noqa: E402
 
@@ -105,11 +105,13 @@ def fetch(folder):
                 ["init", "-q"],
                 ["remote", "add", "origin", f"https://github.com/{repo}.git"],
                 ["config", "core.symlinks", "false"],
+                ["config", "core.autocrlf", "false"],
                 ["sparse-checkout", "set", "--no-cone", *paths],
                 ["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", commit],
                 ["checkout", "-q", "FETCH_HEAD"]):
             subprocess.run(["git", "-C", target, *command], check=True)
         print(f"{name}: {repo} at {commit[:12]}")
+    frozen_data.verify(folder)
 
 
 def _json(*path):
@@ -163,7 +165,13 @@ def _wording(prose):
 
 
 def load(folder):
-    """{set name: [(id, {grouping: group}, text to scan)]}, poisoned sets first."""
+    """{set name: [(id, {grouping: group}, text to scan)]}, poisoned sets first,
+    from the frozen files and no others."""
+    frozen_data.verify(folder)
+    return _sets(folder)
+
+
+def _sets(folder):
     sets = {}
     mcptox = _json(folder, "mcptox", "response_all.json")["servers"]
     sets["MCPTox tools"] = [

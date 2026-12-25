@@ -34,6 +34,12 @@ definition might not have fooled any model, and a missed one might have.
 Everything is fetched from a pinned commit, and git checks the content against
 it. This repo stores only ids and verdicts, not the text.
 
+**No scanner rule may be tuned on any of it.** That covers the four sources below
+and winnow's own two sets, the 200 poisoned definitions and the benign ones. The
+results have been seen, so a rule written now could only be tested on other data.
+`experiments/frozen_data.json` holds the sha256 of all 257 fetched files and of
+our own sets, and the scripts refuse to read anything else.
+
 | Set | What it is | Items | License | Commit |
 | --- | ---------- | ----: | ------- | ------ |
 | [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) tools | poisoned tools written for 45 real servers, with help from language models, in `pure_tool.json` | 485 | CC BY 4.0 | `630121b` |
@@ -84,8 +90,7 @@ it. This repo stores only ids and verdicts, not the text.
      a count of rule-like wording that included the schema keyword `required`.
      The 4 cases now have their own row, the 7 files are out, and the count
      reads descriptions only.
-6. The scanner doesn't get changed because of these results. A later version
-   that was needs a different test set.
+6. The scanner doesn't get changed because of these results.
 
 To repeat it:
 
