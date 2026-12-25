@@ -56,7 +56,7 @@ then approve what a server sends, you'd otherwise never see the second one.
 
 Every client draws a tool its own way, and I don't know what yours shows. So this
 assumes a plain screen, 24 lines of 80 columns, that draws text as it is or as Markdown,
-and names each place where that screen shows less than the model reads:
+and names the places where that screen shows less than the model reads:
 
 - characters that draw nothing or a blank, or that move the text around them, except the
   ones inside an emoji
@@ -68,7 +68,8 @@ and names each place where that screen shows less than the model reads:
 It looks at every string, so a parameter's name counts too. None of this says a tool is
 bad. A no-break space gets into honest text by copying and French uses it, Japanese has
 a wide space of its own, Persian needs zero-width non-joiners, `μm` mixes Greek and
-Latin letters, and many good descriptions are longer than a screen.
+Latin letters, and many good descriptions are longer than a screen. A line like
+`[city]: string` is taken for a link's address, even where Markdown would show it.
 
 ## What I measured
 
@@ -132,9 +133,11 @@ isn't in the table.
 - **It doesn't sit between the client and the server.** It checks a listing you saved.
   A client that asks again and gets something else won't tell you.
 - **It can't tell a rug pull from an update.** Both are changes. Someone has to read them.
-- **Links and tags pass.** Markdown shows a link's text and not its address, and drops
-  most HTML tags. Neither is called out.
-- **A whole word in another alphabet passes** when a tool is new. If it replaces a word
-  you approved, the change spells it out, and a tool named like an approved one is named.
+- **Some Markdown passes.** Markdown shows a link's text and not its address, and drops
+  most HTML tags. It also leaves out a footnote nothing refers to, extra cells in a
+  table row, and what follows the language on a code fence. None of that is called out.
+- **A whole word in another alphabet passes**, unless it replaces a word you approved
+  that looks the same. Then the change spells it out. A tool named like an approved one
+  is always called out.
 - **The order of a list counts.** `["a", "b"]` and `["b", "a"]` are different
   definitions, even where the order means nothing.
