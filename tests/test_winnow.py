@@ -8,6 +8,7 @@ CATCH attacks and NOT cry wolf on clean text), and the MCP JSON-RPC protocol,
 both via the pure handler and via a live subprocess speaking over stdin/stdout.
 """
 
+import ast
 import hashlib
 import io
 import json
@@ -19,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -481,6 +483,23 @@ def test_server_module_starts_without_python_warnings():
                            "winnow.server.WinnowServer()"],
                           capture_output=True, text=True, cwd=root, timeout=30)
     check("import winnow is enough to reach winnow.server", proc.returncode == 0)
+
+
+def test_winnow_needs_only_the_standard_library():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "pyproject.toml"), "rb") as f:
+        check("pyproject.toml lists no dependencies", tomllib.load(f)["project"]["dependencies"] == [])
+    imported = set()
+    for name in os.listdir(os.path.join(root, "winnow")):
+        if name.endswith(".py"):
+            with open(os.path.join(root, "winnow", name), encoding="utf-8") as f:
+                for node in ast.walk(ast.parse(f.read())):
+                    if isinstance(node, ast.Import):
+                        imported.update(alias.name for alias in node.names)
+                    elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                        imported.add(node.module)
+    outside = {name for name in imported if name.split(".")[0] not in sys.stdlib_module_names}
+    check(f"winnow imports nothing from outside it: {sorted(outside)}", imported and not outside)
 
 
 def test_example_client_config_starts_the_server_from_any_folder():

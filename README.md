@@ -210,6 +210,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and no line stops the server: bad UTF-8, JSON nested 100,000 deep, a 5,000-digit number, half of a surrogate pair, or a message over 10 MB | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages`, `test_no_line_can_stop_the_server` |
 | The demo runs with no arguments, and on a Word file it scans the text, not the zip | `test_demo_smoke_subprocess`, `test_demo_scans_the_text_of_a_word_file` |
+| Winnow imports nothing outside the standard library | `test_winnow_needs_only_the_standard_library` |
 | The client config above starts the server from any folder and lets it read a document, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
 | Lookalike letters are caught: a word that mixes scripts is flagged, even with invisible characters inside it, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons, with lookalikes of m and I read as m and I (TR39 reads them as "rn" and "l") | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
@@ -231,6 +232,20 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
+
+`tests/test_properties.py` checks rules that have to hold for any input, on
+inputs [Hypothesis](https://hypothesis.readthedocs.io/) makes up. It's the one
+part that needs something installed (`pip install --group dev`, then `pytest`):
+
+| Rule | Test |
+| ---- | ---- |
+| Any sequence of lines gets the answers JSON-RPC asks for, and the next request still works | `test_every_line_gets_the_answer_json_rpc_asks_for` |
+| Any text converts and scans without an error, and never grows more than fourfold | `test_any_text_converts_and_scans` |
+| Text and Word files keep every word | `test_text_keeps_every_word`, `test_a_word_file_keeps_every_word` |
+| HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
+| Minified JSON has the same keys in the same order, the same strings, and numbers as they were written | `test_minified_json_is_the_same_json` |
+| CSV of up to 200 rows comes back as it was | `test_csv_under_the_limit_comes_back_as_it_was` |
+| No path reads a file outside the root | `test_no_path_reads_a_file_outside_the_root` |
 
 ## What's inside
 
@@ -277,10 +292,10 @@ Every claim above has a test in `tests/test_winnow.py`:
   false-positive rates on our own attacks. `docs/evaluation.md`: the same on
   other people's.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
-  with or without pytest.
+  with or without pytest. `tests/test_properties.py`: the property tests.
 - `claude_desktop_config.example.json`: the client config shown above.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
-- `pyproject.toml`: the package metadata (no dependencies).
+- `pyproject.toml`: the package metadata (no dependencies, and what the tests use).
   `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15.
   `LICENSE`: MIT.
 

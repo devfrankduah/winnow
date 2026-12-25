@@ -6,6 +6,7 @@ dist/
 
 # test / coverage
 .pytest_cache/
+.hypothesis/
 .coverage
 .coverage.*
 htmlcov/

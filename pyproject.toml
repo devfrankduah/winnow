@@ -5,6 +5,9 @@ description = "A lightweight MCP server that compacts documents to Markdown and 
 requires-python = ">=3.11"
 dependencies = []          # none: standard library only
 
+[dependency-groups]
+dev = ["pytest==9.2.0", "coverage==7.18.0", "hypothesis==6.179.0"]   # for the tests only
+
 [project.scripts]
 winnow = "winnow.server:main"
 
