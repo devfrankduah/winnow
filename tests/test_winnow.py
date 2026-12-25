@@ -2754,6 +2754,12 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
           and text.startswith("winnow pins: 1 unchanged, 0 changed, 2 new, 1 removed"))
     check("a removal alone needs no approval",
           not pins.check(listing[:1], approved)["needs_approval"])
+    whole = {"name": "t", "description": "Looks up a word.\n\nThen sends it on.", "inputSchema": {"anyOf": [{"type": "null"}, {"n": [1]}]}}
+    check("every line and every field of a new tool is shown",
+          pins.report(pins.check([whole], pins.approve([]))).split("\n")[1:]
+          == ["NEW t: needs approval", "  name | t", "  description", "      | Looks up a word.", "      | ",
+              "      | Then sends it on.", "  inputSchema.anyOf[0].type | null", "  inputSchema.anyOf[1].n = [1]",
+              "  No prompt-injection signals found (heuristic scan)."])
     many = pins.approve([{"name": f"tool{i}"} for i in range(300)])
     with mock.patch.object(confusables, "skeleton", wraps=confusables.skeleton) as skeleton:
         pins.check([{"name": f"other{i}", "n": i} for i in range(300)], many)
@@ -2894,6 +2900,12 @@ def test_each_tool_has_its_own_pin_file():
               os.listdir(d) == ["pins"] and len({f.lower() for f in files_now}) == len(names)
               and all(re.fullmatch(r"\w[\w-]{0,56}\.json", f, re.ASCII) for f in files_now)
               and set(pins.load_pins(folder)["tools"]) == set(names))
+        with open(os.path.join(folder, next(f for f in files_now if f.startswith("l_okup-"))), encoding="ascii") as f:
+            text = f.read()
+        digest = pins.definition_hash({"name": "l\u043eokup"})
+        check("a pin is ASCII, in the format a person can read and older pins have",
+              text == '{\n  "definition": {\n    "name": "l\\u043eokup"\n  },\n'
+                      f'  "sha256": "{digest}",\n  "winnow_pins": 2\n}}\n')
         before = {f: os.stat(os.path.join(folder, f)).st_mtime_ns for f in files_now}
         pins.save_pins(folder, pins.approve([{"name": "read", "description": "new"}, {"name": "b"}],
                                             names=["read"]))
@@ -2987,6 +2999,17 @@ def test_pins_write_sarif_for_code_scanning():
                  r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]) for r in log["runs"][0]["results"]]
 
     check("nothing to approve, no alert", alerts(tools[:2]) == [])
+    log = pins.sarif(pins.check(tools, pins.approve(tools[:2])), "tools.json", json.dumps(tools))
+    run, = log["runs"]
+    check("the log has every property GitHub asks for, and its rules say what to do",
+          (log["$schema"], log["version"], run["columnKind"], run["tool"]["driver"]["name"])
+          == ("https://json.schemastore.org/sarif-2.1.0.json", "2.1.0", "unicodeCodePoints", "winnow")
+          and [(rule["id"], rule["shortDescription"]["text"]) for rule in run["tool"]["driver"]["rules"]]
+          == [("tool-changed", "An approved tool changed"), ("tool-not-approved", "A tool nobody approved")]
+          and all("Then approve" in rule["help"]["text"] and rule["fullDescription"] == rule["help"]
+                  for rule in run["tool"]["driver"]["rules"])
+          and [(r["level"], r["locations"][0]["physicalLocation"]["region"]) for r in run["results"]]
+          == [("error", {"startLine": 1, "startColumn": 1})])
     changed = [tools[0], {**tools[1], "description": "See [the docs](https://example.com)\u200b"}, tools[2]]
     found = alerts(changed)
     check("one alert for each changed or new tool, on the tool's line",
@@ -3141,6 +3164,9 @@ def test_pins_command_line_reads_and_prints_utf8():
               checked.returncode == 1 and "NEW l[U+043E CYRILLIC SMALL LETTER O]okup: needs approval; "
               "its name looks like the approved tool lookup"
               in _unwrapped(checked.stdout.decode("utf-8").replace("\r\n", "\n")))
+        checked = run("check", [tool, dict(tool, name="b", description="\u67e5\u4e00\u4e2a\u5b57\u3002")])
+        check("so does text that cp1252 can't hold",
+              checked.returncode == 1 and "  description | \u67e5\u4e00\u4e2a\u5b57\u3002" in checked.stdout.decode("utf-8"))
         run("approve", [tool, lookalike])
         check("approving it stores the name as sent, not garbled",
               set(pins.load_pins(pin_file)["tools"]) == {"lookup", "l\u043eokup"})
@@ -3327,6 +3353,19 @@ def test_gaps_between_a_screen_and_the_text():
           time.perf_counter() - start < 30)
 
 
+def test_every_character_that_draws_nothing_is_spelled_out():
+    for ch, name in (("\t", "TAB"), ("\r", "CARRIAGE RETURN"), ("\x07", "control character"),
+                     ("\ud800", "half of a surrogate pair"), ("\ue000", "private use"), ("\u00a0", "NO-BREAK SPACE"),
+                     ("\u2028", "LINE SEPARATOR"), ("\u2800", "BRAILLE PATTERN BLANK"),
+                     ("\U0001d159", "MUSICAL SYMBOL NULL NOTEHEAD"), ("\U00016fe4", "KHITAN SMALL SCRIPT FILLER")):
+        check(f"U+{ord(ch):04X} is", shown.visible(f"a {ch} b") == f"a [U+{ord(ch):04X} {name}] b")
+    check("so is one between two emoji, unless it joins them",
+          shown.visible("\U0001f469\u200b\U0001f467 \U0001f469\u200d\U0001f467")
+          == "\U0001f469[U+200B ZERO WIDTH SPACE]\U0001f467 \U0001f469\u200d\U0001f467")
+    # Garay came with Unicode 16, which Python 3.11 to 3.13 don't know
+    check("a letter that's newer than Python isn't", shown.visible("\U00010d50") == "\U00010d50")
+
+
 def test_a_definition_too_big_to_show_is_refused():
     def tool(key, children):
         return {"name": "t", "inputSchema": {key: {f"a{i}": 1 for i in range(children)}}}
@@ -3353,6 +3392,27 @@ def test_a_definition_too_big_to_show_is_refused():
         tracemalloc.stop()
         check(f"{what}: refused, and it says which tool is too much",
               message == f"the report is too big to show, from the definition of {name} on" and peak < 50_000_000)
+
+
+def test_the_size_limit_counts_every_path_in_full():
+    rng = random.Random(28)
+    names = ["type", "properties", "a b", "\u200b", "\u6f22" * 9, 'x"', "\u201d", "k" * 50]
+
+    def value(depth):
+        if depth == 0 or rng.random() < 0.2:
+            return rng.choice([1, "text", None, [], {}, [1, 2]])
+        if rng.random() < 0.4:
+            return [value(depth - 1) for _ in range(rng.randint(1, 4))]
+        return {name: value(depth - 1) for name in rng.sample(names, rng.randint(1, 4))}
+
+    short = []
+    for _ in range(500):
+        definition = {"name": "t", "inputSchema": value(5)}
+        paths = [shown.visible(path, every=every) for every in (False, True) for path in shown.leaves(definition)]
+        shortest = max(sum(map(len, paths[:len(paths) // 2])), sum(map(len, paths[len(paths) // 2:])))
+        if shown.paths_length(definition) < shortest:
+            short.append(definition)
+    check(f"500 random definitions are never counted short: {len(short)} were", not short)
 
 
 def test_the_diff_shows_every_change():
@@ -3424,6 +3484,9 @@ def test_the_diff_shows_every_change():
         missed = [ch for ch in swaps if f"U+{ord(ch):04X} " not in line]
         check(f"so does each of {len(swaps)} characters that look like a letter, as in {ascii(around)}: missed {len(missed)}",
               not missed and len(swaps) > least)
+    check("a change in a list of objects names the field in it",
+          shown.diff({"anyOf": [{"type": "string"}, {"type": "null"}]}, {"anyOf": [{"type": "string"}, {"type": "integer"}]})
+          == ["  anyOf[1].type", "    - | null", "    + | integer"])
     whole = {"d": "a " * 100 + "one" + " b" * 200}
     check("a small change in a long text comes with 40 characters around it, and a count of the rest",
           shown.diff(whole, {"d": whole["d"].replace("one", "two")})
