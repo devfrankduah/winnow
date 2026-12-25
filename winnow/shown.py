@@ -32,6 +32,18 @@ CONTEXT = 40    # unchanged characters shown on each side of a change
 
 # Blank by design, though Unicode files them under symbols and letters
 _DRAWN_BLANK = "\u2800\U0001D159\U00016FE4"
+# From emoji-variation-sequences.txt and emoji-zwj-sequences.txt in Unicode 18.0: the
+# emoji that U+FE0E or U+FE0F gives another style, and the parts U+200D joins into one.
+_STYLED = frozenset("©®‼⁉™ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏⏩⏪⏫⏬⏭⏮⏯⏰⏱⏲⏳⏸⏹⏺Ⓜ▪▫▶◀◻◼◽◾☀☁☂☃☄☎☑☔☕☘☝"
+                    "☠☢☣☦☪☮☯☸☹☺♀♂♈♉♊♋♌♍♎♏♐♑♒♓♟♠♣♥♦♨♻♾♿⚒⚓⚔⚕⚖⚗⚙⚛⚜⚠⚡⚧⚪⚫⚰⚱⚽⚾⛄"
+                    "⛅⛈⛎⛏⛑⛓⛔⛩⛪⛰⛱⛲⛳⛴⛵⛷⛸⛹⛺⛽✂✅✈✉✊✋✌✍✏✒✔✖✝✡✨✳✴❄❇❌❎❓❔❕❗❣❤➕➖➗➡➰"
+                    "➿⤴⤵⬅⬆⬇⬛⬜⭐⭕〰〽㊗㊙🀄🅰🅱🅾🅿🈂🈚🈯🈷🌍🌎🌏🌕🌜🌡🌤🌥🌦🌧🌨🌩🌪🌫🌬🌶🍸🍽🎓🎖🎗🎙🎚🎛🎞🎟🎧🎬🎭"
+                    "🎮🏂🏄🏆🏊🏋🏌🏍🏎🏔🏕🏖🏗🏘🏙🏚🏛🏜🏝🏞🏟🏠🏭🏳🏵🏷🐈🐕🐟🐦🐿👁👂👆👇👈👉👍👎👓👪👽💣💰💳💻💿📋📚📟📤📥"
+                    "📦📪📫📬📭📷📹📺📻📽🔈🔍🔒🔓🕉🕊🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛🕜🕝🕞🕟🕠🕡🕢🕣🕤🕥🕦🕧🕯🕰🕳🕴🕵🕶🕷🕸🕹🖇🖊🖋"
+                    "🖌🖍🖐🖥🖨🖱🖲🖼🗂🗃🗄🗑🗒🗓🗜🗝🗞🗡🗣🗨🗯🗳🗺😐🚇🚍🚑🚔🚘🚭🚲🚹🚺🚼🛋🛍🛎🛏🛠🛡🛢🛣🛤🛥🛩🛰🛳")
+_JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾🍄🍋🍳🍼🎄🎓🎤🎨🏃🏄🏊🏋🏌🏫🏭🏳🏴🏻🏼🏽🏾🏿🐈🐕🐦🐰🐻👁👦👧👨👩👮👯"
+                    "👰👱👳👷💁💂💆💇💋💥💨💫💻💼🔥🔧🔬🕵🗨😮😵😶🙂🙅🙆🙇🙋🙍🙎🚀🚒🚣🚴🚵🚶🟩🟫🤝🤦🤵🤷🤸🤹🤼🤽🤾🦯🦰🦱🦲🦳🦸"
+                    "🦹🦺🦼🦽🧍🧎🧏🧑🧒🧔🧖🧗🧘🧙🧚🧛🧜🧝🧞🧟🩰🩹🫯🫲")
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
 _COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
 # enough blank space to push what follows it out of view
@@ -68,17 +80,13 @@ def _unseen_positions(text):
 
 def _joins_an_emoji(text, i):
     before, after = text[i - 1:i], text[i + 1:i + 2]
-    if text[i] in "\ufe0e\ufe0f":    # picks the plain or the colored form of a symbol
-        return _symbol(before) or before in tuple("#*0123456789") and after == "\u20e3"
-    if text[i] == "\u200d":          # makes one emoji of two
+    if text[i] in "\ufe0e\ufe0f":
+        return before in _STYLED or before in tuple("#*0123456789") and after == "\u20e3"
+    if text[i] == "\u200d":
         if before == "\ufe0f":
             before = text[i - 2:i - 1]
-        return _symbol(before) and _symbol(after)
+        return before in _JOINED and after in _JOINED
     return False
-
-
-def _symbol(ch):
-    return ch != "" and not ch.isascii() and unicodedata.category(ch) in ("So", "Sk", "Sm", "Po")
 
 
 def _columns(ch):

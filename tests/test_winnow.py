@@ -2979,6 +2979,12 @@ def test_visible_text():
             # an emoji is one picture, whatever it's made of
             ("\u26a0\ufe0f \u2764\ufe0f\u200d\U0001f525 \U0001f469\U0001f3fd\u200d\U0001f4bb 1\ufe0f\u20e3 \u203c\ufe0f", None),
             ("\U0001f3f4" + _tags("gbsct") + "\U000e007f", None),
+            ("\u2139\ufe0f \u3030\ufe0f \u25b6\ufe0e \u2194\ufe0f \U0001f468\u200d\U0001f469\u200d\U0001f467 "
+             "\U0001f3f3\ufe0f\u200d\U0001f308 \U0001f9d1\u200d\u2695\ufe0f", None),
+            # neither of these does anything after a character that isn't part of an emoji
+            *((f"a{mark}\ufe0fb", f"a{mark}[U+FE0F VARIATION SELECTOR-16]b") for mark in "\u2022\u2026\u00b6\u3002\u2212"),
+            *((f"{mark}\u200d{mark}", f"{mark}[U+200D ZERO WIDTH JOINER]{mark}")
+              for mark in "\u2022\u2192\U0001f4a9"),
             ("a\ufe0f", "a[U+FE0F VARIATION SELECTOR-16]"),
             ("1\ufe0f", "1[U+FE0F VARIATION SELECTOR-16]"),
             ("\u26a0\ufe0f\ufe0f", "\u26a0\ufe0f[U+FE0F VARIATION SELECTOR-16]"),
