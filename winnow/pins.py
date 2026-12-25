@@ -43,7 +43,7 @@ import tempfile
 from . import confusables, scan, shown
 
 PIN_FORMAT = 2      # 1 kept every tool in one file
-MAX_PATHS_LENGTH = 1_000_000    # in the report on one tool; a real one needs a few hundred
+MAX_PATHS_LENGTH = 10_000_000   # in one report; a real tool needs a few hundred
 
 
 def definition_hash(tool: dict) -> str:
@@ -125,6 +125,7 @@ def check(tools: list, pins: dict) -> dict:
     approved = pins.get("tools", {})
     alike = {confusables.skeleton(name): name for name in reversed(approved)}
     result = {"unchanged": [], "changed": [], "new": [], "removed": []}
+    paths_length = 0
     for tool in tools:
         name = tool["name"]
         pin = approved.get(name)
@@ -132,10 +133,15 @@ def check(tools: list, pins: dict) -> dict:
         if pin is not None and digest == pin["sha256"]:
             result["unchanged"].append(name)
             continue
-        if shown.paths_length(tool) > MAX_PATHS_LENGTH:
-            raise ValueError(f"the definition of {_quoted(name[:100])} is too big to show")
-        entry = {"name": name, "now": tool, "gaps": shown.gaps(tool),
-                 "scan": scan.scan_text(definition_text(tool))}
+        paths_length += shown.paths_length(tool)
+        gaps = shown.gaps(tool) if paths_length <= MAX_PATHS_LENGTH else []
+        for gap in gaps:
+            if paths_length > MAX_PATHS_LENGTH:
+                break
+            paths_length += len(shown.visible(gap["field"]))
+        if paths_length > MAX_PATHS_LENGTH:
+            raise ValueError(f"the report is too big to show, from the definition of {_quoted(name[:100])} on")
+        entry = {"name": name, "now": tool, "gaps": gaps, "scan": scan.scan_text(definition_text(tool))}
         if pin is None:
             result["new"].append({**entry, "looks_like": alike.get(confusables.skeleton(name))})
         else:

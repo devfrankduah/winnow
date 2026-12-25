@@ -3061,17 +3061,26 @@ def test_a_definition_too_big_to_show_is_refused():
 
     check("a schema with 1,000 parameters is shown",
           len(pins.report(pins.check([tool("properties", 1000)], pins.approve([]))).split("\n")) == 1004)
-    tracemalloc.start()
-    try:
-        # shown in full, 2 MB of definition would come to 100 GB
-        pins.check([tool("k" * 1_000_000, 100_000)], pins.approve([]))
-        message = ""
-    except ValueError as e:
-        message = str(e)
-    peak = tracemalloc.get_traced_memory()[1]
-    tracemalloc.stop()
-    check("one whose report would repeat a very long name isn't, and says which tool it is",
-          message == "the definition of t is too big to show" and peak < 50_000_000)
+    words = " ".join(f"w\u043erd{chr(97 + i % 26)}{chr(97 + i // 26)}" for i in range(600))
+    for what, listing, name in (
+            # shown in full, 2 MB of definition would come to 100 GB
+            ("a very long name over many parameters", [tool("k" * 1_000_000, 100_000)], "t"),
+            ("a long name over many gaps", [{"name": "t", "k" * 20_000: words}], "t"),
+            # 26 characters for each one in the name
+            ("a name that's long once it's spelled out", [tool("\u200b\u200c" * 2000, 100)], "t"),
+            ("and over gaps", [{"name": "t", "\u200b\u200c" * 1000: words}], "t"),
+            ("a letter 20,000 times", [tool("\u6f22" * 20_000, 1000)], "t"),
+            ("many tools that each fit", [{**tool("k" * 5000, 100), "name": f"t{i}"} for i in range(25)], "t19")):
+        tracemalloc.start()
+        try:
+            pins.check(listing, pins.approve([]))
+            message = ""
+        except ValueError as e:
+            message = str(e)
+        peak = tracemalloc.get_traced_memory()[1]
+        tracemalloc.stop()
+        check(f"{what}: refused, and it says which tool is too much",
+              message == f"the report is too big to show, from the definition of {name} on" and peak < 50_000_000)
 
 
 def test_the_diff_shows_every_change():

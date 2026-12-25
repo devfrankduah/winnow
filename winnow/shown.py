@@ -159,14 +159,21 @@ def leaves(value, path="") -> dict:
 
 
 def paths_length(value, above=0) -> int:
-    """How long the paths in leaves(value) are together, without writing them out.
-    Every leaf repeats the names above it, so one long name over many leaves makes a
-    report far bigger than the definition."""
+    """How long the paths in leaves(value) are together at most, spelled out, without
+    writing them out. Every leaf repeats the names above it, so one long name over many
+    leaves makes a report far bigger than the definition."""
     if isinstance(value, dict) and value:
-        return sum(paths_length(item, above + len(key) + 1) for key, item in value.items())
+        return sum(paths_length(item, above + _length(key) + 1) for key, item in value.items())
     if isinstance(value, list) and value:
         return sum(paths_length(item, above + 3) for item in value)
     return above
+
+
+def _length(key):
+    """The most characters a report can need for a name. Spelled out, a character that
+    repeats is counted ("x20000"), and as it is, it's there every time."""
+    name = _join("", key)
+    return len(name) + (0 if name == key else len(visible(name, every=True)))
 
 
 def _join(path, key):
