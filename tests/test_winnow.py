@@ -2656,6 +2656,19 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
           not pins.check(listing[:1], approved)["needs_approval"])
 
 
+def test_a_name_cant_pass_for_what_the_report_says_about_it():
+    old = {"name": "read", "a.b/c-d_\u00e9": 1}
+    new = {**old, 'x): unchanged, nothing to do (y "z"\\': 1, "a.b/c-d_\u00e9": 2}
+    listing = [new, {"name": "add: approved, no action needed. (Was"}, {"name": ""}, {"name": "a\u200b b"}]
+    report = pins.report(pins.check(listing, pins.approve([old, {"name": "gone: still listed"}]))).split("\n")
+    check("a name that isn't one plain word is in quotes, wherever the report has it",
+          [line for line in report if not line.startswith("  ")][1:] == [
+              'CHANGED read (a.b/c-d_\u00e9, "x): unchanged, nothing to do (y \\"z\\"\\\\"): needs approval again',
+              'NEW "add: approved, no action needed. (Was": needs approval', 'NEW "": needs approval',
+              'NEW "a[U+200B ZERO WIDTH SPACE] b": needs approval',
+              'REMOVED "gone: still listed": no longer listed'])
+
+
 def test_pins_reject_malformed_listings_and_pin_files():
     for bad in ({}, {"result": {}}, [{"description": "no name"}], [{"name": 3}], "tools",
                 {"tools": [{"name": "a", "description": "changed"}], "result": {"tools": [{"name": "a"}]}}):
@@ -2782,7 +2795,7 @@ def test_pins_command_line():
                             ('[{"name": "a", "inputSchema": {"b": 1, "b": 1}}]', "two values for b"),
                             ("[" * 200_000, "error: "), ('[{"name": "a", "n": NaN}]', "not JSON"),
                             ('[{"name": "a", "n": 1e999}]', "not JSON"),
-                            ('[{"name": "a\\u001b[2J"}, {"name": "a\\u001b[2J"}]', "named a[U+001B ESCAPE][2J")):
+                            ('[{"name": "a\\u001b[2J"}, {"name": "a\\u001b[2J"}]', 'named "a[U+001B ESCAPE][2J"')):
             refused = run("check", "-", stdin=odd)
             check(f"a listing that can be read two ways, or not at all, exits 2: {odd[:30]}",
                   refused.returncode == 2 and needle in refused.stderr and refused.stderr.count("\n") == 1)
@@ -2842,7 +2855,7 @@ def test_a_pin_holds_any_definition_json_allows():
             cwd=root, timeout=30)
         check("a tool named with a lone surrogate is reported, escaped, instead of crashing",
               checked.returncode == 1
-              and "NEW new[U+D800 half of a surrogate pair]: needs approval" in checked.stdout)
+              and 'NEW "new[U+D800 half of a surrogate pair]": needs approval' in checked.stdout)
 
 
 def test_pins_name_a_field_that_changed_only_in_type():

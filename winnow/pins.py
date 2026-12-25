@@ -92,7 +92,7 @@ def tools_from(listing) -> list:
     twice = sorted(name for name, n in collections.Counter(t["name"] for t in listing).items()
                    if n > 1)
     if twice:
-        raise ValueError("the listing has more than one tool named " + ", ".join(twice))
+        raise ValueError("the listing has more than one tool named " + ", ".join(map(_quoted, twice)))
     return listing
 
 
@@ -103,7 +103,7 @@ def approve(tools: list, pins: dict | None = None, names=None) -> dict:
     chosen = list(listed) if names is None else list(names)
     missing = sorted(set(chosen) - set(listed))
     if missing:
-        raise ValueError("not in the listing: " + ", ".join(missing))
+        raise ValueError("not in the listing: " + ", ".join(map(_quoted, missing)))
     approved = dict((pins or {}).get("tools", {}))
     for name in chosen:
         approved[name] = {"sha256": definition_hash(listed[name]), "definition": listed[name]}
@@ -131,7 +131,7 @@ def check(tools: list, pins: dict) -> dict:
             result["unchanged"].append(name)
             continue
         if shown.paths_length(tool) > MAX_PATHS_LENGTH:
-            raise ValueError(f"the definition of {name[:100]} is too big to show")
+            raise ValueError(f"the definition of {_quoted(name[:100])} is too big to show")
         entry = {"name": name, "now": tool, "gaps": shown.gaps(tool),
                  "scan": scan.scan_text(definition_text(tool))}
         if pin is None:
@@ -204,6 +204,14 @@ def save_pins(folder: str, pins: dict) -> None:
             raise
 
 
+def _quoted(name):
+    """A tool's or a field's name, in quotes unless it's one plain word. Without them, a
+    name could go on in what reads as winnow's own words."""
+    if re.fullmatch(r"[\w./-]+", name):
+        return name
+    return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def report(result: dict) -> str:
     """check()'s result as text for a person deciding what to approve. A tool's own
     text can't pass for a line of it: see shown.lines."""
@@ -211,13 +219,13 @@ def report(result: dict) -> str:
              f"{len(result['changed'])} changed, {len(result['new'])} new, "
              f"{len(result['removed'])} removed"]
     for entry in result["changed"]:
-        fields = ", ".join(map(shown.visible, entry["fields"]))
-        lines.append(f"CHANGED {shown.visible(entry['name'])} ({fields}): needs approval again")
+        fields = ", ".join(shown.visible(_quoted(field)) for field in entry["fields"])
+        lines.append(f"CHANGED {shown.visible(_quoted(entry['name']))} ({fields}): needs approval again")
         lines += shown.diff(entry["was"], entry["now"]) + _concerns(entry)
     for entry in result["new"]:
         alike = entry["looks_like"]
-        lines.append(f"NEW {shown.visible(entry['name'], every=alike is not None)}: needs approval"
-                     + (f"; its name looks like the approved tool {shown.visible(alike)}"
+        lines.append(f"NEW {shown.visible(_quoted(entry['name']), every=alike is not None)}: needs approval"
+                     + (f"; its name looks like the approved tool {shown.visible(_quoted(alike))}"
                         if alike is not None else ""))
         for path, value in shown.leaves(entry["now"]).items():
             field, value = "  " + shown.visible(path), shown.lines(value)
@@ -225,7 +233,7 @@ def report(result: dict) -> str:
                 field, *("      " + line for line in value)]
         lines += _concerns(entry)
     for name in result["removed"]:
-        lines.append(f"REMOVED {shown.visible(name)}: no longer listed")
+        lines.append(f"REMOVED {shown.visible(_quoted(name))}: no longer listed")
     return "\n".join(lines)
 
 
