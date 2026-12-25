@@ -25,8 +25,8 @@ def read_confined(path: str, root: str | None) -> bytes:
     folder = os.path.abspath(root)
     real_folder = os.path.realpath(folder)
     asked = os.path.abspath(os.path.join(folder, path))
-    # By name first: on Windows, just looking at a path on another machine
-    # sends it the user's credentials.
+    # By name first: Windows tries to log in to another computer just to look at
+    # a path on it.
     if not (_inside(asked, folder) or _inside(asked, real_folder)):
         raise ValueError(path + " is outside the folder winnow may read (--root)")
     target = os.path.realpath(asked)

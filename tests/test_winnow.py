@@ -21,13 +21,15 @@ import sys
 import tempfile
 import time
 import tomllib
+import tracemalloc
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from winnow import confusables, convert, files, pins, scan
 from winnow.estimate import estimate_tokens, savings
-from winnow.server import (FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
+from winnow.server import (CALL_SECONDS, FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
                            MAX_OUTPUT_CHARS, WinnowServer)
 
 _PASS = 0
@@ -685,6 +687,19 @@ def test_files_are_read_only_inside_the_root():
                         "--root and that folder's path"))
         check(f"{tool} refuses a folder", read(tool, "sub")[0])
         check(f"{tool} refuses a path with a null byte", read(tool, "note.txt\0")[0])
+    # Windows logs in to another computer just to look at a path on it, so a
+    # path outside has to be refused by its name.
+    with mock.patch("os.path.realpath", wraps=os.path.realpath) as looked, \
+            mock.patch("os.open", wraps=os.open) as opened:
+        read("compact_document", os.path.join(outside, "note.txt"))
+    check("a path outside is refused without looking at it",
+          [call.args for call in looked.call_args_list] == [(root,)] and not opened.called)
+    if escapes and hasattr(os, "O_NOFOLLOW"):
+        # a realpath that sees no link stands in for one made after the check
+        with mock.patch("os.path.realpath", side_effect=lambda path: path):
+            failed, text = read("compact_document", "link.txt")
+        check("a file swapped for a symlink after the check isn't followed",
+              failed and "could not read" in text)
 
 
 def test_files_must_be_regular_and_at_most_10_mb():
@@ -939,6 +954,19 @@ def test_docx_limits():
     check("10,000 files in the zip are allowed, and one more isn't",
           _docx_result(small, convert.MAX_ZIP_ENTRIES - 1) == "hi\n"
           and "over 10000 files" in _docx_result(small, convert.MAX_ZIP_ENTRIES))
+    bomb = io.BytesIO()
+    with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("word/document.xml", b" " * 100_000_000)
+    tracemalloc.start()
+    try:
+        convert.docx_xml(bomb)
+        refused = False
+    except ValueError:
+        refused = True
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    check("a 100 MB document.xml is refused without unpacking all of it",
+          refused and peak < 30_000_000)
     for name in ("ZIP_BZIP2", "ZIP_LZMA"):
         check(f"{name} is refused", "compressed in a way" in
               _docx_result(small, compression=getattr(zipfile, name)))
@@ -949,6 +977,11 @@ def test_docx_limits():
         bomb = document(paragraph("&a;&a;"), declaration + '<!DOCTYPE d [<!ENTITY a "again">]>')
         check(f"a DOCTYPE is refused in {encoding}",
               "has a DOCTYPE" in _docx_result(bomb.encode(encoding)))
+    for mark, encoding in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
+        file = os.path.join(tempfile.mkdtemp(), "marked.docx")
+        with zipfile.ZipFile(file, "w") as z:
+            z.writestr("word/document.xml", mark + small.encode(encoding))
+        check(f"the byte-order mark of {encoding} isn't part of the text", convert.docx_xml(file) == small)
     hidden = ('<?xml version="1.0" encoding="cp037"?>'.encode()
               + document(paragraph("&a;"), '<!DOCTYPE d [<!ENTITY a "again">]>').encode("cp037"))
     check("so is any other encoding", "isn't utf-8" in _docx_result(hidden))
@@ -1650,9 +1683,16 @@ def test_the_server_starts_with_a_time_limit():
           ('"True"' in proc.stdout) or not hasattr(signal, "SIGALRM"))
 
 
+def test_the_limits_are_the_ones_the_readme_gives():
+    check("30 seconds, 10 MB for a message, a file and a Word file's text, 10,000 files in "
+          "a Word file, 400,000 characters in an answer",
+          (CALL_SECONDS, MAX_MESSAGE_BYTES, files.MAX_FILE_BYTES, convert.MAX_XML_BYTES,
+           convert.MAX_ZIP_ENTRIES, MAX_OUTPUT_CHARS)
+          == (30, 10_000_000, 10_000_000, 10_000_000, 10_000, 400_000))
+
+
 def test_answers_are_cut_at_400_000_characters():
     limit = MAX_OUTPUT_CHARS
-    check("the README's number is the limit", limit == 400_000)
     text = _tools_call("compact_text", {"text": "word " * 200_000, "format": "text"})["content"][0]["text"]
     note = "\n\n[winnow] cut here: "
     head, _, left = text.partition(note)
@@ -1675,7 +1715,7 @@ def test_long_runs_dont_take_quadratic_time():
     for name, args in (
             ("spaces in text", {"format": "text", "text": "a" + " " * 100_000 + "x"}),
             ("spaces after 'send'", {"format": "text", "text": "send" + " " * 10_000 + "x"}),
-            ("lists in lists", {"format": "html", "text": "<ul><li>" * 2_000})):
+            ("lists in lists", {"format": "html", "text": "<ul><li>" * 20_000})):
         start = time.perf_counter()
         result = _tools_call("compact_text", args)
         check(f"a long run of {name} is quick",
@@ -1757,7 +1797,7 @@ def test_no_line_can_stop_the_server():
         (ping % (b'9' * 5000), (None, -32700)),                # Python won't read this int
         (ping % b'"\\ud800"', ("\ud800", "ok")),               # UTF-8 can't write this id
         (surrogate, (4, "ok")),                                # nor this text
-        (ping % b'5' + b' ' * MAX_MESSAGE_BYTES, (None, -32600)),
+        (b' ' * (MAX_MESSAGE_BYTES + 1) + ping % b'5', (None, -32600)),   # one error, no answer
         (ping % b'6' + b' ' * (MAX_MESSAGE_BYTES - 46), (6, "ok")),  # exactly the limit
         (ping % b'7', (7, "ok")),
     ]
