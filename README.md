@@ -179,8 +179,8 @@ how many rows were left out.
 
 ## How fast it is
 
-On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
-and 0.59 ms at the 95th percentile. winnow starts in 34 ms and used 35 MB of
+On an Apple M5, a scan of a real tool's definition takes 0.07 ms at the median
+and 0.67 ms at the 95th percentile. winnow starts in 41 ms and used 35 MB of
 memory at most over 7,602 calls. [docs/performance.md](docs/performance.md) has
 the rest, and how to measure it on your own computer.
 
@@ -352,8 +352,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB input we found took about 8 seconds
-  ([measured](docs/performance.md)).
+  size limits apply. The slowest 10 MB input we found took about 17 seconds, and
+  another used 1.4 GB of memory ([measured](docs/performance.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

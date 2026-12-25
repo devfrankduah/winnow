@@ -65,7 +65,7 @@ UNSUPPORTED_VERSION = -32022    # MCP's own, since 2026-07-28
 
 MAX_MESSAGE_BYTES = 10_000_000
 MAX_OUTPUT_CHARS = 400_000      # of tool text, about 100,000 tokens
-CALL_SECONDS = 30               # for one tool call; docs/performance.md has the slowest at 8
+CALL_SECONDS = 30               # for one tool call; docs/performance.md times the slowest
 
 
 def _warn_header(result):

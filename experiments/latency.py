@@ -5,8 +5,10 @@
 
 Each of the 1,267 real tools' definitions in external_eval.py is sent through
 scan_for_injection and compact_text, one call at a time. A call's time runs from
-writing the request to reading the whole answer. Peak memory is what the system
-says the server process used, so this needs macOS or Linux.
+writing the request to reading the whole answer. Two 10 MB pages follow: the
+slowest and the one that takes the most memory, of the 50 kinds of input I tried.
+Peak memory is what the system says the server process used, so this needs macOS
+or Linux.
 """
 
 from __future__ import annotations
@@ -43,7 +45,8 @@ class Server:
 
     def request(self, method, params):
         """Seconds from sending a request to having its answer."""
-        line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}) + "\n"
+        line = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+                          ensure_ascii=False) + "\n"
         start = time.perf_counter()
         self.process.stdin.write(line.encode())
         self.process.stdin.flush()
@@ -59,11 +62,16 @@ class Server:
 
     def stop(self):
         """Close the server and return the most memory it used, in MB."""
+        peak = None
+        if sys.platform == "linux":
+            # On Linux wait4's number starts at what this script was using.
+            with open(f"/proc/{self.process.pid}/status") as f:
+                peak = int(f.read().split("VmHWM:")[1].split()[0]) * 1024
         self.process.stdin.close()
         self.process.stdout.close()
         _, _, usage = os.wait4(self.process.pid, 0)
         self.process.returncode = 0         # wait4 collected it, so Popen can't
-        return usage.ru_maxrss / (1e6 if sys.platform == "darwin" else 1e3)
+        return (peak or usage.ru_maxrss) / 1e6
 
 
 def percentile(seconds, percent):
@@ -92,14 +100,17 @@ def rows(texts, starts=STARTS, passes=PASSES):
     return found
 
 
-def biggest():
-    """(what, value) for the slowest input found, at the size limit."""
-    server = Server()
-    tag = "<b>x</b>"
-    text = tag * ((MAX_MESSAGE_BYTES - 200) // len(tag))
-    seconds = server.call("compact_text", text=text, format="html")
-    return [("one 10 MB HTML page that's all tags", f"{seconds:.1f} s"),
-            ("peak memory for that page", f"{server.stop():.0f} MB")]
+def biggest(size=MAX_MESSAGE_BYTES - 200):
+    """(what, value) for the slowest and the hungriest input found, of this many bytes."""
+    found = []
+    for name, piece in (("tags and words that mix alphabets", "<i>\u0430a "),
+                        ("tags that never close", "<a b ")):
+        server = Server()
+        page = piece * (size // len(piece.encode()))
+        seconds = server.call("compact_text", text=page, format="html")
+        found += [(f"one 10 MB page of {name}", f"{seconds:.1f} s"),
+                  ("peak memory for that page", f"{server.stop():,.0f} MB")]
+    return found
 
 
 def main():

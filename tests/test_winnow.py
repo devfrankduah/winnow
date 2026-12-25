@@ -2739,6 +2739,8 @@ def test_latency_script_times_a_real_server():
     check("every line it prints is in docs/performance.md, and holds a time or a size above 0",
           all(f"| {name} | " in doc for name in names) and len(names) == 10
           and all(float(value.split()[0]) > 0 for _, value in measured))
+    check("so are the lines for the two big pages",
+          all(f"| {what} | " in doc for what, _ in latency.biggest(size=10_000)))
 
 
 if __name__ == "__main__":
