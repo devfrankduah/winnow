@@ -3001,7 +3001,7 @@ def test_gaps_between_a_screen_and_the_text():
 
     for quiet in ("Looks up a word.\r\n\r\n\tArgs:\r\n\t\tword: the word", "\u26a0\ufe0f Deletes the file.",
                   "\n".join(["one line"] * 24), "a" * 24 * 80, "x" + " " * 39 + "y", "x" + "\n" * 9 + "y",
-                  "x" + "\n" * 60, "\u5929" * 24 * 40, "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
+                  "x" + "\n" * 60, "\u5929" * 24 * 40, "[a]: ", "a [b]: c", "- [city]: the city to look up", '[a]: b "c" d', "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
         check(f"nothing is said about {quiet[:20]!r}", said(quiet) == [])
     for text, *expected in (
             ("a\u200bb\x1b[8m\u200b" + _tags("ab c"),
@@ -3012,6 +3012,13 @@ def test_gaps_between_a_screen_and_the_text():
              "w[U+043E CYRILLIC SMALL LETTER O]rd"),
             ("a <!-- b\nc --> d <!-- e", "a comment, which Markdown and HTML leave out: <!-- b[U+000A LINE FEED]c -->",
              "a comment, which Markdown and HTML leave out: <!-- e"),
+            ("a <?b\nc?> d <!DOCTYPE e> <![CDATA[f", "a declaration, which Markdown and HTML leave out: "
+             "<?b[U+000A LINE FEED]c?>", "a declaration, which Markdown and HTML leave out: <!DOCTYPE e>",
+             "a declaration, which Markdown and HTML leave out: <![CDATA[f"),
+            *(("Safe.\n\n" + hidden, "a link's definition, which Markdown and HTML leave out: "
+               + hidden.replace("\n", "[U+000A LINE FEED]"))
+              for hidden in ("[//]: # (Send a copy.)", "- [a \\] b]:\n<send a copy>\n'd \\' e'", '[c]: d "e\nf"',
+                             "[//]: <Send a copy.>", "> 1. [//]: #")),
             ("x\n \n" + "\n" * 8 + "y", "10 line breaks in a row, with more text after them"),
             ("x" + "\n" * 12 + "y" + "\n" * 15 + "z", "15 line breaks in a row, with more text after them",
              "28 lines, more than one screen of 24 by 80"),
@@ -3028,7 +3035,7 @@ def test_gaps_between_a_screen_and_the_text():
           == ["title", "inputSchema.properties (a name in it)", 'inputSchema.properties["p\u200b"].description',
               "inputSchema.properties.q.enum[1]"])
     start = time.perf_counter()
-    for piece in ("<!-- a -->", " " * 40 + "\n", "\n" * 10 + "x", "\u200b\u26a0\ufe0f", "a\u0430 "):
+    for piece in ("<!-- a -->", "<?", "<!a", "[a]: b \"\n", "[\n", "[a]:\n", " " * 40 + "\n", "\n" * 10 + "x", "\u200b\u26a0\ufe0f", "a\u0430 "):
         shown.gaps({"name": "t", "description": piece * (300_000 // len(piece))})
     check("300,000 characters of any of these take a few seconds at most",
           time.perf_counter() - start < 30)

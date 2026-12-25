@@ -61,7 +61,7 @@ and names each place where that screen shows less than the model reads:
 - characters that draw nothing or a blank, or that move the text around them, except the
   ones inside an emoji
 - a word with letters from more than one alphabet
-- an HTML comment
+- an HTML comment or declaration, or a Markdown line like `[//]: # (text)`
 - 10 or more line breaks in a row, or 40 or more blank characters, with text after them
 - text longer than one screen
 

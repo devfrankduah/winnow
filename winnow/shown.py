@@ -45,7 +45,17 @@ _JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾�
                     "👰👱👳👷💁💂💆💇💋💥💨💫💻💼🔥🔧🔬🕵🗨😮😵😶🙂🙅🙆🙇🙋🙍🙎🚀🚒🚣🚴🚵🚶🟩🟫🤝🤦🤵🤷🤸🤹🤼🤽🤾🦯🦰🦱🦲🦳🦸"
                     "🦹🦺🦼🦽🧍🧎🧏🧑🧒🧔🧖🧗🧘🧙🧚🧛🧜🧝🧞🧟🩰🩹🫯🫲")
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
-_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# What Markdown and HTML leave out, and what to call it. An unclosed one runs to the end.
+_LEFT_OUT = {
+    "a comment": re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL),
+    "a declaration": re.compile(r"<\?.*?(?:\?>|\Z)|<!(?=[A-Za-z\[]).*?(?:>|\Z)", re.DOTALL),
+    # [//]: # (text) is a common way to write one. Nothing else may be on its line. The
+    # title can be as long as it likes, but past 2,000 characters it's over a screen anyway.
+    "a link's definition": re.compile(r"""
+        ^[ \t>*+\-\d.)]{0,20}+ \[(?:[^\[\]\\]|\\.){1,999}+\]: \s*+ (?:<[^<>\n]*+>|\S++)
+        (?:\s++ (?:"(?:[^"\\]|\\.){0,2000}+" | '(?:[^'\\]|\\.){0,2000}+'
+                 | \((?:[^()\\]|\\.){0,2000}+\)) [ \t]*+$ | [ \t]*+$)""", re.MULTILINE | re.DOTALL | re.VERBOSE),
+}
 # enough blank space to push what follows it out of view
 _BLANK_LINES = re.compile(r"\n(?:[^\S\n]*\n){9,}")
 _BLANK_COLUMNS = re.compile(r"[^\S\n]{40,}")
@@ -200,8 +210,9 @@ def _text_gaps(text):
     for word, _ in confusables.mixed_script_words(text):
         yield (f"a word with letters from {' and '.join(confusables.script_names(word))}, "
                f"which can look alike: {visible(word)}")
-    for comment in _COMMENT.findall(text):
-        yield "a comment, which Markdown and HTML leave out: " + visible(comment)
+    for what, left_out in _LEFT_OUT.items():
+        for part in left_out.findall(text):
+            yield f"{what}, which Markdown and HTML leave out: {visible(part)}"
     text = text.rstrip()        # nothing comes after the blank space at the end
     for what, blank in (("line breaks", _BLANK_LINES), ("blank characters", _BLANK_COLUMNS)):
         longest = max((m.group().count("\n") or len(m.group()) for m in blank.finditer(text)), default=0)
