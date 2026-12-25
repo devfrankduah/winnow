@@ -170,6 +170,8 @@ class _HTMLToMarkdown(HTMLParser):
             return
         if self.skip_depth:
             return
+        if tag == "br":
+            self.handle_starttag(tag, [])       # browsers read </br> as <br>
         if tag in self._BLOCK or tag in self._APART:
             if tag == "pre" and self._pre:
                 self._end_link()
@@ -233,7 +235,8 @@ def html_to_markdown(html: str) -> str:
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 # elements that stand for a character
-_WORD_CHARACTERS = {f"{_W}tab": " ", f"{_W}br": " ", f"{_W}cr": " ", f"{_W}noBreakHyphen": "-"}
+_WORD_CHARACTERS = {f"{_W}tab": " ", f"{_W}ptab": " ", f"{_W}br": " ", f"{_W}cr": " ",
+                    f"{_W}noBreakHyphen": "-"}
 
 # A .docx of a few kilobytes can unpack to gigabytes.
 MAX_XML_BYTES = 10_000_000

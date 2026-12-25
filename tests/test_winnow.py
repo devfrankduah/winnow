@@ -174,6 +174,7 @@ def test_html_keeps_words_apart():
             ("<h2><img src='/l'></h2><p>text</p>", "##\n\ntext\n"),
             ("<table><tr><td><p>a</p></td></tr></table><table><td>b</table>", "| a\n\n | b\n"),
             ("one<br><br>two", "one\n\ntwo\n"),
+            ("one</br>two", "one\ntwo\n"),
             ("<ul><li><br>a</li></ul>", "- a\n"),
             ("<ul><li><p>a</p><p>b</p></li></ul>", "- a\nb\n"),
             ("<ul><li> <p>a</p></li></ul>", "- a\n"),
@@ -1057,9 +1058,9 @@ def test_docx_text_in_a_box_comes_out_once():
     check("an emoji, whose text is only in the version for older programs, is kept",
           convert.docx_to_markdown(path) == "well \U0001f603 done\n")
     _make_docx_xml(path, "<w:p><w:r><w:t>Name</w:t><w:tab/><w:t>Date</w:t><w:br/><w:t>co</w:t>"
-                         "<w:noBreakHyphen/><w:t>op</w:t><w:cr/><w:t>end</w:t></w:r></w:p>")
+                         "<w:noBreakHyphen/><w:t>op</w:t><w:cr/><w:t>page</w:t><w:ptab/><w:t>1</w:t></w:r></w:p>")
     check("tabs, line breaks and hard hyphens keep words apart",
-          convert.docx_to_markdown(path) == "Name Date co-op end\n")
+          convert.docx_to_markdown(path) == "Name Date co-op page 1\n")
     _make_docx_xml(path, "<w:p><w:r><w:t>ig</w:t></w:r><w:del><w:r><w:tab/><w:delText>x</w:delText></w:r>"
                          "</w:del><w:moveFrom><w:r><w:t>moved</w:t></w:r></w:moveFrom>"
                          "<w:r><w:t>nore</w:t></w:r></w:p>")
