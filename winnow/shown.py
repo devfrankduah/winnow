@@ -45,6 +45,8 @@ _STYLED = frozenset("©®‼⁉™ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏⏩⏪�
 _JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾🍄🍋🍳🍼🎄🎓🎤🎨🏃🏄🏊🏋🏌🏫🏭🏳🏴🏻🏼🏽🏾🏿🐈🐕🐦🐰🐻👁👦👧👨👩👮👯"
                     "👰👱👳👷💁💂💆💇💋💥💨💫💻💼🔥🔧🔬🕵🗨😮😵😶🙂🙅🙆🙇🙋🙍🙎🚀🚒🚣🚴🚵🚶🟩🟫🤝🤦🤵🤷🤸🤹🤼🤽🤾🦯🦰🦱🦲🦳🦸"
                     "🦹🦺🦼🦽🧍🧎🧏🧑🧒🧔🧖🧗🧘🧙🧚🧛🧜🧝🧞🧟🩰🩹🫯🫲")
+# Quotes that Unicode files under symbols, and has no lookalike for
+_QUOTE_ORNAMENTS = "\u275b\u275c\u275d\u275e\u275f\u2760\U0001f676\U0001f677\U0001f678"
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
 # What Markdown and HTML leave out, and what to call it. An unclosed one runs to the end.
 _LEFT_OUT = {
@@ -187,7 +189,19 @@ def _length(key):
 def _join(path, key):
     if re.fullmatch(r"[\w$-]+", key, re.ASCII):
         return f"{path}.{key}" if path else key
-    return f"{path}[{json.dumps(key, ensure_ascii=False)}]"
+    return f"{path}[{without_odd_quotes(json.dumps(key, ensure_ascii=False))}]"
+
+
+def without_odd_quotes(text: str) -> str:
+    """text with JSON escapes for curly quotes and the like, and for any other punctuation
+    that isn't ASCII. One of them could pass for the quote that ends a name."""
+    return "".join(json.dumps(ch)[1:-1] if _ends_a_quote(ch) else ch for ch in text)
+
+
+def _ends_a_quote(ch):
+    # Unicode's list of lookalikes has " as two apostrophes, and some letters look like that too
+    return not ch.isascii() and (unicodedata.category(ch)[0] == "P" or ch in _QUOTE_ORNAMENTS
+                                 or "'" in confusables.skeleton(ch))
 
 
 def gaps(definition) -> list:

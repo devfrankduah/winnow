@@ -227,7 +227,7 @@ def _quoted(name):
     name could go on in what reads as winnow's own words."""
     if re.fullmatch(r"[\w./-]+", name):
         return name
-    return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return '"' + shown.without_odd_quotes(name.replace("\\", "\\\\").replace('"', '\\"')) + '"'
 
 
 def report(result: dict) -> str:

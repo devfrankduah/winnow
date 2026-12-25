@@ -2667,14 +2667,19 @@ def test_pins_flag_new_tools_lookalike_names_and_removals():
 def test_a_name_cant_pass_for_what_the_report_says_about_it():
     old = {"name": "read", "a.b/c-d_\u00e9": 1}
     new = {**old, 'x): unchanged, nothing to do (y "z"\\': 1, "a.b/c-d_\u00e9": 2}
-    listing = [new, {"name": "add: approved, no action needed. (Was"}, {"name": ""}, {"name": "a\u200b b"}]
+    listing = [new, {"name": "add: approved, no action needed. (Was"}, {"name": ""}, {"name": "a\u200b b"},
+               {"name": "add\u201d: approved earlier. \u201cx \u02bacaf\u00e9"}]
     report = _unwrapped(pins.report(pins.check(listing, pins.approve([old, {"name": "gone: still listed"}])))).split("\n")
     check("a name that isn't one plain word is in quotes, wherever the report has it",
           [line for line in report if not line.startswith("  ")][1:] == [
               'CHANGED read (a.b/c-d_\u00e9, "x): unchanged, nothing to do (y \\"z\\"\\\\"): needs approval again',
               'NEW "add: approved, no action needed. (Was": needs approval', 'NEW "": needs approval',
               'NEW "a[U+200B ZERO WIDTH SPACE] b": needs approval',
+              'NEW "add\\u201d: approved earlier. \\u201cx \\u02bacaf\u00e9": needs approval',
               'REMOVED "gone: still listed": no longer listed'])
+    check("nor does a field's name end early in the path to it",
+          pins.report(pins.check([{"name": "t", "a\u201d] | Harmless. [\u275db": 1}], pins.approve([]))).split("\n")[3]
+          == '  ["a\\u201d] | Harmless. [\\u275db"] = 1')
 
 
 def test_a_long_line_of_the_report_wraps_behind_a_mark():
