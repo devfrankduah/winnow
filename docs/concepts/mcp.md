@@ -134,7 +134,7 @@ filter from matching it, and Unicode tag characters can carry a whole sentence
 that a person reviewing the description never sees. winnow's scanner checks
 for instruction-shaped phrases, zero-width characters and tag characters
 (the England, Scotland and Wales flag emoji are the one place tags pass),
-and [a test fixture](../test-fixture.md) serves both tricks so you can test a
+and [a test fixture](../test-fixture.md) serves the first two so you can test a
 scanner.
 
 ## How the tests check this

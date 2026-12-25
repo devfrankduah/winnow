@@ -20,7 +20,8 @@ winnow does both, and picks by the message:
 | any other request with 2026-07-28 in `_meta` | the result, with no handshake needed |
 | a request with another version in `_meta` | error -32022 and the versions to retry with |
 | a request whose `_meta` has a version and no capabilities | error -32602 |
-| a request with no version in `_meta` | the result in the older shape |
+| `server/discover` with no version in `_meta` | error -32602 |
+| any other request with no version in `_meta` | the result in the older shape |
 
 ## What differs on 2026-07-28
 

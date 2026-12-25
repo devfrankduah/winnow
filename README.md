@@ -17,7 +17,7 @@ that does two things before a document reaches a chat model:
    instructions", a fake `<system>` block, text hidden with zero-width
    characters, a request to reveal the system prompt. Winnow flags these before
    the model reads them. It knows those tricks and little else: of 485 poisoned
-   tools other people wrote, mostly in plain, polite sentences, it caught 15
+   tools other people wrote, mostly in plain sentences, it caught 15
    ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
@@ -97,8 +97,9 @@ environment from the last step. On Windows that's
 `C:\\Users\\you\\winnow`: JSON needs every backslash doubled. The paths are
 absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
-2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how
-and what it was tested with.
+2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how.
+I've tested it with Claude Code and the Python SDK. I haven't tested it in Claude
+Desktop, or with any client on Windows.
 
 ## The tools
 
@@ -106,7 +107,7 @@ and what it was tested with.
 | ---- | --------- | --------------- |
 | `compact_document` | `path` | Markdown for the file, a token estimate, and a warning first if the scan found anything |
 | `compact_text` | `text`, optional `format` | the same, for pasted HTML, CSV, JSON or text |
-| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and each signal it found |
+| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found |
 | `estimate_tokens` | `text` | a rough token count |
 
 ## A test fixture for MCP scanners
@@ -153,7 +154,8 @@ approve that one tool by name:
 python -m winnow.pins approve tools.json --pins pins --tool lookup
 ```
 
-`check` shows what changed, with anything you couldn't see spelled out:
+`check` shows what changed, with anything you couldn't see spelled out. This is the
+middle of what it prints:
 
 ```text
 CHANGED lookup (description): needs approval again
@@ -168,7 +170,8 @@ It also names other places where a screen shows less than the model reads, like
 an HTML comment or a sentence fifty blank lines down, and it says so when a new
 tool's name looks like an approved one's. In a set of 1,350 changes made for this, it
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
-the same on both sides, and winnow's doesn't.
+the same on both sides, if the JSON has the characters themselves and not their
+`\u` codes. winnow's diff doesn't.
 [docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
 run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
@@ -189,18 +192,22 @@ estimates on the inputs that `test_savings_table_in_readme` builds:
 CSV is already compact. As a Markdown table this one came to about 447 tokens,
 40% bigger, because a table adds a pipe between every cell, so winnow returns
 CSV exactly as it was. A file over 200 rows is cut there, with a note saying
-how many rows were left out.
+how many rows were left out. A quote that's never closed makes the rest of the
+file one row, so a file with one in its first 200 rows isn't cut.
 
 ## How fast it is
 
 On an Apple M5, a scan of a real tool's definition takes 0.07 ms at the median
 and 0.67 ms at the 95th percentile. winnow starts in 41 ms and used 35 MB of
-memory at most over 7,602 calls. [docs/performance.md](docs/performance.md) has
-the rest, and how to measure it on your own computer.
+memory at most over 7,602 calls. That was the second of two runs, and the first
+took up to 50% longer. [docs/performance.md](docs/performance.md) has the rest, and
+how to measure it on your own computer.
 
 ## What the tests check
 
-Every claim above has a test in `tests/test_winnow.py`:
+Most claims above have a test in `tests/test_winnow.py`. The speed and memory
+figures are measurements from one computer, and the chat at the top is only an
+example.
 
 | Claim | Test |
 | ----- | ---- |
@@ -211,13 +218,13 @@ Every claim above has a test in `tests/test_winnow.py`:
 | A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE, a namespace name of 300 characters or a compression Word doesn't use | `test_docx_limits`, `test_a_long_namespace_name_is_refused` |
 | Text in a Word text box comes out once, and tabs and line breaks keep words apart | `test_docx_text_in_a_box_comes_out_once` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
-| JSON is minified with every key and number as it was written, and invalid JSON passes through unchanged | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
+| JSON is minified with every key, string and number kept. A string with a `\u` code in it is written with the character itself, except for control characters, which JSON has to escape. Invalid JSON passes through unchanged | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF, images and other binary files are refused with a message saying why. A binary file is one that ends in .pdf, .xlsx, .pptx, .png, .jpg, .jpeg or .gif, or has a zero byte in it | `test_convert_file_dispatch_and_unsupported`, `test_a_binary_file_is_refused_whatever_its_name` |
 | A tool call is stopped after 30 seconds and the server goes on, and an answer is cut at 400,000 characters with a note | `test_a_slow_call_is_stopped_and_the_server_goes_on`, `test_an_alarm_after_the_call_does_nothing`, `test_the_server_starts_with_a_time_limit`, `test_answers_are_cut_at_400_000_characters` |
 | A long run of spaces or of nested lists doesn't take quadratic time, and the scanner pattern rewritten for that matches the same text | `test_long_runs_dont_take_quadratic_time`, `test_the_faster_exfiltration_pattern_matches_the_same_text` |
 | Winnow speaks MCP 2025-11-25, 2025-06-18 and 2024-11-05 through `initialize`, and with the fixture off lists exactly the four tools in the table, with the arguments shown | `test_conformance_initialize_negotiates_the_version`, `test_mcp_tools_list` |
 | It speaks 2026-07-28 with no handshake, refuses versions it doesn't know, and sends older clients nothing new | `test_conformance_2026_07_28_needs_no_handshake`, `test_conformance_2026_07_28_errors`, `test_conformance_older_clients_see_no_new_fields` |
-| `estimate_tokens` gives 0 for empty text and more for longer text | `test_estimator_monotonic_and_zero` |
+| `estimate_tokens` gives 0 for empty text, and more for seven words than for two | `test_estimator_monotonic_and_zero` |
 | The savings table | `test_savings_table_in_readme` |
 | The scanner catches override phrases, exfiltration requests, hidden Unicode and fake system tags | `test_scan_catches_override`, `test_scan_catches_exfiltration`, `test_scan_catches_hidden_unicode`, `test_scan_catches_fake_system_tags` |
 | An ordinary assignment brief doesn't trip the scanner | `test_scan_clean_text_is_quiet` |
@@ -238,12 +245,12 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The client config above starts the server from any folder and lets it read a document, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
 | Lookalike letters are caught: a word that mixes scripts is flagged, even with invisible characters inside it, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons, with lookalikes of m and I read as m and I (TR39 reads them as "rn" and "l") | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
-| Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
+| Skeletons and resolved script sets follow TR39, apart from the differences listed at the top of `winnow/confusables.py`, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
 | The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
 | A pin is the sha256 of canonical JSON, so key order and whitespace don't matter and any change to any field does | `test_definition_hash_is_canonical_and_covers_every_field` |
 | Pins catch the fixture's rug pull, show what changed and scan its new version; approving it again shows it once more and clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
 | Each approved tool has a file of its own. No tool's name leads out of the folder or shares a file with another, and approving one tool writes one file | `test_each_tool_has_its_own_pin_file` |
-| Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report on a screen 80 columns wide or more | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same`, `test_a_long_line_of_the_report_wraps_behind_a_mark`, `test_a_name_cant_pass_for_what_the_report_says_about_it` |
+| Two definitions that differ show at least one changed field, no two different texts are spelled the same, and a tool's text can't pass for a line of the report on a screen 80 columns wide or more | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same`, `test_a_long_line_of_the_report_wraps_behind_a_mark`, `test_a_name_cant_pass_for_what_the_report_says_about_it` |
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
 | The tables and the example in docs/rug-pulls.md match the measurement: every change flagged, no unchanged tool flagged | `test_rug_pulls_doc_matches_the_measurement` |
@@ -268,14 +275,15 @@ Every claim above has a test in `tests/test_winnow.py`:
 
 `tests/test_properties.py` checks rules that have to hold for any input, on
 inputs [Hypothesis](https://hypothesis.readthedocs.io/) makes up. It's the one
-part that needs something installed (`pip install --group dev`, then `pytest`):
+part that needs something installed (`pip install --group dev`, which needs pip 25.1
+or newer, then `pytest`):
 
 | Rule | Test |
 | ---- | ---- |
 | Any sequence of lines gets the answers JSON-RPC asks for, and the next request still works | `test_every_line_gets_the_answer_json_rpc_asks_for` |
-| Any text converts and scans without an error, and never grows more than fourfold | `test_any_text_converts_and_scans` |
+| Any text converts and scans without an error, and never grows to more than four times its length plus 20 characters | `test_any_text_converts_and_scans` |
 | Text files, and the paragraphs of a Word file, keep every word | `test_text_keeps_every_word`, `test_a_word_file_keeps_every_word` |
-| HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
+| HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open. A script, style or title that's never closed takes the rest of the page with it | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
 | In a well-formed page, words come out on the lines a reader sees them on, even next to empty cells and list items, except that a link's text stays on one line | `test_html_puts_words_on_the_lines_a_reader_sees` |
 | Minified JSON has the same keys in the same order, the same strings, and numbers as they were written | `test_minified_json_is_the_same_json` |
 | CSV of up to 200 rows comes back as it was | `test_csv_under_the_limit_comes_back_as_it_was` |
@@ -284,8 +292,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 ## What's inside
 
 - `winnow/server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over
-  stdio, built from scratch. Message handling is a pure function, so tests
-  call it without pipes.
+  stdio, built from scratch. Handling a message is separate from reading and
+  writing the pipes, so tests can call it directly.
 - `winnow/convert.py`: the converters. DOCX is read straight out of the zip
   with `zipfile` and `ElementTree`, HTML with `html.parser`.
 - `winnow/files.py`: reads a file for a tool call, from inside `--root` only.
@@ -336,6 +344,12 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   a first release, and what's left.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest. `tests/test_properties.py`: the property tests.
+  `tests/readme_commands.sh` runs this README's commands as a newcomer would, and
+  `tests/wheel.sh` builds the package and uses it from an empty folder.
+- `action.yml` and `.pre-commit-hooks.yaml`: the pin check for GitHub Actions and
+  for pre-commit. `server.json` describes the server for the MCP registry, and
+  `.github/workflows/publish.yml` publishes to PyPI when someone starts it by
+  hand. Nothing has been published yet.
 - `claude_desktop_config.example.json`: the client config shown above.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 - `pyproject.toml`: the package metadata (no dependencies, and what the tests use).
@@ -386,8 +400,9 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds, and
-  another used 1.4 GB of memory ([measured](docs/performance.md)).
+  size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds of
+  processor time, and up to 25 seconds in all on a busy computer. Another used 1.4 GB
+  of memory ([measured](docs/performance.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

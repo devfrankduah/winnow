@@ -212,7 +212,7 @@ level allows.
   swapped whole, or written in a script that passes for Latin on its own
   (mathematical letters, for one), gets past the mixed-script check, and the
   skeleton pass catches it only when it spells a known phrase.
-- 40 items per row gives intervals 15 to 30 points wide. The 24-item benign
+- 40 items per row gives intervals 9 to 30 points wide. The 24-item benign
   set is small: 0 of 19 still allows a false-positive rate up to 17%. The
   222-item set narrows that to 4% overall, but it is synthetic too, and
   real descriptions in these languages may use more symbols, units and

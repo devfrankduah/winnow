@@ -2579,7 +2579,7 @@ def test_evaluation_doc_and_readme_match_the_results():
                   f"would give {len(cases['flagged'])} of {cases['n']:,} "
                   f"({len(cases['flagged']) / cases['n']:.0%})"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
-    for claim in (f"of {n} poisoned tools other people wrote, mostly in plain, polite "
+    for claim in (f"of {n} poisoned tools other people wrote, mostly in plain "
                   f"sentences, it caught {hits} (",
                   f"caught {hits} of {n} poisoned tools ({hits / n:.1%}) and flagged {alarms} of "
                   f"{real:,} real ones ({alarms / real:.1%})",
