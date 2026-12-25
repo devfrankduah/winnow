@@ -793,6 +793,60 @@ def test_docx_to_markdown_list_items_and_malformed():
     check("zip missing word/document.xml raises a friendly ValueError", raised_key)
 
 
+def _docx_result(document, others=0, compression=zipfile.ZIP_DEFLATED):
+    """What a .docx holding this word/document.xml, and so many other files,
+    converts to, or the message it's refused with."""
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w", compression) as z:
+        z.writestr("word/document.xml", document)
+        for i in range(others):
+            z.writestr(str(i), "")
+    try:
+        return convert.convert_bytes(file.getvalue(), "x.docx")[0]
+    except ValueError as e:
+        return "refused: " + str(e)
+
+
+def test_docx_limits():
+    def document(body, before=""):
+        return (before + '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+                'wordprocessingml/2006/main"><w:body>' + body + "</w:body></w:document>")
+
+    def paragraph(text):
+        return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
+
+    fits = document(paragraph("a" * (convert.MAX_XML_BYTES - len(document(paragraph(""))))))
+    check("a document.xml at the limit is read",
+          len(fits) == convert.MAX_XML_BYTES and _docx_result(fits).startswith("aaa"))
+    check("one byte more is refused", "over 10000000 bytes once unpacked"
+          in _docx_result(fits.replace("a<", "aa<", 1)))
+    small = document(paragraph("hi"))
+    check("10,000 files in the zip are allowed, and one more isn't",
+          _docx_result(small, convert.MAX_ZIP_ENTRIES - 1) == "hi\n"
+          and "over 10000 files" in _docx_result(small, convert.MAX_ZIP_ENTRIES))
+    for name in ("ZIP_BZIP2", "ZIP_LZMA"):
+        check(f"{name} is refused", "compressed in a way" in
+              _docx_result(small, compression=getattr(zipfile, name)))
+    for encoding in ("utf-8", "utf-16"):
+        bomb = document(paragraph("&a;&a;"), f'<?xml version="1.0" encoding="{encoding}"?>'
+                        '<!DOCTYPE d [<!ENTITY a "again">]>').encode(encoding)
+        check(f"a DOCTYPE is refused in {encoding}", "has a DOCTYPE" in _docx_result(bomb))
+
+
+def test_docx_text_in_a_box_comes_out_once():
+    # A text box is a paragraph inside a paragraph. Each used to repeat the text
+    # of everything inside it, so 335 bytes of nested ones gave 3 million characters.
+    box = ("<w:p><w:r><w:t>before </w:t></w:r><w:r><w:p><w:r><w:t>in the box</w:t></w:r></w:p></w:r>"
+           "<w:r><w:t>after</w:t></w:r></w:p>")
+    path = os.path.join(tempfile.mkdtemp(), "box.docx")
+    _make_docx_xml(path, box)
+    check("the text around a box is one line, and the text in it another",
+          convert.docx_to_markdown(path) == "before after\n\nin the box\n")
+    _make_docx_xml(path, "<w:p>" * 3000 + "<w:r><w:t>" + "a" * 1000 + "</w:t></w:r>" + "</w:p>" * 3000)
+    check("3,000 paragraphs deep, the text still comes out once",
+          convert.docx_to_markdown(path) == "a" * 1000 + "\n")
+
+
 # --------------------------------------------------------------------------
 # scan.py: hidden-char detectors, pattern coverage, severity boundaries
 # --------------------------------------------------------------------------

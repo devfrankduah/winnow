@@ -185,6 +185,8 @@ Every claim above has a test in `tests/test_winnow.py`:
 | ----- | ---- |
 | HTML keeps headings, emphasis, links and lists, and drops scripts and styles | `test_html_to_markdown_strips_bloat_and_keeps_content`, `test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code` |
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
+| A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE or a compression Word doesn't use | `test_docx_limits` |
+| Text in a Word text box comes out once | `test_docx_text_in_a_box_comes_out_once` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |
 | JSON is minified, and invalid JSON passes through | `test_json_minified`, `test_json_to_markdown_invalid_falls_back` |
 | PDF and images are refused with a message saying why | `test_convert_file_dispatch_and_unsupported` |
@@ -311,7 +313,8 @@ Every claim above has a test in `tests/test_winnow.py`:
   that's already in the folder is read. Another program on your computer that
   swaps a folder for a symlink at the right moment could get past the check too,
   but it could read the file itself.
-- **Files are read up to 10 MB**, and so is a message.
+- **Files are read up to 10 MB**, and so is a message. A Word file's text can be
+  at most 10 MB once it's unpacked.
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

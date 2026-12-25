@@ -161,19 +161,53 @@ def html_to_markdown(html: str) -> str:
 
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
+# A .docx of a few kilobytes can unpack to gigabytes.
+MAX_XML_BYTES = 10_000_000
+MAX_ZIP_ENTRIES = 10_000
+
 
 def docx_xml(file: str | BinaryIO) -> bytes:
     """The raw word/document.xml of a .docx, given as a path or an open file: the
     encoding its text lives in."""
     try:
         with zipfile.ZipFile(file) as z:
+            if len(z.infolist()) > MAX_ZIP_ENTRIES:
+                raise ValueError(f"the .docx holds over {MAX_ZIP_ENTRIES} files")
+            # Word only writes these two, and the others can't be unpacked bit by bit
+            if z.getinfo("word/document.xml").compress_type not in (
+                    zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise ValueError("the .docx is compressed in a way Word doesn't use")
             with z.open("word/document.xml") as f:
-                return f.read()
+                xml = f.read(MAX_XML_BYTES + 1)     # the size in the header can lie
     except zipfile.BadZipFile as e:
         raise ValueError(f"not a valid .docx file: {type(e).__name__}: {e}") from e
     except KeyError as e:
         raise ValueError("not a valid .docx file: missing word/document.xml "
                          "(no such entry in the archive)") from e
+    if len(xml) > MAX_XML_BYTES:
+        raise ValueError(f"the text of the .docx is over {MAX_XML_BYTES} bytes once "
+                         "unpacked, the most winnow reads")
+    return xml
+
+
+class _RefuseDoctype(ET.TreeBuilder):
+    """A DOCTYPE can define entities that repeat their text many times over. Word
+    never writes one."""
+
+    def doctype(self, name, pubid, system):
+        raise ValueError("the .docx has a DOCTYPE, which Word files never do")
+
+
+def _own_text(para) -> str:
+    """The text of a paragraph, without the paragraphs inside it (in a text box),
+    which get lines of their own."""
+    text, todo = [], [para]
+    while todo:
+        element = todo.pop()
+        if element.tag == f"{_W}t":
+            text.append(element.text or "")
+        todo.extend(child for child in reversed(element) if child.tag != f"{_W}p")
+    return "".join(text)
 
 
 def docx_to_markdown(file: str | BinaryIO) -> str:
@@ -184,12 +218,11 @@ def docx_to_markdown(file: str | BinaryIO) -> str:
 def _docx_xml_to_markdown(xml: bytes) -> str:
     """Walk the paragraphs of a word/document.xml. Detects heading styles and list
     items so the result is real Markdown, not a flat blob."""
-    root = ET.fromstring(xml)
+    root = ET.fromstring(xml, parser=ET.XMLParser(target=_RefuseDoctype()))
     body = root.find(f"{_W}body")
     lines = []
     for para in body.iter(f"{_W}p") if body is not None else []:
-        # gather the text of all runs in this paragraph
-        text = "".join(t.text or "" for t in para.iter(f"{_W}t"))
+        text = _own_text(para)
         if not text.strip():
             lines.append("")
             continue
