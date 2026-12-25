@@ -3115,7 +3115,7 @@ def test_pins_write_sarif_for_code_scanning():
     check("nothing to approve, no alert", alerts(tools[:2]) == [])
     log = pins.sarif(pins.check(tools, pins.approve(tools[:2])), "tools.json", json.dumps(tools))
     run, = log["runs"]
-    check("the log has every property GitHub asks for, and its rules say what to do",
+    check("the log names the tool, the rule and the line, and its rules say what to do",
           (log["$schema"], log["version"], run["columnKind"], run["tool"]["driver"]["name"])
           == ("https://json.schemastore.org/sarif-2.1.0.json", "2.1.0", "unicodeCodePoints", "winnow")
           and [(rule["id"], rule["shortDescription"]["text"]) for rule in run["tool"]["driver"]["rules"]]
