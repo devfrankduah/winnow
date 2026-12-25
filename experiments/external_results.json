@@ -2,7 +2,7 @@
  "scanner": {
   "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
   "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
-  "winnow/pins.py": "282ef7b084d3e4ded65ec9cf390e1403c67fbc0d3be49bd81c7100aedbdcc27b"
+  "winnow/pins.py": "c800b64464bc1dfb4c43d5cb84309912f741c702f8b77cc0cce49af4e605d1b4"
  },
  "sources": {
   "mcptox": [

@@ -2878,6 +2878,81 @@ def test_pins_command_line():
               and unknown.returncode == 2 and "no_such_tool" in unknown.stderr)
 
 
+def test_pins_write_sarif_for_code_scanning():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    tools = [{"name": name, "description": "Looks up a word.", "inputSchema": {"name": 1}} for name in ("a", "b", "c")]
+
+    def alerts(listing, folder="docs/my tools.json"):
+        text = json.dumps(listing, indent=1)
+        log = pins.sarif(pins.check(listing, pins.approve(tools[:2])), folder, text)
+        lines = text.split("\n")
+        return [(r["ruleId"], lines[r["locations"][0]["physicalLocation"]["region"]["startLine"] - 1].strip(),
+                 r["message"]["text"], r["partialFingerprints"]["primaryLocationLineHash"],
+                 r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]) for r in log["runs"][0]["results"]]
+
+    check("nothing to approve, no alert", alerts(tools[:2]) == [])
+    changed = [tools[0], {**tools[1], "description": "See [the docs](https://example.com)\u200b"}, tools[2]]
+    found = alerts(changed)
+    check("one alert for each changed or new tool, on the tool's line",
+          [f[:2] for f in found] == [("tool-changed", '"name": "b",'), ("tool-not-approved", '"name": "c",')])
+    check("it says what the report says",
+          found[0][2].startswith("CHANGED b (description): needs approval again\n  description\n    - | Looks up a word.")
+          and "[U+200B ZERO WIDTH SPACE]" in found[0][2] and found[1][2].startswith("NEW c: needs approval"))
+    check("a tool can't put a link in it", "](" not in found[0][2]
+          and "[the docs][U+0028 LEFT PARENTHESIS]https://example.com)" in found[0][2])
+    check("the file's address is one", found[0][4] == "docs/my%20tools.json"
+          and alerts(changed, os.path.join(root, "tools.json"))[0][4].startswith("file:///"))
+    again = alerts([*changed[:1], {**changed[1], "title": "x"}, changed[2]])
+    check("an alert stays the same until the tool changes once more",
+          alerts(changed) == found and again[1][3] == found[1][3] and again[0][3] != found[0][3])
+    check("a name inside a description doesn't move the line",
+          alerts([{"name": "a", "description": '{"name": "c"}'}, tools[1], tools[2]])[1][1] == '"name": "c",')
+    texts = ('[\n{"_meta": {\n"name": "c"},\n"name": "a"},\n\n{\n"name": "c"}, {"name":\n"b"}]',
+             '\n{"id": [{"name": "c"}],\n"result": {"tools": [{"n": "tools", "\\u006eame": "c"},\n{"name": "b"}]}}',
+             '{"_meta": {"tools": [{"name": "c"}]},\n"tools" : [\n\n{"name" : "c", "x": []} , {"name": "b", "x": {}}\n]}')
+    lines = [[r["locations"][0]["physicalLocation"]["region"]["startLine"] for r in
+              pins.sarif(pins.check(pins.tools_from(json.loads(text)), pins.approve([{"name": "a"}, {"name": "b"}])),
+                         "x", text)["runs"][0]["results"] if r["ruleId"] == "tool-not-approved"] for text in texts]
+    check("another name in the listing doesn't either, wherever it is and however the key is written",
+          lines == [[7], [3], [4]])
+    with tempfile.TemporaryDirectory() as d:
+        listing, out = os.path.join(d, "tools.json"), os.path.join(d, "out.sarif")
+
+        def run(*args):
+            return subprocess.run([sys.executable, "-m", "winnow.pins", *args, "--pins", os.path.join(d, "pins"),
+                                   "--sarif", out], input="[]", capture_output=True, text=True, cwd=root, timeout=30)
+
+        with open(listing, "w", encoding="utf-8") as f:
+            json.dump(tools, f)
+        kept = os.path.join(d, "kept")
+        with open(kept, "w", encoding="utf-8") as f:
+            f.write("kept")
+        os.symlink(kept, out)
+        done = run("check", listing)
+        with open(kept, encoding="utf-8") as f:
+            check("a link that has the file's name is replaced and not written through",
+                  f.read() == "kept" and not os.path.islink(out))
+        with open(out, encoding="utf-8") as f:
+            log = json.load(f)
+        check("the command writes the file, and still prints the report and exits 1",
+              done.returncode == 1 and "NEW c: needs approval" in done.stdout and log["version"] == "2.1.0"
+              and len(log["runs"][0]["results"]) == 3)
+        check("anyone who can read the listing can read the file", os.stat(out).st_mode == os.stat(listing).st_mode)
+        pipe = os.path.join(d, "pipe")
+        if hasattr(os, "mkfifo"):
+            os.mkfifo(pipe)
+            for special in (pipe, d, "/dev/winnow"):
+                try:
+                    pins._write(special, {})
+                    message = ""
+                except ValueError as e:
+                    message = str(e)
+                check("a pipe, a device or a folder isn't replaced",
+                      message == f"{special} isn't a regular file" and not os.path.isfile(special))
+        check("it's refused where an alert would have no file to point to, and for approve",
+              [run("check", "-").returncode, run("approve", listing).returncode] == [2, 2])
+
+
 def test_pins_command_line_reads_and_prints_utf8():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}

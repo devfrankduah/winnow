@@ -19,6 +19,8 @@ check shows what changed, where a screen would show less than is there (see
 shown.py) and a scan of the new version, and exits 1 when any tool needs
 approval: one whose definition changed, one that is new, or one whose name
 looks like an approved tool's.
+With --sarif it also writes the tools that need approval to a file that GitHub
+code scanning reads.
 approve shows the same for the listed tools (or only those named with --tool)
 and records them. Approving is a person's decision, so nothing here approves
 on its own.
@@ -36,11 +38,13 @@ import decimal
 import hashlib
 import json
 import os
+import pathlib
 import re
+import secrets
 import sys
-import tempfile
+import urllib.parse
 
-from . import confusables, scan, shown
+from . import __version__, confusables, scan, shown
 
 PIN_FORMAT = 2      # 1 kept every tool in one file
 MAX_PATHS_LENGTH = 10_000_000   # in one report; a real tool needs a few hundred
@@ -204,22 +208,31 @@ def load_pins(folder: str) -> dict:
 
 
 def save_pins(folder: str, pins: dict) -> None:
-    """Write each pin to its own file, atomically, so a crash mid-write can't leave
-    half of one. Other pins in the folder stay as they are. Non-ASCII is escaped:
-    JSON allows a lone surrogate ("\\ud800") that UTF-8 can't encode, and a
-    lookalike name reads as its code points."""
+    """Write each pin to its own file. Other pins in the folder stay as they are."""
     os.makedirs(folder, exist_ok=True)
     for name, pin in pins["tools"].items():
-        fd, tmp = tempfile.mkstemp(dir=folder, prefix=".winnow-pins-", suffix=".tmp")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                json.dump({"winnow_pins": PIN_FORMAT, **pin}, f, ensure_ascii=True, indent=2,
-                          sort_keys=True)
-                f.write("\n")
-            os.replace(tmp, os.path.join(folder, _file_name(name)))
-        except BaseException:
-            os.unlink(tmp)
-            raise
+        _write(os.path.join(folder, _file_name(name)), {"winnow_pins": PIN_FORMAT, **pin})
+
+
+def _write(path, value):
+    """Write value as JSON, atomically: a crash can't leave half a file, and a link that
+    has the file's name is replaced instead of followed. Non-ASCII is escaped: JSON
+    allows a lone surrogate ("\\ud800") that UTF-8 can't encode, and a lookalike name
+    reads as its code points."""
+    folder = os.path.dirname(path)
+    # /dev/null would be replaced too, and so would the link /dev/stdout if it leads to a file
+    if os.path.exists(path) and not os.path.isfile(path) or os.path.realpath(folder) == "/dev":
+        raise ValueError(f"{path} isn't a regular file")
+    tmp = os.path.join(folder, f".winnow-{secrets.token_hex(8)}.tmp")
+    f = open(tmp, "x", encoding="utf-8")        # tempfile's would be for this account's eyes only
+    try:
+        with f:
+            json.dump(value, f, ensure_ascii=True, indent=2, sort_keys=True)
+            f.write("\n")
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def _quoted(name):
@@ -237,23 +250,28 @@ def report(result: dict) -> str:
     lines = [f"winnow pins: {len(result['unchanged'])} unchanged, "
              f"{len(result['changed'])} changed, {len(result['new'])} new, "
              f"{len(result['removed'])} removed"]
-    for entry in result["changed"]:
-        fields = ", ".join(shown.visible(_quoted(field)) for field in entry["fields"])
-        lines.append(f"CHANGED {shown.visible(_quoted(entry['name']))} ({fields}): needs approval again")
-        lines += shown.diff(entry["was"], entry["now"]) + _concerns(entry)
-    for entry in result["new"]:
-        alike = entry["looks_like"]
-        lines.append(f"NEW {shown.visible(_quoted(entry['name']), every=alike is not None)}: needs approval"
-                     + (f"; its name looks like the approved tool {shown.visible(_quoted(alike))}"
-                        if alike is not None else ""))
-        for path, value in shown.leaves(entry["now"]).items():
-            field, value = "  " + shown.visible(path), shown.lines(value)
-            lines += [f"{field} {value[0]}"] if len(value) == 1 else [
-                field, *("      " + line for line in value)]
-        lines += _concerns(entry)
-    for name in result["removed"]:
-        lines.append(f"REMOVED {shown.visible(_quoted(name))}: no longer listed")
+    lines += [line for entry in result["changed"] for line in _changed(entry)]
+    lines += [line for entry in result["new"] for line in _new(entry)]
+    lines += [f"REMOVED {shown.visible(_quoted(name))}: no longer listed" for name in result["removed"]]
     return "\n".join(part for line in lines for part in shown.wrapped(line))
+
+
+def _changed(entry):
+    fields = ", ".join(shown.visible(_quoted(field)) for field in entry["fields"])
+    return [f"CHANGED {shown.visible(_quoted(entry['name']))} ({fields}): needs approval again",
+            *shown.diff(entry["was"], entry["now"]), *_concerns(entry)]
+
+
+def _new(entry):
+    alike = entry["looks_like"]
+    lines = [f"NEW {shown.visible(_quoted(entry['name']), every=alike is not None)}: needs approval"
+             + (f"; its name looks like the approved tool {shown.visible(_quoted(alike))}"
+                if alike is not None else "")]
+    for path, value in shown.leaves(entry["now"]).items():
+        field, value = "  " + shown.visible(path), shown.lines(value)
+        lines += [f"{field} {value[0]}"] if len(value) == 1 else [
+            field, *("      " + line for line in value)]
+    return lines + _concerns(entry)
 
 
 def _concerns(entry):
@@ -282,6 +300,80 @@ def _exact(digits):
     return number
 
 
+# what kind of tool needs approval: the rule's id, its title and what to do about it
+_SARIF_RULES = {
+    "changed": ("tool-changed", "An approved tool changed",
+                "The server lists another definition than the one you approved. Read what "
+                "changed. Then approve the tool again, or stop using it."),
+    "new": ("tool-not-approved", "A tool nobody approved",
+            "The server lists a tool that has no pin. Read its definition. Then approve it, "
+            "or don't use it."),
+}
+
+
+def sarif(result: dict, path: str, listing: str) -> dict:
+    """check()'s result as a SARIF 2.1.0 log: an alert for each tool that needs approval,
+    with its part of the report. path is the listing's file and listing its text, so
+    an alert can point to the line the tool is on."""
+    file = pathlib.Path(path)
+    uri = file.as_uri() if file.is_absolute() else urllib.parse.quote(file.as_posix())
+    on_line, alerts = _name_lines(listing), []
+    for kind, block in (("changed", _changed), ("new", _new)):
+        rule = _SARIF_RULES[kind][0]
+        for entry in result[kind]:
+            # SARIF makes a link of [text](address), which would hide the address
+            message = "\n".join(part for line in block(entry) for part in shown.wrapped(
+                line.replace("](", "][U+0028 LEFT PARENTHESIS]")))
+            # An alert someone dismissed on GitHub stays closed for as long as this is
+            # the same, so the next change to the tool has to be a new alert.
+            same = _canonical([rule, path, entry["name"], definition_hash(entry["now"])])
+            alerts.append({
+                "ruleId": rule, "level": "error", "message": {"text": message},
+                "locations": [{"physicalLocation": {
+                    "artifactLocation": {"uri": uri},
+                    "region": {"startLine": on_line.get(entry["name"], 1), "startColumn": 1}}}],
+                "partialFingerprints": {
+                    "primaryLocationLineHash": hashlib.sha256(same.encode("ascii")).hexdigest()}})
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+        "runs": [{"columnKind": "unicodeCodePoints", "results": alerts, "tool": {"driver": {
+            "name": "winnow", "version": __version__,
+            "informationUri": "https://github.com/devfrankduah/winnow",
+            "rules": [{"id": rule, "shortDescription": {"text": title},
+                       "fullDescription": {"text": about}, "help": {"text": about}}
+                      for rule, title, about in _SARIF_RULES.values()]}}}]}
+
+
+def _name_lines(listing):
+    """The line each tool's name is on. listing is a text that tools_from finds tools in."""
+    at = re.match(r"\s*", listing).end()
+    for key in ("result", "tools"):
+        if listing[at] == "{":
+            at = dict(_items(listing, at)).get(key, at)
+    lines, line, counted = {}, 1, 0
+    for _, tool in _items(listing, at):
+        found = dict(_items(listing, tool))["name"]
+        line += listing.count("\n", counted, found)
+        counted = found
+        lines[json.JSONDecoder().raw_decode(listing, found)[0]] = line
+    return lines
+
+
+def _items(text, at):
+    """(key, where its value starts) for each item of the JSON object or list that starts
+    at that place in the text. An item of a list has no key."""
+    value_at, between = json.JSONDecoder().raw_decode, re.compile(r"[\s,:]*")
+    end = "}" if text[at] == "{" else "]"
+    at = between.match(text, at + 1).end()
+    while text[at] != end:
+        key = None
+        if end == "}":
+            key, at = value_at(text, at)
+            at = between.match(text, at).end()
+        yield key, at
+        at = between.match(text, value_at(text, at)[1]).end()
+
+
 def _no_duplicates(pairs):
     """A JSON object, refused if it gives a key twice: programs differ on which one
     counts, so the client, or someone reading a pin, could take the other one."""
@@ -300,7 +392,11 @@ def main(argv=None) -> int:
     parser.add_argument("--pins", required=True, help="the folder of pins (created by approve)")
     parser.add_argument("--tool", action="append", dest="names",
                         help="approve only this tool (repeatable); default: all listed")
+    parser.add_argument("--sarif", metavar="FILE",
+                        help="also write what check finds to this file, for GitHub code scanning")
     opts = parser.parse_args(argv)
+    if opts.sarif and (opts.command != "check" or opts.listing == "-"):
+        parser.error("--sarif goes with check, and with a listing in a file")
     # A listing is UTF-8 JSON, and a Windows code page would garble a lookalike
     # name on the way in or fail to print it, as in server.py. A lone
     # surrogate, which JSON allows, prints as its escape instead of crashing.
@@ -308,11 +404,11 @@ def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         if opts.listing == "-":
-            listing = _parse(sys.stdin.read())
+            text = sys.stdin.read()
         else:
             with open(opts.listing, encoding="utf-8") as f:
-                listing = _parse(f.read())
-        tools = tools_from(listing)
+                text = f.read()
+        tools = tools_from(_parse(text))
         pins = load_pins(opts.pins)
         if opts.command == "approve":
             if opts.names is not None and not opts.names:
@@ -325,6 +421,8 @@ def main(argv=None) -> int:
             print(f"approved {len(approved['tools'])} tool(s) in {opts.pins}")
             return 0
         result = check(tools, pins)
+        if opts.sarif:
+            _write(opts.sarif, sarif(result, opts.listing, text))
     except RecursionError:
         print("error: the listing is nested too deeply", file=sys.stderr)
         return 2
