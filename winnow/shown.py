@@ -109,18 +109,19 @@ def _spell(chars):
     return "[" + ", ".join(names) + "]"
 
 
-def visible(text: str, every: bool = False) -> str:
+def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
     """text on one line with every unseen character spelled out, and every letter
-    that isn't ASCII in a word that mixes scripts. With every, all characters but
-    visible ASCII are spelled out. A "[U+" or "[tag characters" that was in the text
+    that isn't ASCII in a word that mixes scripts or is one of the doubles. With
+    every, all characters but visible ASCII are spelled out. A "[U+" or "[tag characters" that was in the text
     is spelled out too, so the text can't fake one of these."""
     if every:
         marked = {i for i, ch in enumerate(text) if not "!" <= ch <= "~"}
     else:
         marked = {i for i, ch in enumerate(text) if ch == "\n"}
         marked.update(_unseen_positions(text))
-        marked.update(i for word, at in confusables.mixed_script_words(text)
-                      for i in range(at, at + len(word)) if not text[i].isascii())
+        odd_words = [(at, at + len(word)) for word, at in confusables.mixed_script_words(text)]
+        odd_words += [m.span() for m in re.finditer(r"\w+", text) if m[0] in doubles] if doubles else []
+        marked.update(i for start, end in odd_words for i in range(start, end) if not text[i].isascii())
     marked.update(m.start() for m in re.finditer(r"\[(?=U\+|tag characters)", text))
     return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]
                    for odd, group in itertools.groupby(range(len(text)), marked.__contains__)
@@ -203,12 +204,12 @@ def _text_gaps(text):
         yield f"{height} lines, more than one screen of {SCREEN_LINES} by {SCREEN_COLUMNS}"
 
 
-def lines(value, every=False) -> list:
+def lines(value, every=False, doubles=frozenset()) -> list:
     """A field's value for a report. Text from the tool always follows a "|" (a
     string) or a "=" (any other JSON), so it can't pass for a line of the report."""
     if isinstance(value, str):
-        return ["| " + visible(line, every) for line in value.split("\n")]
-    return ["= " + visible(json.dumps(value, ensure_ascii=False), every)]
+        return ["| " + visible(line, every, doubles) for line in value.split("\n")]
+    return ["= " + visible(json.dumps(value, ensure_ascii=False), every, doubles)]
 
 
 def wrapped(line: str) -> list:
@@ -241,9 +242,10 @@ def diff(old: dict, new: dict) -> list:
         if type(was) is type(now) and json.dumps(was) == json.dumps(now):
             continue
         same_start = same_end = 0
+        doubles = _doubles(was, now)
         if isinstance(was, str) and isinstance(now, str):
             was, now, same_start, same_end = _around_the_change(was, now)
-        shown = [[] if side is ... else lines(side) for side in (was, now)]
+        shown = [[] if side is ... else lines(side, doubles=doubles) for side in (was, now)]
         if _look_alike(*shown):
             shown = [lines(side, every=True) for side in (was, now)]
         out.append("  " + (visible(path, every=names[drawn[path]] > 1) or "(the definition)"))
@@ -262,6 +264,16 @@ def _around_the_change(was, now):
     end = next((i for i in range(limit - start) if was[-1 - i] != now[-1 - i]), limit - start)
     start, end = max(0, start - CONTEXT), max(0, end - CONTEXT)
     return was[start:len(was) - end], now[start:len(now) - end], start, end
+
+
+def _doubles(was, now):
+    """The words on one side that look like another word on the other side."""
+    texts = ("" if side is ... else side if isinstance(side, str) else json.dumps(side, ensure_ascii=False)
+             for side in (was, now))
+    old, new = (set(re.findall(r"\w+", text)) for text in texts)
+    old_looks, new_looks = (set(map(confusables.skeleton, words)) for words in (old, new))
+    return ({word for word in old - new if confusables.skeleton(word) in new_looks}
+            | {word for word in new - old if confusables.skeleton(word) in old_looks})
 
 
 def _look_alike(was, now):

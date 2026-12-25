@@ -3063,6 +3063,16 @@ def test_the_diff_shows_every_change():
             (lambda t, p: t.update(description="Looks up a word. "),
              ["  description", "    - | Looks[U+0020 SPACE]up[U+0020 SPACE]a[U+0020 SPACE]word.",
               "    + | Looks[U+0020 SPACE]up[U+0020 SPACE]a[U+0020 SPACE]word.[U+0020 SPACE]"]),
+            # a word in another alphabet that looks like one that was there, with or without more changes
+            (lambda t, p: t.update(description="L\u043e\u043eks up \u0430 word."),
+             ["  description", "    - | Looks up a word.", "    + | L[U+043E CYRILLIC SMALL LETTER O x2]ks up "
+              "[U+0430 CYRILLIC SMALL LETTER A] word."]),
+            (lambda t, p: t.update(description="Looks up \u0430 few words, \u0435."),
+             ["  description", "    - | Looks up a word.",
+              "    + | Looks up [U+0430 CYRILLIC SMALL LETTER A] few words, \u0435."]),
+            (lambda t, p: p["a.b"].update(enum=["\u0445", "y", "z"]),
+             ['  inputSchema.properties["a.b"].enum', '    - = ["x", "y"]',
+              '    + = ["[U+0445 CYRILLIC SMALL LETTER HA]", "y", "z"]']),
             (lambda t, p: t.pop("description"), ["  description", "    - | Looks up a word."]),
             (lambda t, p: t.update(description=None), ["  description", "    - | Looks up a word.", "    + = null"]),
             (lambda t, p: t.update(title="Word"), ["  title", "    + | Word"]),
