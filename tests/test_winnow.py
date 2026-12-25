@@ -2530,6 +2530,24 @@ def test_pins_command_line_warns_about_one_page_of_a_listing():
               and stderr({"tools": tools}) == "" and stderr(tools) == "")
 
 
+def test_latency_script_times_a_real_server():
+    if not hasattr(os, "wait4"):
+        print("skip  latency.py: Windows can't say how much memory a process used")
+        return
+    from experiments import latency
+    check("p50 and p95 of 1 to 100 are 50 and 95, and of one call that call",
+          [latency.percentile(list(range(100, 0, -1)), p) for p in (50, 95, 100)] == [50, 95, 100]
+          and latency.percentile([7], 50) == 7)
+    measured = latency.rows(["a tool", "another"], starts=1, passes=1)
+    with open(os.path.join(latency.ROOT, "docs", "performance.md"), encoding="utf-8") as f:
+        doc = f.read()
+    names = [what.replace("of 1", "of 30").replace("all 4 calls", "all 7,602 calls")
+             for what, _ in measured]
+    check("every line it prints is in docs/performance.md, and holds a time or a size above 0",
+          all(f"| {name} | " in doc for name in names) and len(names) == 10
+          and all(float(value.split()[0]) > 0 for _, value in measured))
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]

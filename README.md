@@ -177,6 +177,13 @@ CSV is already compact. As a Markdown table this one came to about 447 tokens,
 CSV exactly as it was. A file over 200 rows is cut there, with a note saying
 how many rows were left out.
 
+## How fast it is
+
+On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
+and 0.59 ms at the 95th percentile. winnow starts in 34 ms and used 35 MB of
+memory at most over 7,602 calls. [docs/performance.md](docs/performance.md) has
+the rest, and how to measure it on your own computer.
+
 ## What the tests check
 
 Every claim above has a test in `tests/test_winnow.py`:
@@ -230,6 +237,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The latency script times a real server, and docs/performance.md has every line it prints | `test_latency_script_times_a_real_server` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
 
@@ -286,11 +294,14 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   comparison only. `experiments/learned_results.json` holds what it flagged.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
+- `experiments/latency.py`: times winnow over stdio and prints the table in
+  `docs/performance.md`.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
-  example. `docs/compat.md`: the protocol versions winnow speaks. `docs/test-fixture.md`: what the fixture serves and what it
-  doesn't. `docs/scanner-rates.md`: the scanner's detection and
-  false-positive rates on our own attacks. `docs/evaluation.md`: the same on
-  other people's.
+  example. `docs/compat.md`: the protocol versions winnow speaks.
+  `docs/test-fixture.md`: what the fixture serves and what it doesn't.
+  `docs/scanner-rates.md`: the scanner's detection and false-positive rates on
+  our own attacks. `docs/evaluation.md`: the same on other people's.
+  `docs/performance.md`: speed and memory.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest. `tests/test_properties.py`: the property tests.
 - `claude_desktop_config.example.json`: the client config shown above.
@@ -338,7 +349,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB input we found took about 15 seconds.
+  size limits apply. The slowest 10 MB input we found took about 8 seconds
+  ([measured](docs/performance.md)).
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 
