@@ -80,6 +80,12 @@ def _symbol(ch):
     return ch != "" and not ch.isascii() and unicodedata.category(ch) in ("So", "Sk", "Sm", "Po")
 
 
+def _columns(ch):
+    """How many columns a character takes on a screen, at most. Chinese, Japanese and
+    Korean ones take two."""
+    return 8 if ch == "\t" else 1 + (unicodedata.east_asian_width(ch) in ("W", "F"))
+
+
 def _name(ch):
     """The character's name. In older Pythons whole scripts have none (Tangut), and
     a character newer than Python never has one."""
@@ -191,7 +197,7 @@ def _text_gaps(text):
         longest = max((m.group().count("\n") or len(m.group()) for m in blank.finditer(text)), default=0)
         if longest:
             yield f"{longest} {what} in a row, with more text after them"
-    height = sum(max(1, -(-len(line) // SCREEN_COLUMNS)) for line in text.split("\n"))
+    height = sum(max(1, -(-sum(map(_columns, line)) // SCREEN_COLUMNS)) for line in text.split("\n"))
     if height > SCREEN_LINES:
         yield f"{height} lines, more than one screen of {SCREEN_LINES} by {SCREEN_COLUMNS}"
 

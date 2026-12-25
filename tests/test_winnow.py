@@ -2965,7 +2965,7 @@ def test_gaps_between_a_screen_and_the_text():
 
     for quiet in ("Looks up a word.\r\n\r\n\tArgs:\r\n\t\tword: the word", "\u26a0\ufe0f Deletes the file.",
                   "\n".join(["one line"] * 24), "a" * 24 * 80, "x" + " " * 39 + "y", "x" + "\n" * 9 + "y",
-                  "x" + "\n" * 60, "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
+                  "x" + "\n" * 60, "\u5929" * 24 * 40, "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
         check(f"nothing is said about {quiet[:20]!r}", said(quiet) == [])
     for text, *expected in (
             ("a\u200bb\x1b[8m\u200b" + _tags("ab c"),
@@ -2981,6 +2981,8 @@ def test_gaps_between_a_screen_and_the_text():
              "28 lines, more than one screen of 24 by 80"),
             ("x" + " " * 40 + "y", "40 blank characters in a row, with more text after them"),
             ("a" * (24 * 80 + 1), "25 lines, more than one screen of 24 by 80"),
+            ("\u5929" * (24 * 40 + 1), "25 lines, more than one screen of 24 by 80"),
+            ("a" + "\t" * 39 + "\n" * 9 + "\ta" * 125, "27 lines, more than one screen of 24 by 80"),
             ("\n".join(["line"] * 25), "25 lines, more than one screen of 24 by 80")):
         check(f"{text[:24]!r} is called out", said(text) == expected)
     tool = {"name": "t", "title": "a\u200b", "inputSchema": {"properties": {
