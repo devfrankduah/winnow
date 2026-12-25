@@ -37,6 +37,7 @@ import argparse
 import io
 import json
 import os
+import signal
 import sys
 
 from . import convert
@@ -63,6 +64,8 @@ INTERNAL_ERROR = -32603
 UNSUPPORTED_VERSION = -32022    # MCP's own, since 2026-07-28
 
 MAX_MESSAGE_BYTES = 10_000_000
+MAX_OUTPUT_CHARS = 400_000      # of tool text, about 100,000 tokens
+CALL_SECONDS = 30               # for one tool call; the biggest inputs take about 15
 
 
 def _warn_header(result):
@@ -285,10 +288,27 @@ def _valid_id(mid):
     return isinstance(mid, str) or (isinstance(mid, int) and not isinstance(mid, bool))
 
 
+class _OutOfTime(BaseException):
+    """Not an Exception, so that no handler inside a tool can catch it."""
+
+
+def _raise_out_of_time(signum, frame):
+    raise _OutOfTime
+
+
+def _cut(text):
+    """Text for the model, cut to the most one answer may hold."""
+    if len(text) <= MAX_OUTPUT_CHARS:
+        return text
+    return (text[:MAX_OUTPUT_CHARS] + "\n\n[winnow] cut here: "
+            + str(len(text) - MAX_OUTPUT_CHARS) + " more characters left out.")
+
+
 class WinnowServer:
-    def __init__(self, fixture=False, root=None):
+    def __init__(self, fixture=False, root=None, call_seconds=None):
         self.tools = {**TOOLS, **FIXTURE_TOOLS} if fixture else TOOLS
         self.root = root            # the folder the tools may read, or None
+        self.call_seconds = call_seconds    # needs _raise_out_of_time on SIGALRM
         self._lists_served = 0      # the rug-pull fixture changes after the first
 
     def handle(self, msg):
@@ -331,7 +351,7 @@ class WinnowServer:
                 return refusal
         handler = (self._STATELESS_METHODS if stateless else self._METHODS).get(method)
         if handler is None:
-            return self._error(mid, METHOD_NOT_FOUND, "method not found: " + method)
+            return self._error(mid, METHOD_NOT_FOUND, "method not found: " + method[:200])
         try:
             response = handler(self, mid, params)
         except Exception as e:
@@ -358,7 +378,7 @@ class WinnowServer:
                 mid, UNSUPPORTED_VERSION,
                 "unsupported protocol version; " + ", ".join(SUPPORTED_VERSIONS)
                 + " need an initialize request",
-                {"supported": list(STATELESS_VERSIONS), "requested": version})
+                {"supported": list(STATELESS_VERSIONS), "requested": version[:200]})
         return None
 
     def _discover(self, mid, params):
@@ -405,13 +425,27 @@ class WinnowServer:
             return self._error(mid, INVALID_PARAMS, "'arguments' must be an object")
         entry = self.tools.get(name)
         if entry is None:
-            return self._error(mid, INVALID_PARAMS, "unknown tool: " + name)
+            return self._error(mid, INVALID_PARAMS, "unknown tool: " + name[:200])
         try:
-            result = entry[2](args, self.root)
+            result = self._run_in_time(entry[2], args)
+        except _OutOfTime:
+            result = _err("stopped after " + str(self.call_seconds) + " seconds. Try a smaller piece")
         except Exception as e:
             # a failing tool is a tool result with isError, not a protocol error
             result = _err(type(e).__name__ + ": " + str(e))
+        for item in result["content"]:
+            item["text"] = _cut(item["text"])
         return self._result(mid, result)
+
+    def _run_in_time(self, tool, args):
+        """Run a tool, raising _OutOfTime if it takes over call_seconds."""
+        if self.call_seconds is None:
+            return tool(args, self.root)
+        signal.setitimer(signal.ITIMER_REAL, self.call_seconds)
+        try:
+            return tool(args, self.root)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
 
     _METHODS = {
         "initialize": _initialize,
@@ -454,7 +488,13 @@ def main(argv=None):
     opts = parser.parse_args(argv)
     if opts.root is not None and not os.path.isdir(opts.root):
         parser.error("--root: there is no folder at " + repr(opts.root))
-    server = WinnowServer(fixture=opts.fixture, root=opts.root)
+    call_seconds = None
+    if hasattr(signal, "SIGALRM"):
+        # A signal is what can stop a slow regular expression: it holds Python's
+        # lock, so no other thread gets to run. Windows has no such signal.
+        signal.signal(signal.SIGALRM, _raise_out_of_time)
+        call_seconds = CALL_SECONDS
+    server = WinnowServer(fixture=opts.fixture, root=opts.root, call_seconds=call_seconds)
     _log("winnow MCP server started (stdio); files: "
          + ("none, no --root given" if opts.root is None else os.path.realpath(opts.root)))
     if opts.fixture:

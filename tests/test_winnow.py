@@ -14,6 +14,7 @@ import json
 import os
 import random
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -25,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from winnow import confusables, convert, files, pins, scan
 from winnow.estimate import estimate_tokens, savings
 from winnow.server import (FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
-                           WinnowServer)
+                           MAX_OUTPUT_CHARS, WinnowServer)
 
 _PASS = 0
 _FAIL = 0
@@ -1422,6 +1423,69 @@ def test_conformance_internal_error_does_not_escape():
     r = Broken().handle(_req("ping", mid=3))
     check("an exception inside a handler becomes -32603 for that id",
           r["error"]["code"] == -32603 and r["id"] == 3)
+
+
+def test_a_slow_call_is_stopped_and_the_server_goes_on():
+    if not hasattr(signal, "SIGALRM"):
+        print("skip  the time limit: Windows has no signal to stop a call with")
+        return
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # Two tools that never finish: one in Python that also catches every
+    # Exception, and one inside a single regular expression.
+    script = """
+import re, sys
+from winnow import server
+def stubborn(args, root):
+    while True:
+        try:
+            while True: pass
+        except Exception: pass
+server.TOOLS["loop"] = ("", {}, stubborn)
+server.TOOLS["regex"] = ("", {}, lambda args, root: re.match("(a+)+$", "a" * 60 + "b"))
+server.CALL_SECONDS = 0.3
+server.main([])
+"""
+    calls = [_req("tools/call", {"name": name, "arguments": {"text": "x"}}, mid)
+             for mid, name in enumerate(("loop", "regex", "estimate_tokens", "loop"))]
+    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                          input="".join(json.dumps(c) + "\n" for c in calls), cwd=root, timeout=30)
+    results = [json.loads(line)["result"] for line in proc.stdout.splitlines()]
+    check("each call that never ends is stopped, and the ones around it are answered",
+          [r["isError"] for r in results] == [True, True, False, True] and proc.returncode == 0)
+    check("the answer says why",
+          results[0]["content"][0]["text"] == "error: stopped after 0.3 seconds. Try a smaller piece")
+
+
+def test_the_server_starts_with_a_time_limit():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = ("from winnow import server\n"
+              "server.TOOLS['limit'] = ('', {}, lambda args, root: server._ok(\n"
+              "    str(__import__('signal').getitimer(0)[0] > 25)))\n"
+              "server.main([])")
+    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                          input=json.dumps(_req("tools/call", {"name": "limit"})), cwd=root, timeout=30)
+    check("a call runs with a timer of about 30 seconds, where the system has one",
+          ('"True"' in proc.stdout) or not hasattr(signal, "SIGALRM"))
+
+
+def test_answers_are_cut_at_400_000_characters():
+    limit = MAX_OUTPUT_CHARS
+    check("the README's number is the limit", limit == 400_000)
+    text = _tools_call("compact_text", {"text": "word " * 200_000, "format": "text"})["content"][0]["text"]
+    note = "\n\n[winnow] cut here: "
+    head, _, left = text.partition(note)
+    check("a long answer is cut, with a note of how much is missing",
+          len(head) == limit and left.endswith(" more characters left out.")
+          and abs(int(left.split()[0]) + limit - 1_000_000) < 200)
+    error = _tools_call("compact_document", {"path": "x" * 500_000}, tempfile.mkdtemp())
+    check("so is a long error", error["isError"] and len(error["content"][0]["text"]) < limit + 100)
+    s = WinnowServer()
+    long = "x" * 1_000_000
+    meta = {"_meta": {"io.modelcontextprotocol/protocolVersion": long,
+                      "io.modelcontextprotocol/clientCapabilities": {}}}
+    for name, message in (("method", _req(long)), ("tool name", _req("tools/call", {"name": long})),
+                          ("version", _req("tools/list", meta))):
+        check(f"an unknown {name} isn't echoed whole", len(json.dumps(s.handle(message))) < 1000)
 
 
 def test_long_runs_dont_take_quadratic_time():
