@@ -61,6 +61,18 @@ jobs:
           git config --global --add safe.directory '*'
           bash tests/readme_commands.sh
 
+  readme-windows:
+    # The same commands with the README's changes for Windows, in Command Prompt.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the README's commands
+        shell: bash
+        run: bash tests/readme_commands.sh
+
   wheel:
     # Installs the package the way pip would, away from this checkout.
     runs-on: ubuntu-latest

@@ -1,3 +1,5 @@
 # checked byte for byte, so git must not change their line endings
 winnow/data/* -text
 tests/data/* -text
+# bash can't read a script with Windows line ends
+*.sh text eol=lf
