@@ -331,7 +331,8 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
   `docs/test-fixture.md`: what the fixture serves and what it doesn't.
   `docs/scanner-rates.md`: the scanner's detection and false-positive rates on
   our own attacks. `docs/evaluation.md`: the same on other people's.
-  `docs/performance.md`: speed and memory.
+  `docs/performance.md`: speed and memory. `docs/releasing.md`: what's ready for
+  a first release, and what's left.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest. `tests/test_properties.py`: the property tests.
 - `claude_desktop_config.example.json`: the client config shown above.

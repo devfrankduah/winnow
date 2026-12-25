@@ -1,0 +1,59 @@
+name: publish
+
+# Puts the version in winnow/__init__.py on PyPI. It never starts by itself: someone
+# has to press the button and type the version. docs/releasing.md says what has to be
+# set up on PyPI and GitHub first. Until then the last step is refused.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to publish, exactly as in winnow/__init__.py
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the version with the one that was typed
+        run: python3 -c 'import os, winnow; assert os.environ["TYPED"] == winnow.__version__, winnow.__version__'
+        env:
+          TYPED: ${{ inputs.version }}
+      - name: Test the wheel
+        run: bash tests/wheel.sh
+      - name: Build the wheel and the source archive
+        run: pipx run build==1.6.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    # On its own, so only code from PyPI's own action runs with the right to publish.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/p/winnow-mcp
+    permissions:
+      id-token: write           # Trusted Publishing: PyPI checks who's asking, no password
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
