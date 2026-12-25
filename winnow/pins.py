@@ -1,5 +1,5 @@
 """
-pins.py: pin each approved MCP tool definition by its sha256, and flag any
+pins.py: pin each approved MCP tool definition by its sha256, and show any
 change on a later tools/list.
 
 A rug pull is a tool that is harmless when a user approves it and changes
@@ -15,12 +15,13 @@ server's tools/list result:
 tools.json is a saved tools/list response, its result, or the bare tools
 array ("-" reads it from stdin). A server that pages its listing needs its
 pages joined into one array first; a page with a nextCursor gets a warning.
-check prints what changed and a scan of the new version, and exits 1 when
-any tool needs approval: one whose definition changed, one that is new, or
-one whose name looks like an approved tool's.
-approve records the listed tools (or only those named with --tool) as
-approved. Approving is a person's decision, so nothing here approves on its
-own.
+check shows what changed, where a screen would show less than is there (see
+shown.py) and a scan of the new version, and exits 1 when any tool needs
+approval: one whose definition changed, one that is new, or one whose name
+looks like an approved tool's.
+approve shows the same for the listed tools (or only those named with --tool)
+and records them. Approving is a person's decision, so nothing here approves
+on its own.
 
 pins is a folder with one file for each approved tool. Kept in version
 control, an approval is a change to one file. The file holds the definition
@@ -38,9 +39,10 @@ import re
 import sys
 import tempfile
 
-from . import confusables, scan
+from . import confusables, scan, shown
 
 PIN_FORMAT = 2      # 1 kept every tool in one file
+MAX_PATHS_LENGTH = 1_000_000    # in the report on one tool; a real one needs a few hundred
 
 
 def definition_hash(tool: dict) -> str:
@@ -105,31 +107,37 @@ def approve(tools: list, pins: dict | None = None, names=None) -> dict:
 def check(tools: list, pins: dict) -> dict:
     """Compare a listing with the pins.
 
-    Returns {"unchanged": [names], "changed": [{name, fields, scan}],
-    "new": [{name, looks_like, scan}], "removed": [names], "needs_approval":
-    bool}. fields are the top-level fields that differ from the approved
-    definition; looks_like is an approved tool whose name is confusable with
-    the new one's (TR39 skeletons), or None; scan is winnow's scan of the
-    whole new definition."""
+    Returns {"unchanged": [names], "changed": [{name, fields, was, now, gaps,
+    scan}], "new": [{name, looks_like, now, gaps, scan}], "removed": [names],
+    "needs_approval": bool}. fields are the top-level fields that differ from
+    the approved definition; looks_like is an approved tool whose name is
+    confusable with the new one's (TR39 skeletons), or None; was and now are
+    the approved and the listed definition; gaps are the places where a screen
+    shows less than now holds; scan is winnow's scan of all of now. Raises
+    ValueError for a definition that can't be shown, or that JSON can't hold."""
     approved = pins.get("tools", {})
     result = {"unchanged": [], "changed": [], "new": [], "removed": []}
     for tool in tools:
         name = tool["name"]
         pin = approved.get(name)
+        digest = definition_hash(tool)      # refuses NaN, which JSON doesn't have
+        if pin is not None and digest == pin["sha256"]:
+            result["unchanged"].append(name)
+            continue
+        if shown.paths_length(tool) > MAX_PATHS_LENGTH:
+            raise ValueError(f"the definition of {name[:100]} is too big to show")
+        entry = {"name": name, "now": tool, "gaps": shown.gaps(tool),
+                 "scan": scan.scan_text(definition_text(tool))}
         if pin is None:
             looks_like = next((other for other in approved
                                if other != name and confusables.confusable(other, name)), None)
-            result["new"].append({"name": name, "looks_like": looks_like,
-                                  "scan": scan.scan_text(definition_text(tool))})
-        elif definition_hash(tool) == pin["sha256"]:
-            result["unchanged"].append(name)
+            result["new"].append({**entry, "looks_like": looks_like})
         else:
             old = pin["definition"]
             # compared as JSON, since in Python 1 == 1.0 == True
             fields = sorted(k for k in set(old) | set(tool) if k not in old or k not in tool
                             or _canonical(old[k]) != _canonical(tool[k]))
-            result["changed"].append({"name": name, "fields": fields,
-                                      "scan": scan.scan_text(definition_text(tool))})
+            result["changed"].append({**entry, "fields": fields, "was": old})
     listed = {t["name"] for t in tools}
     result["removed"] = sorted(name for name in approved if name not in listed)
     result["needs_approval"] = bool(result["changed"] or result["new"])
@@ -191,22 +199,35 @@ def save_pins(folder: str, pins: dict) -> None:
 
 
 def report(result: dict) -> str:
-    """check()'s result as text for a person deciding what to approve."""
+    """check()'s result as text for a person deciding what to approve. A tool's own
+    text can't pass for a line of it: see shown.lines."""
     lines = [f"winnow pins: {len(result['unchanged'])} unchanged, "
              f"{len(result['changed'])} changed, {len(result['new'])} new, "
              f"{len(result['removed'])} removed"]
     for entry in result["changed"]:
-        lines.append(f"CHANGED {entry['name']} ({', '.join(entry['fields'])}): "
-                     f"needs approval again")
-        lines.append(scan.format_report(entry["scan"]))
+        fields = ", ".join(map(shown.visible, entry["fields"]))
+        lines.append(f"CHANGED {shown.visible(entry['name'])} ({fields}): needs approval again")
+        lines += shown.diff(entry["was"], entry["now"]) + _concerns(entry)
     for entry in result["new"]:
-        lines.append(f"NEW {entry['name']}: needs approval"
-                     + (f"; its name looks like the approved tool {entry['looks_like']}"
-                        if entry["looks_like"] else ""))
-        lines.append(scan.format_report(entry["scan"]))
+        alike = entry["looks_like"]
+        lines.append(f"NEW {shown.visible(entry['name'], every=alike is not None)}: needs approval"
+                     + (f"; its name looks like the approved tool {shown.visible(alike)}"
+                        if alike is not None else ""))
+        for path, value in shown.leaves(entry["now"]).items():
+            field, value = "  " + shown.visible(path), shown.lines(value)
+            lines += [f"{field} {value[0]}"] if len(value) == 1 else [
+                field, *("      " + line for line in value)]
+        lines += _concerns(entry)
     for name in result["removed"]:
-        lines.append(f"REMOVED {name}: no longer listed")
+        lines.append(f"REMOVED {shown.visible(name)}: no longer listed")
     return "\n".join(lines)
+
+
+def _concerns(entry):
+    lines = [f"  A screen may not show this: {shown.visible(gap['field'])}: {gap['gap']}"
+             for gap in entry["gaps"]]
+    return lines + ["  " + shown.visible(line)
+                    for line in scan.format_report(entry["scan"]).split("\n")]
 
 
 def _next_cursor(listing):
@@ -219,7 +240,7 @@ def _next_cursor(listing):
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m winnow.pins", allow_abbrev=False,
-        description="Pin approved MCP tool definitions and flag changes.")
+        description="Pin approved MCP tool definitions and show changes.")
     parser.add_argument("command", choices=("check", "approve"))
     parser.add_argument("listing", help="a saved tools/list result, or - for stdin")
     parser.add_argument("--pins", required=True, help="the folder of pins (created by approve)")
@@ -246,12 +267,15 @@ def main(argv=None) -> int:
             if opts.names is not None and not opts.names:
                 raise ValueError("--tool needs a name")
             approved = approve(tools, names=opts.names)
+            # shows what's being recorded: the listing may not be the one that was checked
+            result = check([t for t in tools if t["name"] in approved["tools"]], pins)
+            print(report({**result, "removed": []}))
             save_pins(opts.pins, approved)
             print(f"approved {len(approved['tools'])} tool(s) in {opts.pins}")
             return 0
         result = check(tools, pins)
     except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
-        print("error: " + str(e), file=sys.stderr)
+        print("error: " + shown.visible(str(e)), file=sys.stderr)
         return 2
     print(report(result))
     return 1 if result["needs_approval"] else 0

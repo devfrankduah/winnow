@@ -20,6 +20,8 @@ These would be vulnerabilities:
   limit (Windows has no such limit)
 - a file that makes winnow run code, open a network connection or write to disk
 - a tool definition that changed and still passes `winnow.pins check`
+- a tool whose text can pass for winnow's own words in what `check` prints, or
+  whose name makes `approve` write outside the folder
 
 ## What doesn't
 
