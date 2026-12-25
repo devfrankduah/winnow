@@ -23,7 +23,7 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from winnow import convert, files, scan, server
+from winnow import confusables, convert, files, pins, scan, server, shown
 
 settings.register_profile("winnow", settings.default, deadline=None, max_examples=200)
 settings.load_profile("winnow")
@@ -271,6 +271,71 @@ def test_a_word_file_keeps_every_word(paragraphs):
                    f'wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>')
     markdown, _, _ = convert.convert_bytes(file.getvalue(), "x.docx")
     assert markdown.split() == " ".join(paragraphs).split()
+
+
+# --------------------------------------------------------------------------
+# Tool definitions
+# --------------------------------------------------------------------------
+
+# short texts that are easy to mistake for one another, next to any text at all
+ODD_TEXT = st.lists(st.sampled_from(
+    ["a", "\u0430", "l", "1", " ", "  ", "\u00a0", "\n", "\t", "\r", "\u200b", "\u200d", "\ufe0f", "\u26a0", "\u00e9",
+     "e\u0301", "\U000e0061", "\x1b[2K", "[U+200B ZERO WIDTH SPACE]", "[tag characters that say \"a\"]", "x2]",
+     "    + | "]), max_size=6).map("".join) | TEXT
+LEAF = st.none() | st.booleans() | st.integers(0, 2) | st.sampled_from([0.0, 1.0]) | ODD_TEXT
+DEFINITION = st.recursive(LEAF, lambda inner: st.lists(inner, max_size=3)
+                          | st.dictionaries(ODD_TEXT, inner, max_size=3), max_leaves=6)
+
+
+def _shown(definition):
+    return [shown.visible(path) + "\n" + "\n".join(shown.lines(value))
+            for path, value in shown.leaves(definition).items()]
+
+
+@given(st.dictionaries(ODD_TEXT, DEFINITION, max_size=3), st.dictionaries(ODD_TEXT, DEFINITION, max_size=3))
+@example({"a": {"b": 1}}, {"a.b": 1})
+@example({"a": {}}, {"a": []})
+@example({"a": "1"}, {"a": 1})
+def test_every_difference_shows_and_reads_differently(old, new):
+    changes = shown.diff(old, new)
+    assert (changes == []) == (pins.definition_hash(old) == pins.definition_hash(new))
+    assert (sorted(_shown(old)) == sorted(_shown(new))) == (changes == [])
+    # every line is winnow's own, or has the tool's text after a mark
+    for line in changes:
+        assert "\n" not in line and shown._unseen_positions(line) == []
+        assert line.startswith(("  ", "    ("))
+    # the two sides of one change never look alike
+    sides, blocks = {}, []
+    for line in changes:
+        if not line.startswith("    "):
+            sides = {"-": [], "+": []}
+            blocks.append(sides)
+        elif line[4] in sides:
+            sides[line[4]].append(line[6:])
+    assert all(block["-"] != block["+"] for block in blocks)
+
+
+def _on_the_screen(ch):
+    # a script Python hasn't heard of yet is drawn too, given a font
+    return ch.isprintable() or confusables.script(ch) != "Zzzz"
+
+
+@given(ODD_TEXT, ODD_TEXT, st.booleans())
+def test_two_texts_are_never_spelled_the_same(one, other, every):
+    spelled = shown.visible(one, every), shown.visible(other, every)
+    assert (spelled[0] == spelled[1]) == (one == other)
+    assert all(_on_the_screen(ch) for ch in spelled[0])
+
+
+@given(ODD_TEXT)
+def test_text_without_a_gap_is_all_on_the_screen(text):
+    if shown.gaps({"d": text}):
+        return
+    drawn = re.sub("[\ufe0e\ufe0f\u200d\U000e0020-\U000e007f]", "", text)     # an emoji's own, checked by hand
+    assert all(_on_the_screen(ch) or ch in "\n\t\r" for ch in drawn)
+    assert not re.search("\r(?!\n)", text) and "<!--" not in text
+    assert not re.search(r"\n{10}.|[ \t]{40}\S", text)
+    assert sum(len(line) // 80 + 1 for line in text.rstrip().split("\n")) <= 25
 
 
 # --------------------------------------------------------------------------

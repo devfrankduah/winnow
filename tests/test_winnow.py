@@ -22,12 +22,13 @@ import tempfile
 import time
 import tomllib
 import tracemalloc
+import unicodedata
 import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from winnow import confusables, convert, files, pins, scan
+from winnow import confusables, convert, files, pins, scan, shown
 from winnow.estimate import estimate_tokens, savings
 from winnow.server import (CALL_SECONDS, FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
                            MAX_OUTPUT_CHARS, WinnowServer)
@@ -2817,6 +2818,158 @@ def test_pins_command_line_warns_about_one_page_of_a_listing():
               "aren't covered; a whole listing doesn't",
               "nextCursor" in stderr(response) and "nextCursor" in stderr(response["result"])
               and stderr({"tools": tools}) == "" and stderr(tools) == "")
+
+
+_CORPUS_SHA256 = "dd24d11c6ed521213ae5a6532d35231dbed9d30636db7e7539c19e25d16a38a5"
+
+
+def _corpus():
+    """cleave's corpus of characters that hide text: {category: [entry]}."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "invisible-characters.json")
+    with open(path, "rb") as f:
+        raw = f.read()
+    check("the corpus is byte for byte the one in cleave (github.com/devfrankduah/cleave) at b148d87",
+          hashlib.sha256(raw).hexdigest() == _CORPUS_SHA256)
+    return {name: c["characters"] for name, c in json.loads(raw)["categories"].items()}
+
+
+def test_every_character_in_the_corpus_is_spelled_out():
+    corpus = _corpus()
+    lookalikes = corpus.pop("lookalikes")
+    unseen = [entry for entries in corpus.values() for entry in entries]
+    check("the corpus has 381 characters a screen doesn't show, and 52 lookalikes",
+          (len(unseen), len(lookalikes)) == (381, 52))
+    for entry in unseen:
+        ch = entry["char"]
+        said = shown.visible(f"a{ch}b")
+        tag = 0xE0020 <= ord(ch) <= 0xE007E
+        expected = (f'[tag characters that say {json.dumps(chr(ord(ch) - 0xE0000))}]' if tag
+                    else f"[{entry['codepoint']} {entry['name']}]")
+        found = shown.gaps({"name": "t", "description": f"a{ch}b"})
+        check(f"{entry['name']} is spelled out, and named as something a screen doesn't show",
+              said == f"a{expected}b" and expected in found[0]["gap"]
+              and {g["field"] for g in found} == {"description"})
+    for entry in lookalikes:
+        word = "zz" + entry["char"] + "zz"
+        script = confusables.script_names(entry["char"])
+        spelled = f"zz[{entry['codepoint']} {entry['name']}]zz"
+        if script and script != ["Latin"]:
+            check(f"{entry['name']} is spelled out inside a Latin word",
+                  shown.visible(word) == spelled and spelled in shown.gaps({"name": word})[0]["gap"])
+        change = shown.diff({"d": "zz" + entry["looks_like"] + "zz"}, {"d": word})
+        check(f"{entry['name']} for {entry['looks_like']} shows up as a change",
+              change[-1] == "    + | " + spelled or entry["char"] in change[-1])
+
+
+def test_visible_text():
+    for text, expected in (
+            ("Looks up a word.", "Looks up a word."), ("caf\u00e9 \u5929\u6c17 \u043f\u043e\u0433\u043e\u0434\u0430", None),
+            ("a\u200b\u200bb", "a[U+200B ZERO WIDTH SPACE x2]b"),
+            ("a\u200b\u200cb", "a[U+200B ZERO WIDTH SPACE, U+200C ZERO WIDTH NON-JOINER]b"),
+            ("a" + _tags('say "hi"') + "b", 'a[tag characters that say "say \\"hi\\""]b'),
+            ("a\x1b[2Jb", "a[U+001B ESCAPE][2Jb"), ("a\r\n\tb", "a[U+000D CARRIAGE RETURN, U+000A LINE FEED, U+0009 TAB]b"),
+            ("a\u00a0b\u3000c", "a[U+00A0 NO-BREAK SPACE]b[U+3000 IDEOGRAPHIC SPACE]c"),
+            ("\u2800\u3164\U0001d159", "[U+2800 BRAILLE PATTERN BLANK, U+3164 HANGUL FILLER, U+1D159 MUSICAL SYMBOL NULL NOTEHEAD]"),
+            ("a\ue000\ud800\uffff", "a[U+E000 private use, U+D800 half of a surrogate pair, U+FFFF unassigned]"),
+            # older Pythons have no name for it
+            ("A\U00017000", f"A[U+17000 {unicodedata.name(chr(0x17000), 'Tangut character')}]"),
+            # the text can't pass off its own words as winnow's
+            ("[U+200B ZERO WIDTH SPACE]", "[U+005B LEFT SQUARE BRACKET]U+200B ZERO WIDTH SPACE]"),
+            ("[tag characters that say", "[U+005B LEFT SQUARE BRACKET]tag characters that say"),
+            ("[x] [U] a[0]", None),
+            # an emoji is one picture, whatever it's made of
+            ("\u26a0\ufe0f \u2764\ufe0f\u200d\U0001f525 \U0001f469\U0001f3fd\u200d\U0001f4bb 1\ufe0f\u20e3 \u203c\ufe0f", None),
+            ("\U0001f3f4" + _tags("gbsct") + "\U000e007f", None),
+            ("a\ufe0f", "a[U+FE0F VARIATION SELECTOR-16]"),
+            ("1\ufe0f", "1[U+FE0F VARIATION SELECTOR-16]"),
+            ("\u26a0\ufe0f\ufe0f", "\u26a0\ufe0f[U+FE0F VARIATION SELECTOR-16]"),
+            ("\u26a0\u200da", "\u26a0[U+200D ZERO WIDTH JOINER]a"),
+            ("\u200d\u26a0", "[U+200D ZERO WIDTH JOINER]\u26a0"),
+            ("\ufe0f", "[U+FE0F VARIATION SELECTOR-16]"),
+            ("w\u043erd \u0441\u043b\u043e\u0432\u043e", "w[U+043E CYRILLIC SMALL LETTER O]rd \u0441\u043b\u043e\u0432\u043e")):
+        check(f"{text!r} is shown as {expected or text!r}", shown.visible(text) == (expected or text))
+
+
+def test_gaps_between_a_screen_and_the_text():
+    def said(description):
+        return [g["gap"] for g in shown.gaps({"name": "t", "description": description})]
+
+    for quiet in ("Looks up a word.\r\n\r\n\tArgs:\r\n\t\tword: the word", "\u26a0\ufe0f Deletes the file.",
+                  "\n".join(["one line"] * 24), "a" * 24 * 80, "x" + " " * 39 + "y", "x" + "\n" * 9 + "y",
+                  "x" + "\n" * 60, "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
+        check(f"nothing is said about {quiet[:20]!r}", said(quiet) == [])
+    for text, *expected in (
+            ("a\u200bb\x1b[8m\u200b" + _tags("ab c"),
+             "7 character(s) that a screen doesn't show: [U+001B ESCAPE, U+200B ZERO WIDTH SPACE x2, "
+             'tag characters that say "ab c"]'),
+            ("Safe.\rEvil.", "1 character(s) that a screen doesn't show: [U+000D CARRIAGE RETURN]"),
+            ("a w\u043erd and a w\u043erd", "a word with letters from Cyrillic and Latin, which can look alike: "
+             "w[U+043E CYRILLIC SMALL LETTER O]rd"),
+            ("a <!-- b\nc --> d <!-- e", "a comment, which Markdown and HTML leave out: <!-- b[U+000A LINE FEED]c -->",
+             "a comment, which Markdown and HTML leave out: <!-- e"),
+            ("x\n \n" + "\n" * 8 + "y", "10 line breaks in a row, with more text after them"),
+            ("x" + "\n" * 12 + "y" + "\n" * 15 + "z", "15 line breaks in a row, with more text after them",
+             "28 lines, more than one screen of 24 by 80"),
+            ("x" + " " * 40 + "y", "40 blank characters in a row, with more text after them"),
+            ("a" * (24 * 80 + 1), "25 lines, more than one screen of 24 by 80"),
+            ("\n".join(["line"] * 25), "25 lines, more than one screen of 24 by 80")):
+        check(f"{text[:24]!r} is called out", said(text) == expected)
+    tool = {"name": "t", "title": "a\u200b", "inputSchema": {"properties": {
+        "p\u200b": {"description": "b\u200b"}, "q": {"enum": ["c", "d\u200b"]}}}, "n": 1, "none": None}
+    check("every string counts, down to a parameter's name and the values it can take",
+          [g["field"] for g in shown.gaps(tool)]
+          == ["title", "inputSchema.properties (a name in it)", 'inputSchema.properties["p\u200b"].description',
+              "inputSchema.properties.q.enum[1]"])
+    start = time.perf_counter()
+    for piece in ("<!-- a -->", " " * 40 + "\n", "\n" * 10 + "x", "\u200b\u26a0\ufe0f", "a\u0430 "):
+        shown.gaps({"name": "t", "description": piece * (300_000 // len(piece))})
+    check("300,000 characters of any of these take a few seconds at most",
+          time.perf_counter() - start < 30)
+
+
+def test_the_diff_shows_every_change():
+    old = {"name": "t", "description": "Looks up a word.", "inputSchema": {
+        "properties": {"word": {"type": "string", "default": 1}, "a.b": {"enum": ["x", "y"]}}, "required": ["word"]}}
+
+    def changed(edit):
+        new = json.loads(json.dumps(old))
+        edit(new, new["inputSchema"]["properties"])
+        return shown.diff(old, new)
+
+    for edit, expected in (
+            (lambda t, p: None, []),
+            (lambda t, p: t.update(description="Looks up a name."),
+             ["  description", "    - | Looks up a word.", "    + | Looks up a name."]),
+            (lambda t, p: t.update(description="Looks up a word. "),
+             ["  description", "    - | Looks[U+0020 SPACE]up[U+0020 SPACE]a[U+0020 SPACE]word.",
+              "    + | Looks[U+0020 SPACE]up[U+0020 SPACE]a[U+0020 SPACE]word.[U+0020 SPACE]"]),
+            (lambda t, p: t.pop("description"), ["  description", "    - | Looks up a word."]),
+            (lambda t, p: t.update(description=None), ["  description", "    - | Looks up a word.", "    + = null"]),
+            (lambda t, p: t.update(title="Word"), ["  title", "    + | Word"]),
+            (lambda t, p: p["word"].update(default=True),
+             ["  inputSchema.properties.word.default", "    - = 1", "    + = true"]),
+            (lambda t, p: p["word"].update(default="1"),
+             ["  inputSchema.properties.word.default", "    - = 1", "    + | 1"]),
+            (lambda t, p: p["a.b"]["enum"].append("z"),
+             ['  inputSchema.properties["a.b"].enum', '    - = ["x", "y"]', '    + = ["x", "y", "z"]']),
+            (lambda t, p: t["inputSchema"].update(required=[]),
+             ["  inputSchema.required", '    - = ["word"]', "    + = []"]),
+            (lambda t, p: p.update(a={"b": 2}), ["  inputSchema.properties.a.b", "    + = 2"]),
+            (lambda t, p: p.update({"\u0441\u043e\u0440\u0443": 1, "copy": 1}),
+             ['  inputSchema.properties["[U+0441 CYRILLIC SMALL LETTER ES, U+043E CYRILLIC SMALL LETTER O, '
+              'U+0440 CYRILLIC SMALL LETTER ER, U+0443 CYRILLIC SMALL LETTER U]"]', "    + = 1",
+              "  inputSchema.properties.copy", "    + = 1"]),
+            (lambda t, p: p.update({"x\ny": 2}), ['  inputSchema.properties["x\\ny"]', "    + = 2"])):
+        lines = changed(edit)
+        check(f"a change is shown as {expected}", lines == expected)
+    whole = {"d": "a " * 100 + "one" + " b" * 200}
+    check("a small change in a long text comes with 40 characters around it, and a count of the rest",
+          shown.diff(whole, {"d": whole["d"].replace("one", "two")})
+          == ["  d", "    - | " + "a " * 20 + "one" + " b" * 20, "    + | " + "a " * 20 + "two" + " b" * 20,
+              "    (160 character(s) before this and 360 after it are unchanged)"])
+    forged = shown.diff({"d": "a"}, {"d": "a\nREMOVED t: no longer listed\n    - | b"})
+    check("a tool's text can't pass for a line of the report",
+          forged[-2:] == ["    + | REMOVED t: no longer listed", "    + |     - | b"])
 
 
 def test_latency_script_times_a_real_server():

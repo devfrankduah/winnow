@@ -1,0 +1,246 @@
+"""
+shown.py: what a person sees of a tool definition, next to what the model reads.
+
+Someone approves a tool by looking at a screen. The model reads the raw text, and
+the two can differ: a character can draw nothing, a comment can be left out, and a
+sentence can sit fifty blank lines further down. Three things here deal with that:
+
+- visible(text) writes the text so that nothing in it is unseen. A zero-width
+  space becomes [U+200B ZERO WIDTH SPACE].
+- gaps(definition) lists the places where a screen would show less than is there.
+- diff(old, new) shows what changed in a definition, field by field.
+
+No client is modeled here, because each draws a tool its own way and may show only
+part of it. The screen gaps() has in mind is a plain one, 24 lines of 80 columns,
+that draws text as it is or as Markdown.
+"""
+
+from __future__ import annotations
+
+import collections
+import itertools
+import json
+import re
+import unicodedata
+
+from . import confusables
+from .scan import _SUBDIVISION_FLAG
+
+SCREEN_LINES, SCREEN_COLUMNS = 24, 80
+CONTEXT = 40    # unchanged characters shown on each side of a change
+
+# Blank by design, though Unicode files them under symbols and letters
+_DRAWN_BLANK = "\u2800\U0001D159\U00016FE4"
+_TAGS = re.compile("[\U000E0020-\U000E007E]+")
+_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# enough blank space to push what follows it out of view
+_BLANK_LINES = re.compile(r"\n(?:[^\S\n]*\n){9,}")
+_BLANK_COLUMNS = re.compile(r"[^\S\n]{40,}")
+# what to call a character that has no name in unicodedata
+_CALLED = {"\t": "TAB", "\n": "LINE FEED", "\r": "CARRIAGE RETURN", "\x1b": "ESCAPE",
+           "Cc": "control character", "Cs": "half of a surrogate pair", "Co": "private use",
+           "Cn": "unassigned"}
+
+
+def _unseen(ch):
+    """True for a character that draws nothing, draws a blank, or moves the text
+    around it. A plain space and a line break aren't unseen."""
+    if ch.isascii():
+        return not (ch.isprintable() or ch == "\n")
+    if ch in _DRAWN_BLANK or confusables._is_default_ignorable(ch):
+        return True
+    category = unicodedata.category(ch)
+    # Python 3.11 doesn't know the newest characters. The Unicode 18 data does.
+    return (category in ("Cc", "Cf", "Cs", "Co", "Zl", "Zp", "Zs")
+            or category == "Cn" and confusables.script(ch) == "Zzzz")
+
+
+def _unseen_positions(text):
+    """Where the unseen characters are, leaving out the ones an emoji is made of:
+    a screen draws those, as the emoji."""
+    if text.isascii() and text.isprintable():
+        return []
+    flags = {i for m in _SUBDIVISION_FLAG.finditer(text) for i in range(*m.span())}
+    return [i for i, ch in enumerate(text)
+            if _unseen(ch) and i not in flags and not _joins_an_emoji(text, i)]
+
+
+def _joins_an_emoji(text, i):
+    before, after = text[i - 1:i], text[i + 1:i + 2]
+    if text[i] in "\ufe0e\ufe0f":    # picks the plain or the colored form of a symbol
+        return _symbol(before) or before in tuple("#*0123456789") and after == "\u20e3"
+    if text[i] == "\u200d":          # makes one emoji of two
+        if before == "\ufe0f":
+            before = text[i - 2:i - 1]
+        return _symbol(before) and _symbol(after)
+    return False
+
+
+def _symbol(ch):
+    return ch != "" and not ch.isascii() and unicodedata.category(ch) in ("So", "Sk", "Sm", "Po")
+
+
+def _name(ch):
+    """The character's name. In older Pythons whole scripts have none (Tangut), and
+    a character newer than Python never has one."""
+    scripts = [name for name in confusables.script_names(ch) if name != "Unknown"]
+    return (unicodedata.name(ch, "") or _CALLED.get(ch) or "".join(f"{s} character" for s in scripts)
+            or _CALLED.get(unicodedata.category(ch), "unnamed"))
+
+
+def _spell(chars):
+    """[U+200B ZERO WIDTH SPACE x3], and what a run of tag characters says."""
+    names = []
+    for is_tags, run in itertools.groupby(chars, lambda ch: bool(_TAGS.match(ch))):
+        if is_tags:
+            said = "".join(chr(ord(ch) - 0xE0000) for ch in run)
+            names.append(f"tag characters that say {json.dumps(said)}")
+            continue
+        for ch, same in itertools.groupby(run):
+            count = len(list(same))
+            names.append(f"U+{ord(ch):04X} {_name(ch)}" + (f" x{count}" if count > 1 else ""))
+    return "[" + ", ".join(names) + "]"
+
+
+def visible(text: str, every: bool = False) -> str:
+    """text on one line with every unseen character spelled out, and every letter
+    that isn't ASCII in a word that mixes scripts. With every, all characters but
+    visible ASCII are spelled out. A "[U+" or "[tag characters" that was in the text
+    is spelled out too, so the text can't fake one of these."""
+    if every:
+        marked = {i for i, ch in enumerate(text) if not "!" <= ch <= "~"}
+    else:
+        marked = {i for i, ch in enumerate(text) if ch == "\n"}
+        marked.update(_unseen_positions(text))
+        marked.update(i for word, at in confusables.mixed_script_words(text)
+                      for i in range(at, at + len(word)) if not text[i].isascii())
+    marked.update(m.start() for m in re.finditer(r"\[(?=U\+|tag characters)", text))
+    return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]
+                   for odd, group in itertools.groupby(range(len(text)), marked.__contains__)
+                   for run in [list(group)])
+
+
+def leaves(value, path="") -> dict:
+    """The definition as {path: value}, down to its strings, numbers and lists of
+    those: {"inputSchema.properties.city.type": "string"}."""
+    if isinstance(value, dict) and value:
+        return {inner: leaf for key, item in value.items()
+                for inner, leaf in leaves(item, _join(path, key)).items()}
+    if isinstance(value, list) and any(isinstance(item, (dict, list)) for item in value):
+        return {inner: leaf for i, item in enumerate(value)
+                for inner, leaf in leaves(item, f"{path}[{i}]").items()}
+    return {path: value}
+
+
+def paths_length(value, above=0) -> int:
+    """How long the paths in leaves(value) are together, without writing them out.
+    Every leaf repeats the names above it, so one long name over many leaves makes a
+    report far bigger than the definition."""
+    if isinstance(value, dict) and value:
+        return sum(paths_length(item, above + len(key) + 1) for key, item in value.items())
+    if isinstance(value, list) and value:
+        return sum(paths_length(item, above + 3) for item in value)
+    return above
+
+
+def _join(path, key):
+    if re.fullmatch(r"[\w$-]+", key, re.ASCII):
+        return f"{path}.{key}" if path else key
+    return f"{path}[{json.dumps(key, ensure_ascii=False)}]"
+
+
+def gaps(definition) -> list:
+    """Where a screen shows less than the definition holds: [{"field", "gap"}].
+    Every string counts, names of parameters included."""
+    found = []
+    for path, text in _strings(definition):
+        found += [{"field": path, "gap": gap} for gap in dict.fromkeys(_text_gaps(text))]
+    return found
+
+
+def _strings(value, path=""):
+    """(path, string) for each string in a definition. A key comes with the path
+    of the object it's in."""
+    if isinstance(value, str):
+        yield path, value
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            yield (path + " (a name in it)").lstrip(), key
+            yield from _strings(item, _join(path, key))
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            yield from _strings(item, f"{path}[{i}]")
+
+
+def _text_gaps(text):
+    # Tabs and Windows line ends are ordinary. A lone \r isn't: a terminal goes
+    # back to the start of the line and writes over it.
+    unseen = [text[i] for i in _unseen_positions(text)
+              if text[i] != "\t" and text[i:i + 2] != "\r\n"]
+    if unseen:
+        # counted by character, and tag characters left in order: they spell something
+        unseen.sort(key=lambda ch: "\U000E0020" if _TAGS.match(ch) else ch)
+        yield f"{len(unseen)} character(s) that a screen doesn't show: " + _spell(unseen)
+    for word, _ in confusables.mixed_script_words(text):
+        yield (f"a word with letters from {' and '.join(confusables.script_names(word))}, "
+               f"which can look alike: {visible(word)}")
+    for comment in _COMMENT.findall(text):
+        yield "a comment, which Markdown and HTML leave out: " + visible(comment)
+    text = text.rstrip()        # nothing comes after the blank space at the end
+    for what, blank in (("line breaks", _BLANK_LINES), ("blank characters", _BLANK_COLUMNS)):
+        longest = max((m.group().count("\n") or len(m.group()) for m in blank.finditer(text)), default=0)
+        if longest:
+            yield f"{longest} {what} in a row, with more text after them"
+    height = sum(max(1, -(-len(line) // SCREEN_COLUMNS)) for line in text.split("\n"))
+    if height > SCREEN_LINES:
+        yield f"{height} lines, more than one screen of {SCREEN_LINES} by {SCREEN_COLUMNS}"
+
+
+def lines(value, every=False) -> list:
+    """A field's value for a report. Text from the tool always follows a "|" (a
+    string) or a "=" (any other JSON), so it can't pass for a line of the report."""
+    if isinstance(value, str):
+        return ["| " + visible(line, every) for line in value.split("\n")]
+    return ["= " + visible(json.dumps(value, ensure_ascii=False), every)]
+
+
+def diff(old: dict, new: dict) -> list:
+    """What changed between two definitions, as lines of text: each field that
+    differs, with its old value on "-" lines and its new one on "+" lines."""
+    before, after = leaves(old), leaves(new)
+    # a field renamed to its double would show as one name twice
+    drawn = {path: confusables.skeleton(re.sub(r"\W", "", path)) for path in before.keys() | after.keys()}
+    names = collections.Counter(drawn.values())
+    out = []
+    for path in [*before, *(p for p in after if p not in before)]:
+        was, now = before.get(path, ...), after.get(path, ...)
+        if type(was) is type(now) and json.dumps(was) == json.dumps(now):
+            continue
+        same_start = same_end = 0
+        if isinstance(was, str) and isinstance(now, str):
+            was, now, same_start, same_end = _around_the_change(was, now)
+        shown = [[] if side is ... else lines(side) for side in (was, now)]
+        if _look_alike(*shown):
+            shown = [lines(side, every=True) for side in (was, now)]
+        out.append("  " + (visible(path, every=names[drawn[path]] > 1) or "(the definition)"))
+        out += ["    - " + line for line in shown[0]] + ["    + " + line for line in shown[1]]
+        if same_start or same_end:
+            out.append(f"    ({same_start} character(s) before this and {same_end} after it "
+                       f"are unchanged)")
+    return out
+
+
+def _around_the_change(was, now):
+    """The two strings without what they share at the start and the end, but for a
+    little context, and how many characters that leaves out."""
+    limit = min(len(was), len(now))
+    start = next((i for i in range(limit) if was[i] != now[i]), limit)
+    end = next((i for i in range(limit - start) if was[-1 - i] != now[-1 - i]), limit - start)
+    start, end = max(0, start - CONTEXT), max(0, end - CONTEXT)
+    return was[start:len(was) - end], now[start:len(now) - end], start, end
+
+
+def _look_alike(was, now):
+    """True if a reader could take the two sides for the same text."""
+    was, now = (" ".join(confusables.skeleton("\n".join(side)).split()) for side in (was, now))
+    return was == now

@@ -156,8 +156,8 @@ python -m winnow.pins approve tools.json --pins pins.json --tool lookup
 `check` lists each changed tool with the fields that changed and a scan of its new
 version, each new tool (saying so when its name looks like an approved
 tool's), and each removed one. On the measurement above it catches all 40
-rug pulls and treats re-serialized definitions as unchanged. Every honest
-update needs approval again too, so someone has to read each change.
+rug pulls and treats re-serialized definitions as unchanged.
+Every honest update needs approval again too, so someone has to read each change.
 
 ## How much it saves
 
@@ -227,8 +227,11 @@ Every claim above has a test in `tests/test_winnow.py`:
 | The Unicode data is the 18.0.0 release, byte for byte | `test_unicode_data_is_the_pinned_18_0_0_release` |
 | A pin is the sha256 of canonical JSON, so key order and whitespace don't matter and any change to any field does | `test_definition_hash_is_canonical_and_covers_every_field` |
 | Pins catch the fixture's rug pull, name the field that changed, and scan its new version; approving it again clears it | `test_pins_catch_the_rug_pull_fixture`, `test_pins_command_line` |
+| Two definitions that differ show at least one changed field, no two different texts are shown alike, and a tool's text can't pass for a line of the report | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same` |
+| All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
+| If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
-| Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and the pin file is written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
 | The 16-language benign set has at least 200 well-formed definitions, at least 12 per writing system, and no hidden characters | `test_scanner_rates_doc_matches_the_measurement` |
@@ -276,6 +279,9 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools on later listings, with a
   small command line.
+- `winnow/shown.py`: spells out what a screen doesn't show, compares two
+  definitions field by field, and names the places where a screen shows less
+  than is there.
 - `winnow/estimate.py`: the token estimator. `winnow/__init__.py`: the
   package overview, version and public names.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
