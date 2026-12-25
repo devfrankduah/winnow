@@ -18,6 +18,7 @@ that draws text as it is or as Markdown.
 from __future__ import annotations
 
 import collections
+import functools
 import itertools
 import json
 import re
@@ -145,7 +146,7 @@ def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
         marked = {i for i, ch in enumerate(text) if ch == "\n"}
         marked.update(_unseen_positions(text))
         odd_words = [(at, at + len(word)) for word, at in confusables.mixed_script_words(text)]
-        odd_words += [m.span() for m in re.finditer(r"\w+", text) if m[0] in doubles] if doubles else []
+        odd_words += [m.span() for m in _words(text) if m[0] in doubles] if doubles else []
         marked.update(i for start, end in odd_words for i in range(start, end) if not text[i].isascii())
     marked.update(m.start() for m in re.finditer(r"\[(?=U\+|tag characters)", text))
     return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]
@@ -267,7 +268,7 @@ def diff(old: dict, new: dict) -> list:
     differs, with its old value on "-" lines and its new one on "+" lines."""
     before, after = leaves(old), leaves(new)
     # a field renamed to its double would show as one name twice
-    drawn = {path: confusables.skeleton(re.sub(r"\W", "", path)) for path in before.keys() | after.keys()}
+    drawn = {path: confusables.skeleton("".join(_word_patterns()[0].findall(path))) for path in before.keys() | after.keys()}
     names = collections.Counter(drawn.values())
     out = []
     for path in [*before, *(p for p in after if p not in before)]:
@@ -299,11 +300,30 @@ def _around_the_change(was, now):
     return was[start:len(was) - end], now[start:len(now) - end], start, end
 
 
+def _words(text):
+    """The words in a text, as matches, by each way to tell where one ends."""
+    return itertools.chain.from_iterable(kind.finditer(text) for kind in _word_patterns())
+
+
+@functools.cache
+def _word_patterns():
+    """A symbol can stand in for a letter (an APL rho for the p in co\u2374y) or only sit next
+    to a word (\u00a1hola), and some do both. So a word is a run of letters and of the symbols
+    that look like one: all of them, none, those that aren't punctuation, and those that
+    look like a plain a to z or 0 to 9, with and without the ones at its ends."""
+    alike = {ch: double for ch, double in confusables._prototypes().items()
+             if not ch.isascii() and double[0].isalnum()}
+    signs = [ch for ch in alike if unicodedata.category(ch)[0] != "P"]
+    plain = [ch for ch, double in alike.items() if double.isascii() and double.isalnum()]
+    runs = ["\\w" + re.escape("".join(symbols)) for symbols in (alike, (), signs, plain)]
+    return [re.compile(f"[{run}]+") for run in runs] + [re.compile(rf"\w(?:[{runs[-1]}]*\w)?")]
+
+
 def _doubles(was, now):
     """The words on one side that look like another word on the other side."""
     texts = ("" if side is ... else side if isinstance(side, str) else json.dumps(side, ensure_ascii=False)
              for side in (was, now))
-    old, new = (set(re.findall(r"\w+", text)) for text in texts)
+    old, new = ({m[0] for m in _words(text)} for text in texts)
     old_looks, new_looks = (set(map(confusables.skeleton, words)) for words in (old, new))
     return ({word for word in old - new if confusables.skeleton(word) in new_looks}
             | {word for word in new - old if confusables.skeleton(word) in old_looks})

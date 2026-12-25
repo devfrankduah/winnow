@@ -3121,6 +3121,10 @@ def test_the_diff_shows_every_change():
             (lambda t, p: t.update(description="Looks up \u0430 few words, \u0435."),
              ["  description", "    - | Looks up a word.",
               "    + | Looks up [U+0430 CYRILLIC SMALL LETTER A] few words, \u0435."]),
+            # or a symbol for a letter: an APL rho for the p. The logical or isn't in a word that was there.
+            (lambda t, p: t.update(description="Looks u\u2374 a sa\u2228ed word."),
+             ["  description", "    - | Looks up a word.",
+              "    + | Looks u[U+2374 APL FUNCTIONAL SYMBOL RHO] a sa\u2228ed word."]),
             (lambda t, p: p["a.b"].update(enum=["\u0445", "y", "z"]),
              ['  inputSchema.properties["a.b"].enum', '    - = ["x", "y"]',
               '    + = ["[U+0445 CYRILLIC SMALL LETTER HA]", "y", "z"]']),
@@ -3140,9 +3144,29 @@ def test_the_diff_shows_every_change():
              ['  inputSchema.properties["[U+0441 CYRILLIC SMALL LETTER ES, U+043E CYRILLIC SMALL LETTER O, '
               'U+0440 CYRILLIC SMALL LETTER ER, U+0443 CYRILLIC SMALL LETTER U]"]', "    + = 1",
               "  inputSchema.properties.copy", "    + = 1"]),
+            (lambda t, p: p.update({"co\u2374y": 1, "copy": 1}),
+             ['  inputSchema.properties["co[U+2374 APL FUNCTIONAL SYMBOL RHO]y"]', "    + = 1",
+              "  inputSchema.properties.copy", "    + = 1"]),
             (lambda t, p: p.update({"x\ny": 2}), ['  inputSchema.properties["x\\ny"]', "    + = 2"])):
         lines = changed(edit)
         check(f"a change is shown as {expected}", lines == expected)
+    check("a lookalike word counts next to a symbol, and with a symbol in it",
+          shown.diff({"d": "copy a file"}, {"d": "\u0441\u043e\u0440\u0443\u2223 some fi\u05c0es, a fi\u05c0e"})[2]
+          == "    + | [U+0441 CYRILLIC SMALL LETTER ES, U+043E CYRILLIC SMALL LETTER O, U+0440 CYRILLIC SMALL "
+             "LETTER ER, U+0443 CYRILLIC SMALL LETTER U]\u2223 some fi\u05c0es, a fi[U+05C0 HEBREW PUNCTUATION PASEQ]e")
+    # every character in Unicode's list that looks like a letter or two, in their place
+    alike = {ch: double for ch, double in confusables._prototypes().items()
+             if not ch.isascii() and double.isalnum()}
+    signs = [ch for ch in alike if not re.match(r"\w", ch) and unicodedata.category(ch)[0] != "P"]
+    plain = [ch for ch, double in alike.items() if double.isascii() and double.isalnum()]
+    for around, swaps, least in (("%s", alike, 4500), ("\u00a1%s", signs, 500), ("%s\u0964", signs, 500),
+                                 ("%s\u2014then", plain, 1500), ("so\u2014%s", plain, 1500), ("%s\u20ac", plain, 1500)):
+        texts = [" ".join([around % f"q{letter}z" for letter in letters] + [change])
+                 for letters, change in ((map(alike.get, swaps), "one"), (swaps, "two"))]
+        line = shown.diff({"d": texts[0]}, {"d": texts[1]})[2]
+        missed = [ch for ch in swaps if f"U+{ord(ch):04X} " not in line]
+        check(f"so does each of {len(swaps)} characters that look like a letter, as in {ascii(around)}: missed {len(missed)}",
+              not missed and len(swaps) > least)
     whole = {"d": "a " * 100 + "one" + " b" * 200}
     check("a small change in a long text comes with 40 characters around it, and a count of the rest",
           shown.diff(whole, {"d": whole["d"].replace("one", "two")})
