@@ -316,14 +316,48 @@ def docx_to_markdown(file: str | BinaryIO) -> str:
     return _docx_xml_to_markdown(docx_xml(file))
 
 
-def _docx_xml_to_markdown(xml: str) -> str:
-    """Walk the paragraphs of a word/document.xml. Detects heading styles and list
-    items so the result is real Markdown, not a flat blob."""
+def _parse(xml):
     root = ET.fromstring(xml)
     if _STRICT_W[1:-1] in xml:
         for element in root.iter():
             element.tag = element.tag.replace(_STRICT_W, _W)
             element.attrib = {k.replace(_STRICT_W, _W): v for k, v in element.attrib.items()}
+    return root
+
+
+# text the scanner reads, and attributes that hold some: a picture's description and WordArt
+_DRAWING = ("{http://schemas.openxmlformats.org/drawingml/2006/main}", "{http://purl.oclc.org/ooxml/drawingml/main}")
+_SCANNED_TEXT = {f"{_W}t", f"{_W}delText", *(f"{namespace}t" for namespace in _DRAWING)}
+_SCANNED_ATTRIBUTES = ("descr", "title", "alt", "string")
+# kept off the text on both sides, as it isn't part of the same words
+_ON_ITS_OWN = {*_APART_FROM_TEXT, f"{_MC}Choice", f"{_MC}Fallback", *(f"{namespace}p" for namespace in _DRAWING)}
+
+
+def docx_every_text(xml: str) -> str:
+    """The text in a word/document.xml for the scanner: paragraphs, what tracked changes
+    deleted or moved, every version of a text box, WordArt, and pictures' descriptions.
+    Not equations, the names of authors, links' addresses or anything else in the markup."""
+    text, todo = [], [_parse(xml)]
+    while todo:
+        element = todo.pop()
+        if element is None:             # the end of something on its own
+            text.append("\n")
+            continue
+        if element.tag in _ON_ITS_OWN:
+            text.append("\n")
+            todo.append(None)
+        if element.tag in _SCANNED_TEXT:
+            text.append(element.text or "")
+        text.append(_WORD_CHARACTERS.get(element.tag, ""))
+        text += [f"\n{element.get(name)}\n" for name in _SCANNED_ATTRIBUTES if element.get(name)]
+        todo.extend(reversed(element))
+    return "".join(text)
+
+
+def _docx_xml_to_markdown(xml: str) -> str:
+    """Walk the paragraphs of a word/document.xml. Detects heading styles and list
+    items so the result is real Markdown, not a flat blob."""
+    root = _parse(xml)
     # Word writes a text box twice: once for itself and once for older programs. An
     # emoji only has text the second time. So keep the first version that has any,
     # or the first of all, which can still hold a tab.

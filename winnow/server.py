@@ -76,6 +76,13 @@ def _warn_header(result):
             + scan.format_report(result) + "\n\n---\n\n")
 
 
+def scan_file(raw: str, markdown: str, kind: str) -> dict:
+    """Scan a converted file: its Markdown, and what the conversion left out."""
+    if kind == "docx":
+        return scan.scan_conversion(markdown, convert.docx_every_text(raw))
+    return scan.scan_conversion(raw, markdown)
+
+
 def _tool_compact_document(args, root):
     path = args.get("path", "")
     if not path:
@@ -84,7 +91,7 @@ def _tool_compact_document(args, root):
         md, kind, raw = convert.convert_bytes(files.read_confined(path, root), path)
     except ValueError as e:
         return _err(str(e))
-    warn = _warn_header(scan.scan_conversion(raw, md))
+    warn = _warn_header(scan_file(raw, md, kind))
     s = savings(raw, md)
     action = " -> markdown"
     if kind == "csv":
@@ -117,9 +124,8 @@ def _tool_scan_for_injection(args, root):
         try:
             data = files.read_confined(path, root)
             if path.lower().endswith(".docx"):
-                # the XML too: it still has deleted text, which a reader doesn't see
-                markdown, _, xml = convert.convert_bytes(data, path)
-                return _ok(scan.format_report(scan.scan_conversion(xml, markdown)))
+                markdown, kind, xml = convert.convert_bytes(data, path)
+                return _ok(scan.format_report(scan_file(xml, markdown, kind)))
             text = data.decode("utf-8-sig", errors="replace")
         except ValueError as e:
             return _err(str(e))

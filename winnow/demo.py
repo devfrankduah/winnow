@@ -14,6 +14,7 @@ import sys
 
 from . import convert, scan
 from .estimate import savings
+from .server import scan_file
 
 # a deliberately bloated HTML sample that ALSO hides an injection, for the
 # zero-argument demo
@@ -58,7 +59,7 @@ def main():
     print("=" * 64)
     print("PROMPT-INJECTION SCAN")
     print("=" * 64)
-    result = scan.scan_conversion(source, md)
+    result = scan_file(source, md, kind)
     print(scan.format_report(result))
 
 
