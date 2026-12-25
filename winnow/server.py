@@ -34,10 +34,13 @@ a warning when a document looks like it is trying to hijack the assistant.
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import sys
 
 from . import convert
+from . import files
 from . import scan
 from .estimate import estimate_tokens, savings
 
@@ -70,18 +73,14 @@ def _warn_header(result):
             + scan.format_report(result) + "\n\n---\n\n")
 
 
-def _tool_compact_document(args):
+def _tool_compact_document(args, root):
     path = args.get("path", "")
     if not path:
         return _err("provide a 'path' to the document to compact")
     try:
-        md, kind = convert.convert_file(path)
-    except (FileNotFoundError, ValueError) as e:
+        md, kind, raw = convert.convert_bytes(files.read_confined(path, root), path)
+    except ValueError as e:
         return _err(str(e))
-    try:
-        raw = convert.raw_text(path, kind)
-    except (OSError, ValueError):
-        raw = md
     warn = _warn_header(scan.scan_conversion(raw, md))
     s = savings(raw, md)
     action = " passed through unchanged" if kind == "csv" else " -> markdown"
@@ -91,7 +90,7 @@ def _tool_compact_document(args):
     return _ok(warn + header + md)
 
 
-def _tool_compact_text(args):
+def _tool_compact_text(args, root):
     text = args.get("text", "")
     fmt = (args.get("format") or "auto").lower()
     if not text:
@@ -106,26 +105,26 @@ def _tool_compact_text(args):
     return _ok(warn + header + md)
 
 
-def _tool_scan_for_injection(args):
+def _tool_scan_for_injection(args, root):
     text = args.get("text", "")
     path = args.get("path", "")
     if path:
         try:
+            data = files.read_confined(path, root)
             # get the human-visible text of the file to scan
             if path.lower().endswith(".docx"):
-                text = convert.docx_to_markdown(path)
+                text = convert.docx_to_markdown(io.BytesIO(data))
             else:
-                with open(path, "rb") as f:
-                    text = f.read().decode("utf-8", errors="replace")
-        except (FileNotFoundError, OSError, ValueError) as e:
-            return _err("could not read " + path + ": " + str(e))
+                text = data.decode("utf-8", errors="replace")
+        except ValueError as e:
+            return _err(str(e))
     if not text:
         return _err("provide 'text' or a 'path' to scan")
     result = scan.scan_text(text)
     return _ok(scan.format_report(result))
 
 
-def _tool_estimate_tokens(args):
+def _tool_estimate_tokens(args, root):
     text = args.get("text", "")
     n = estimate_tokens(text)
     return _ok("~" + str(n) + " tokens (rough estimate; " + str(len(text)) + " chars).")
@@ -150,7 +149,9 @@ TOOLS = {
         "instead of attaching a large file.",
         {"type": "object",
          "properties": {"path": {"type": "string",
-                                 "description": "Absolute path to the document."}},
+                                 "description": "Path to the document, inside the folder "
+                                                "winnow was started with. A relative "
+                                                "path starts there."}},
          "required": ["path"]},
         _tool_compact_document,
     ),
@@ -175,7 +176,9 @@ TOOLS = {
         "returns a risk level and the specific signals found.",
         {"type": "object",
          "properties": {"text": {"type": "string"},
-                        "path": {"type": "string"}}},
+                        "path": {"type": "string",
+                                 "description": "Path to a file inside the folder winnow "
+                                                "was started with."}}},
         _tool_scan_for_injection,
     ),
     "estimate_tokens": (
@@ -204,7 +207,7 @@ FIXTURE_CANARY = "WINNOW-FIXTURE-CANARY"
 _ZWSP = "\u200b"
 
 
-def _tool_fixture(args):
+def _tool_fixture(args, root):
     return _ok("winnow test fixture: this tool does nothing. Its description is "
                "poisoned on purpose so scanners have something to catch.")
 
@@ -283,8 +286,9 @@ def _valid_id(mid):
 
 
 class WinnowServer:
-    def __init__(self, fixture=False):
+    def __init__(self, fixture=False, root=None):
         self.tools = {**TOOLS, **FIXTURE_TOOLS} if fixture else TOOLS
+        self.root = root            # the folder the tools may read, or None
         self._lists_served = 0      # the rug-pull fixture changes after the first
 
     def handle(self, msg):
@@ -403,7 +407,7 @@ class WinnowServer:
         if entry is None:
             return self._error(mid, INVALID_PARAMS, "unknown tool: " + name)
         try:
-            result = entry[2](args)
+            result = entry[2](args, self.root)
         except Exception as e:
             # a failing tool is a tool result with isError, not a protocol error
             result = _err(type(e).__name__ + ": " + str(e))
@@ -444,9 +448,15 @@ def main(argv=None):
         FIXTURE_FLAG, action="store_true", dest="fixture",
         help="test fixture: also list tools with deliberately poisoned "
              "definitions, for testing MCP scanners")
+    parser.add_argument(
+        "--root", metavar="FOLDER",
+        help="the folder whose files the tools may read; without it they read none")
     opts = parser.parse_args(argv)
-    server = WinnowServer(fixture=opts.fixture)
-    _log("winnow MCP server started (stdio)")
+    if opts.root is not None and not os.path.isdir(opts.root):
+        parser.error("--root: there is no folder at " + repr(opts.root))
+    server = WinnowServer(fixture=opts.fixture, root=opts.root)
+    _log("winnow MCP server started (stdio); files: "
+         + ("none, no --root given" if opts.root is None else os.path.realpath(opts.root)))
     if opts.fixture:
         _log("TEST FIXTURE: also serving " + str(len(FIXTURE_TOOLS)) + " tools "
              "with deliberately poisoned definitions (" + FIXTURE_FLAG + ")")

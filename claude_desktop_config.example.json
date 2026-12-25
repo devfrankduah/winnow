@@ -2,7 +2,7 @@
   "mcpServers": {
     "winnow": {
       "command": "/absolute/path/to/winnow/.venv/bin/python",
-      "args": ["-m", "winnow.server"],
+      "args": ["-m", "winnow.server", "--root", "/absolute/path/to/your/documents"],
       "env": {"PYTHONPATH": "/absolute/path/to/winnow"}
     }
   }

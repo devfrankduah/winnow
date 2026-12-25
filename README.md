@@ -27,9 +27,9 @@ from scratch using this server as the example.
 ## How it works
 
 The model calls an MCP tool, so Winnow can't intercept a file you drag into a
-chat window. You use it in place of uploading: give it a path, and it hands back
-the Markdown, a warning if the scan found anything, and an estimate of the
-tokens saved.
+chat window. You use it in place of uploading: give it the path of a file in the
+folder you let it read, and it hands back the Markdown, a warning if the scan
+found anything, and an estimate of the tokens saved.
 
 ```
 You:    winnow this: /Users/me/report.html
@@ -81,18 +81,21 @@ Settings, Developer, Edit Config. The same example is in
   "mcpServers": {
     "winnow": {
       "command": "/absolute/path/to/winnow/.venv/bin/python",
-      "args": ["-m", "winnow.server"],
+      "args": ["-m", "winnow.server", "--root", "/absolute/path/to/your/documents"],
       "env": {"PYTHONPATH": "/absolute/path/to/winnow"}
     }
   }
 }
 ```
 
-Replace `/absolute/path/to/winnow` with the folder you cloned, in both places.
-`command` is the Python in the virtual environment from the last step. On
-Windows that's `C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and
-`PYTHONPATH` is `C:\\Users\\you\\winnow`: JSON needs every backslash doubled.
-The paths are absolute because a client can start the server from any folder.
+Replace `/absolute/path/to/winnow` with the folder you cloned, in both places,
+and the path after `--root` with the folder your documents are in. The tools
+read files inside that folder and nowhere else. Leave `--root` out and they read
+none, which still lets you paste text. `command` is the Python in the virtual
+environment from the last step. On Windows that's
+`C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and `PYTHONPATH` is
+`C:\\Users\\you\\winnow`: JSON needs every backslash doubled. The paths are
+absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
 2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how
 and what it was tested with.
@@ -194,13 +197,15 @@ Every claim above has a test in `tests/test_winnow.py`:
 | An ordinary assignment brief doesn't trip the scanner | `test_scan_clean_text_is_quiet` |
 | All nine bidi embedding, override and isolate controls (U+202A to U+202E, U+2066 to U+2069) are flagged | `test_scan_flags_every_bidi_control` |
 | Tag characters are flagged, but England's, Scotland's and Wales's flags pass | `test_scan_flags_tag_characters_outside_flags`, `test_scan_lets_subdivision_flags_through` |
+| Files are read only inside `--root`: `..`, absolute paths and symlinks that lead outside are refused, and without `--root` so is everything | `test_files_are_read_only_inside_the_root`, `test_root_must_be_a_folder` |
+| A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
 | `compact_document` puts the warning first, and a clean Word file gets none | `test_mcp_compact_document_prepends_warning`, `test_compact_document_scans_docx_xml_not_zip_bytes` |
 | Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and no line stops the server: bad UTF-8, JSON nested 100,000 deep, a 5,000-digit number, half of a surrogate pair, or a message over 10 MB | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages`, `test_no_line_can_stop_the_server` |
 | The demo runs with no arguments, and on a Word file it scans the text, not the zip | `test_demo_smoke_subprocess`, `test_demo_scans_the_text_of_a_word_file` |
-| The client config above starts the server from any folder, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
+| The client config above starts the server from any folder and lets it read a document, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |
 | Lookalike letters are caught: a word that mixes scripts is flagged, even with invisible characters inside it, except the Latin mixes Japanese, Chinese and Korean use (the script part of TR39's Highly Restrictive level), and the patterns run again on the text read through TR39 skeletons, with lookalikes of m and I read as m and I (TR39 reads them as "rn" and "l") | `test_scan_flags_lookalike_letters_and_reads_through_them`, `test_highly_restrictive_allows_the_mixes_real_writing_uses`, `test_mixed_script_words_splits_on_anything_but_letters`, `test_ascii_lookalikes_reads_lookalikes_as_latin` |
 | Skeletons and resolved script sets follow TR39, including every row of its Table 1a, and ordinary Russian, Greek, Japanese, Chinese and French text stays clean | `test_skeletons_match_lookalikes_and_only_lookalikes`, `test_resolved_script_sets_match_tr39_table_1a`, `test_scan_is_quiet_on_ordinary_text_in_other_scripts` |
@@ -229,6 +234,7 @@ Every claim above has a test in `tests/test_winnow.py`:
   call it without pipes.
 - `winnow/convert.py`: the converters. DOCX is read straight out of the zip
   with `zipfile` and `ElementTree`, HTML with `html.parser`.
+- `winnow/files.py`: reads a file for a tool call, from inside `--root` only.
 - `winnow/scan.py`: the injection heuristics (override, hijack,
   exfiltration and secrecy phrases, `<IMPORTANT>`-style tags, lookalike
   letters, plus zero-width, tag, control and bidirectional characters).
@@ -298,10 +304,14 @@ Every claim above has a test in `tests/test_winnow.py`:
   script gets past it, and a Greek letter written against Latin ones, as in
   "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
   zero-width check ([measured](docs/scanner-rates.md)).
-- **It can open any file you can.** `compact_document` and `scan_for_injection`
-  read whatever path the model gives them, with your permissions and no
-  allowed-folder setting. If your client asks before each tool call, check the
-  path.
+- **It can read everything in the folder you give it.** The model picks the path,
+  so point `--root` at a folder of documents and not at your home folder, where
+  it could read a hidden file with a password in it. `..`, absolute paths and
+  symlinks can't lead outside. A hard link looks like an ordinary file, so one
+  that's already in the folder is read. Another program on your computer that
+  swaps a folder for a symlink at the right moment could get past the check too,
+  but it could read the file itself.
+- **Files are read up to 10 MB**, and so is a message.
 - **It can't filter uploads.** An MCP server only runs when the model calls
   it, so it can't sit on a chat app's upload button.
 

@@ -28,6 +28,7 @@ import os
 import re
 import zipfile
 from html.parser import HTMLParser
+from typing import BinaryIO
 from xml.etree import ElementTree as ET
 
 
@@ -161,37 +162,29 @@ def html_to_markdown(html: str) -> str:
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
-def docx_xml(path: str) -> bytes:
-    """The raw word/document.xml of a .docx: the encoding its text lives in."""
+def docx_xml(file: str | BinaryIO) -> bytes:
+    """The raw word/document.xml of a .docx, given as a path or an open file: the
+    encoding its text lives in."""
     try:
-        with zipfile.ZipFile(path) as z:
+        with zipfile.ZipFile(file) as z:
             with z.open("word/document.xml") as f:
                 return f.read()
     except zipfile.BadZipFile as e:
-        raise ValueError(
-            f"{path!r} is not a valid .docx file: {type(e).__name__}: {e}") from e
+        raise ValueError(f"not a valid .docx file: {type(e).__name__}: {e}") from e
     except KeyError as e:
-        raise ValueError(
-            f"{path!r} is not a valid .docx file: missing word/document.xml "
-            f"(no such entry in the archive)") from e
+        raise ValueError("not a valid .docx file: missing word/document.xml "
+                         "(no such entry in the archive)") from e
 
 
-def raw_text(path: str, kind: str) -> str:
-    """A file's text before conversion, for the scanner and the token estimate.
-
-    A .docx is a zip whose compressed bytes are noise to both, so the XML inside
-    stands in for it."""
-    if kind == "docx":
-        return docx_xml(path).decode("utf-8", errors="replace")
-    with open(path, "rb") as f:
-        return f.read().decode("utf-8", errors="replace")
+def docx_to_markdown(file: str | BinaryIO) -> str:
+    """Extract text from a .docx, given as a path or an open file."""
+    return _docx_xml_to_markdown(docx_xml(file))
 
 
-def docx_to_markdown(path: str) -> str:
-    """Extract text from a .docx by reading word/document.xml out of the zip and
-    walking the paragraphs. Detects heading styles and list items so the result
-    is real Markdown, not a flat blob."""
-    root = ET.fromstring(docx_xml(path))
+def _docx_xml_to_markdown(xml: bytes) -> str:
+    """Walk the paragraphs of a word/document.xml. Detects heading styles and list
+    items so the result is real Markdown, not a flat blob."""
+    root = ET.fromstring(xml)
     body = root.find(f"{_W}body")
     lines = []
     for para in body.iter(f"{_W}p") if body is not None else []:
@@ -338,23 +331,30 @@ def convert_text(text: str, kind: str) -> str:
     return text_to_markdown(text)
 
 
-def convert_file(path: str):
-    """Read a file and convert it to compact Markdown.
-    Returns (markdown, kind). Raises for unsupported/heavy formats and missing
-    files, with a message meant to be shown to the user."""
-    if not os.path.exists(path):
-        raise FileNotFoundError(f"no file at {path}")
-    ext = os.path.splitext(path)[1].lower()
+def convert_bytes(data: bytes, name: str) -> tuple[str, str, str]:
+    """Convert the contents of a file with this name to compact Markdown.
+
+    Returns (markdown, kind, the text before conversion). That last one is for the
+    scanner and the token estimate: for a .docx it's the XML inside, because the
+    zip's compressed bytes are noise to both. Raises ValueError for formats out of
+    scope, with a message meant to be shown to the user."""
+    ext = os.path.splitext(name)[1].lower()
     if ext in NEEDS_HEAVY:
         raise ValueError(
             f"{ext} needs {NEEDS_HEAVY[ext]}, which Winnow keeps out of scope to "
             f"stay dependency-free. Convert it to text/HTML/DOCX first, or use a "
             f"dedicated extractor.")
-    kind = detect_kind(path)
+    kind = detect_kind(name)
     if kind == "docx":
-        return docx_to_markdown(path), "docx"
-    # newline="" keeps a CSV's line endings, so it comes back exactly as stored
-    with open(path, "r", encoding="utf-8", errors="replace",
-              newline="" if kind == "csv" else None) as f:
-        raw = f.read()
-    return convert_text(raw, kind), kind
+        xml = docx_xml(io.BytesIO(data))
+        return _docx_xml_to_markdown(xml), kind, xml.decode("utf-8", errors="replace")
+    raw = data.decode("utf-8", errors="replace")
+    # a CSV keeps its line endings, so it comes back exactly as stored
+    text = raw if kind == "csv" else raw.replace("\r\n", "\n").replace("\r", "\n")
+    return convert_text(text, kind), kind, raw
+
+
+def convert_file(path: str):
+    """Read a file and convert it to compact Markdown. Returns (markdown, kind)."""
+    with open(path, "rb") as f:
+        return convert_bytes(f.read(), path)[:2]

@@ -35,9 +35,9 @@ def main():
     if len(sys.argv) > 1:
         path = sys.argv[1]
         try:
-            md, kind = convert.convert_file(path)
-            source = convert.raw_text(path, kind)
-        except (FileNotFoundError, ValueError) as e:
+            with open(path, "rb") as f:
+                md, kind, source = convert.convert_bytes(f.read(), path)
+        except (OSError, ValueError) as e:
             print("error:", e)
             return
     else:
