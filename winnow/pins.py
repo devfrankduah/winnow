@@ -318,7 +318,7 @@ def main(argv=None) -> int:
         print("error: the listing is nested too deeply", file=sys.stderr)
         return 2
     except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
-        print("error: " + shown.visible(str(e)), file=sys.stderr)
+        print("\n".join(shown.wrapped("error: " + shown.visible(str(e)))), file=sys.stderr)
         return 2
     print(report(result))
     return 1 if result["needs_approval"] else 0

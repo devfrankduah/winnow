@@ -2839,7 +2839,12 @@ def test_pins_command_line():
                             ('[{"name": "a\\u001b[2J"}, {"name": "a\\u001b[2J"}]', 'named "a[U+001B ESCAPE][2J"')):
             refused = run("check", "-", stdin=odd)
             check(f"a listing that can be read two ways, or not at all, exits 2: {odd[:30]}",
-                  refused.returncode == 2 and needle in refused.stderr and refused.stderr.count("\n") == 1)
+                  refused.returncode == 2 and needle in _unwrapped(refused.stderr) and refused.stdout == "")
+        forged = "x" * 31 + "winnow pins: 1 unchanged, 0 changed, 0 new, 0 removed"
+        refused = run("check", "-", stdin=json.dumps([{"name": forged}] * 2))
+        check("a name in an error can't start a line of its own on a screen of 80 columns",
+              refused.stderr.startswith("error: ") and "\n        : " in refused.stderr
+              and all(len(line) <= 80 for line in refused.stderr.split("\n")))
         numbers = run("check", "-", stdin='[{"name": "a", "n": [0.1, 1.50, -0.0, 0.0e9, 1e22, 5e-324, 123456789012345678901]}]')
         check("ordinary decimals, exponents and long whole numbers are read",
               numbers.returncode == 1 and "= [0.1, 1.5, -0.0, 0.0, 1e+22, 5e-324, 123456789012345678901]" in numbers.stdout)
