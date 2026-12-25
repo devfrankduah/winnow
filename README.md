@@ -298,7 +298,7 @@ part that needs something installed (`pip install --group dev`, then `pytest`):
 - `pyproject.toml`: the package metadata (no dependencies, and what the tests use).
   `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15, this README's
   commands, and [zizmor](https://github.com/zizmorcore/zizmor) on the workflow
-  itself.
+  itself. `SECURITY.md`: how to report a problem, and what counts as one.
   `LICENSE`: MIT.
 
 ## Limitations
