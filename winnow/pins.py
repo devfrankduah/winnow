@@ -14,7 +14,7 @@ server's tools/list result:
 
 tools.json is a saved tools/list response, its result, or the bare tools
 array ("-" reads it from stdin). A server that pages its listing needs its
-pages joined into one array first; a page with a nextCursor gets a warning.
+pages joined into one array first, and a page with a nextCursor is refused.
 check shows what changed, where a screen would show less than is there (see
 shown.py) and a scan of the new version, and exits 1 when any tool needs
 approval: one whose definition changed, one that is new, or one whose name
@@ -82,6 +82,9 @@ def tools_from(listing) -> list:
             raise ValueError("the listing has both tools and a result, and a client could read either")
         listing = listing["result"]
     if isinstance(listing, dict):
+        if listing.get("nextCursor") is not None:
+            raise ValueError("the listing is one page of several, as it has a nextCursor: join the "
+                             "tools of every page into one array first")
         listing = listing.get("tools")
     if not isinstance(listing, list) or not all(
             isinstance(t, dict) and isinstance(t.get("name"), str) for t in listing):
@@ -242,13 +245,6 @@ def _no_duplicates(pairs):
     return dict(pairs)
 
 
-def _next_cursor(listing):
-    """A paged tools/list's nextCursor, or None."""
-    if isinstance(listing, dict) and isinstance(listing.get("result"), dict):
-        listing = listing["result"]
-    return listing.get("nextCursor") if isinstance(listing, dict) else None
-
-
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m winnow.pins", allow_abbrev=False,
@@ -271,9 +267,6 @@ def main(argv=None) -> int:
             with open(opts.listing, encoding="utf-8") as f:
                 listing = json.load(f, object_pairs_hook=_no_duplicates)
         tools = tools_from(listing)
-        if _next_cursor(listing):
-            print("warning: this listing is one page (it has a nextCursor); tools on "
-                  "other pages aren't pinned or checked", file=sys.stderr)
         pins = load_pins(opts.pins)
         if opts.command == "approve":
             if opts.names is not None and not opts.names:

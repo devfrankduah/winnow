@@ -42,6 +42,9 @@ In a long text you see what changed with 40 characters on each side, and a count
 rest. If the old and the new text would look the same, every character outside plain
 ASCII is spelled out, spaces included.
 
+A server can send its tools in pages. One page is refused, since a tool on another page
+would pass unseen: join the tools of all of them into one array first.
+
 `approve` prints the same thing for what it records. If you check a saved file and
 then approve what a server sends, you'd otherwise never see the second one.
 

@@ -2857,23 +2857,23 @@ def test_pins_name_a_field_that_changed_only_in_type():
           and [c["fields"] for c in pins.check([unset], approved)["changed"]] == [["description"]])
 
 
-def test_pins_command_line_warns_about_one_page_of_a_listing():
+def test_one_page_of_a_listing_is_refused():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    tools = [{"name": "lookup", "description": "Looks up a word."}]
+    page = {"tools": [{"name": "lookup", "description": "Looks up a word."}], "nextCursor": "p2"}
     with tempfile.TemporaryDirectory() as d:
-        pin_file = os.path.join(d, "pins")
+        pin_folder = os.path.join(d, "pins")
 
-        def stderr(listing):
+        def run(command, listing):
             return subprocess.run(
-                [sys.executable, "-m", "winnow.pins", "approve", "-", "--pins", pin_file],
-                input=json.dumps(listing), capture_output=True, text=True, cwd=root,
-                timeout=30).stderr
+                [sys.executable, "-m", "winnow.pins", command, "-", "--pins", pin_folder],
+                input=json.dumps(listing), capture_output=True, text=True, cwd=root, timeout=30)
 
-        response = {"jsonrpc": "2.0", "id": 1, "result": {"tools": tools, "nextCursor": "p2"}}
-        check("a page with a nextCursor, bare or in a response, warns that other pages "
-              "aren't covered; a whole listing doesn't",
-              "nextCursor" in stderr(response) and "nextCursor" in stderr(response["result"])
-              and stderr({"tools": tools}) == "" and stderr(tools) == "")
+        check("a listing that ends with a null cursor is whole",
+              run("approve", {**page, "nextCursor": None}).returncode == 0)
+        for listing in (page, {"jsonrpc": "2.0", "id": 1, "result": page}, {**page, "nextCursor": ""}):
+            refused = [run(command, listing) for command in ("check", "approve")]
+            check("a page is refused, since the tools on the others would pass unseen",
+                  all(r.returncode == 2 and r.stdout == "" and "nextCursor" in r.stderr for r in refused))
 
 
 _CORPUS_SHA256 = "dd24d11c6ed521213ae5a6532d35231dbed9d30636db7e7539c19e25d16a38a5"
