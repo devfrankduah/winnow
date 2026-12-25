@@ -68,6 +68,7 @@ class _HTMLToMarkdown(HTMLParser):
         self._link_empty = True
         self._pre = 0
         self._in_row = False      # a table row that already has a cell
+        self._rows_around = []    # the same, for each table around this one
 
     # helpers
     def _emit(self, s):
@@ -119,10 +120,12 @@ class _HTMLToMarkdown(HTMLParser):
             self.list_stack.append(tag)
             if tag == "ol":
                 self.ol_counter.append(0)
+        if tag == "table":
+            self._rows_around.append(self._in_row)
+            if tag in self._mark_ends:
+                self._mark_ends = ("/table",)   # a table in a cell: its first text goes on here
         if tag in ("table", "tr"):
             self._in_row = False
-            if tag == "table" and tag in self._mark_ends:
-                self._mark_ends = ()    # a table in a cell: the cell isn't empty
         if tag in self._BLOCK or tag in self._APART:
             self._boundary(tag)
         if tag in self._HEADINGS:
@@ -181,6 +184,12 @@ class _HTMLToMarkdown(HTMLParser):
                 self._write("\n```")
                 self._line_empty = False
             self._boundary(tag)
+            if tag == "tr":
+                self._in_row = False        # the next cell can come without a <tr>
+            if tag == "table":
+                self._in_row = self._rows_around.pop() if self._rows_around else False
+                if "/table" in self._mark_ends:
+                    self._mark_ends = ("table", "tr")   # it was empty, and so the cell still is
         if tag in ("strong", "b"):
             self._emit("**")
         elif tag in ("em", "i"):

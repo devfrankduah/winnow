@@ -167,6 +167,17 @@ def test_html_keeps_words_apart():
             # so is a row with a table in one of its cells
             ("<table><tr><td>Name</td><td><table><tr><td>x</td></tr></table></td></tr></table>",
              "| Name | | x\n"),
+            ("<table><tr><td>a</td><td><table></table></td></tr><tr><td>b</td></tr></table>",
+             "| a |\n | b\n"),
+            ("<table><tr><td><a href='/u'><table><tr><td><img src='/i'></table></a></td></tr></table>Para",
+             "|\nPara\n"),
+            ("<table><tr><td>Name</td><td><table><tr></tr><tr><td>x</td></tr></table></td></tr></table>",
+             "| Name | | x\n"),
+            ("<table><tr><td>a</td><td><table><tr></tr></table></td><td>c</td></tr><tr><td>b</td></tr></table>",
+             "| a | | c\n | b\n"),
+            ("<table><tr><td>a</td><td><a href='/u'><table><tr><td><img src='/i'></table></a>"
+             "<table><tr><td>x</td></tr></table></td></tr></table>", "| a | | x\n"),
+            ("<table><tr><td>a</td></tr><td>b</td></tr></table>", "| a\n | b\n"),
             ("<p>one<b>two</b></p>", "one**two**\n"),      # one word on the page too
             # an empty cell, item or heading still ends its line
             ("<table><tr><td>Name</td><td></td></tr><tr><td>Bob</td><td>3</td></tr></table>",

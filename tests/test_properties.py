@@ -213,6 +213,10 @@ def test_html_keeps_the_words_a_reader_sees_and_no_others(pieces):
     assert words == "".join(seen for _, seen in pieces).split()
 
 
+def _around(template, parts):
+    return template.format("".join(page for page, _ in parts)), [line for _, lines in parts for line in lines]
+
+
 # Well-formed pages, each with the lines a reader sees, as lists of words.
 WORD = st.integers(0, 99).map("w{}".format)
 IN_A_CELL = st.one_of(
@@ -220,13 +224,15 @@ IN_A_CELL = st.one_of(
     st.tuples(st.sampled_from(["<b>{}</b>", "<a href='/1'>{}</a>", "<a name='x'>{}</a>", " {} "]), WORD)
     .map(lambda pair: (pair[0].format(pair[1]), [[pair[1]]])),
     st.sampled_from(["", " ", "<img src='/2'>"]).map(lambda nothing: (nothing, [])))
-IN_A_ROW = IN_A_CELL | IN_A_CELL.map(
-    lambda cell: (f"<table><tr><td>{cell[0]}</td></tr></table>", cell[1]))
+IN_A_ROW = IN_A_CELL | st.tuples(st.sampled_from([
+    "<table><tr><td>{}</td></tr></table>", "<table><tr></tr><tr><td>{}</td></tr></table>",
+    "<table><tr><td>{}</td></tr></table><table></table>", "<table></table><table><tr><td>{}</td></tr></table>",
+    "<a href='/1'><table><tr><td><img src='/2'></td></tr></table></a><table><tr><td>{}</td></tr></table>",
+    "<table><tr><td><table><tr></tr></table>{}</td></tr></table>"]), IN_A_CELL
+    ).map(lambda pair: _around(pair[0], [pair[1]])) | st.sampled_from(
+    ["<table></table>", "<table><tr></tr></table>",
+     "<a href='/1'><table><tr><td><img src='/2'></td></tr></table></a>"]).map(lambda nothing: (nothing, []))
 INLINE = IN_A_CELL | st.tuples(WORD, WORD).map(lambda two: ("<br>".join(two), [[two[0]], [two[1]]]))
-
-
-def _around(template, parts):
-    return template.format("".join(page for page, _ in parts)), [line for _, lines in parts for line in lines]
 
 
 def _table(rows):
