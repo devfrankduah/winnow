@@ -122,6 +122,8 @@ def test_every_line_gets_the_answer_json_rpc_asks_for(lines):
 # --------------------------------------------------------------------------
 
 @given(TEXT, st.sampled_from(["html", "csv", "json", "text"]))
+@example("&#" + "9" * 5000 + ";", "html")
+@example("<![foo[", "html")
 def test_any_text_converts_and_scans(text, kind):
     markdown = convert.convert_text(text, kind)
     assert len(markdown) <= 4 * len(text) + 20

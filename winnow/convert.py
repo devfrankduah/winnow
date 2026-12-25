@@ -201,6 +201,11 @@ class _HTMLToMarkdown(HTMLParser):
             text = text.replace(text.strip(), f"[{text.strip()}]({href})", 1)
         self._emit(text)
 
+    def parse_marked_section(self, i, report=1):
+        # Python 3.12.4 raises an error for <![ and an unknown word. HTML calls it a
+        # comment, and so do newer versions.
+        return self.parse_bogus_comment(i, report)
+
     def close(self):
         super().close()             # text after a last "&" waits for this
         self._end_link()
@@ -214,7 +219,9 @@ class _HTMLToMarkdown(HTMLParser):
 
 def html_to_markdown(html: str) -> str:
     p = _HTMLToMarkdown()
-    p.feed(html)
+    # Python refuses to read a number of over 4,300 digits, and one refused
+    # character reference would lose the page. Both mean "no such character".
+    p.feed(re.sub(r"(?<=&#)\d{4000,}", "9999999", html))
     p.close()
     return _tidy("".join(p.out))
 

@@ -145,8 +145,11 @@ def test_html_keeps_the_text_of_real_pages():
             ("<p>see <a href='/u'>the link", "see [the link](/u)\n"),
             ("<a href='/u'>one <a href='/v'>two</a>", "[one](/u) [two](/v)\n"),
             ("<a name='top'>one <b>two</b></a> three", "one **two** three\n"),
-            ("<a href>one</a>", "one\n")):
-        check(f"{page} keeps all of its text", convert.html_to_markdown(page) == expected)
+            ("<a href>one</a>", "one\n"),
+            ("<p>one</p><p>&#" + "9" * 5000 + ";</p>", "one\n\n\ufffd\n"),
+            ("<p>one</p><![foo[ two ]]><p>three</p>", "one\n\nthree\n"),
+            ("<!--[if IE]>one<![endif]--><p>two</p><![if !IE]>three<![endif]>", "two\n\nthree\n")):
+        check(f"{page[:60]} keeps all of its text", convert.html_to_markdown(page) == expected)
 
 
 def test_html_keeps_words_apart():
