@@ -241,7 +241,7 @@ Every claim above has a test in `tests/test_winnow.py`:
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
-| Malformed listings, duplicate names, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| Malformed listings, a name or a key that's there twice, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | A definition whose report would be thousands of times its size is refused | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |

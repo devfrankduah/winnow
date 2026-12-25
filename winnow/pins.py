@@ -230,6 +230,15 @@ def _concerns(entry):
                     for line in scan.format_report(entry["scan"]).split("\n")]
 
 
+def _no_duplicates(pairs):
+    """A JSON object, refused if it gives a key twice: programs differ on which one
+    counts, so the client could read a definition other than the one approved."""
+    twice = [key for key, n in collections.Counter(key for key, _ in pairs).items() if n > 1]
+    if twice:
+        raise ValueError("an object in the listing has two values for " + ", ".join(twice))
+    return dict(pairs)
+
+
 def _next_cursor(listing):
     """A paged tools/list's nextCursor, or None."""
     if isinstance(listing, dict) and isinstance(listing.get("result"), dict):
@@ -254,10 +263,10 @@ def main(argv=None) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
         if opts.listing == "-":
-            listing = json.load(sys.stdin)
+            listing = json.load(sys.stdin, object_pairs_hook=_no_duplicates)
         else:
             with open(opts.listing, encoding="utf-8") as f:
-                listing = json.load(f)
+                listing = json.load(f, object_pairs_hook=_no_duplicates)
         tools = tools_from(listing)
         if _next_cursor(listing):
             print("warning: this listing is one page (it has a nextCursor); tools on "
@@ -274,6 +283,9 @@ def main(argv=None) -> int:
             print(f"approved {len(approved['tools'])} tool(s) in {opts.pins}")
             return 0
         result = check(tools, pins)
+    except RecursionError:
+        print("error: the listing is nested too deeply", file=sys.stderr)
+        return 2
     except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
         print("error: " + shown.visible(str(e)), file=sys.stderr)
         return 2

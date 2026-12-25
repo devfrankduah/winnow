@@ -2777,6 +2777,14 @@ def test_pins_command_line():
               and again.stdout.endswith(f"approved 1 tool(s) in {pin_file}\n"))
         check("approving the one tool again makes check pass",
               run("check", listing).returncode == 0)
+        for odd, needle in (('[{"name": "a", "description": "x", "description": "y"}]', "two values for description"),
+                            ('[{"name": "a", "inputSchema": {"b": 1, "b": 1}}]', "two values for b"),
+                            ("[" * 200_000, "error: "), ('[{"name": "a", "n": NaN}]', "not JSON"),
+                            ('[{"name": "a", "n": 1e999}]', "not JSON"),
+                            ('[{"name": "a\\u001b[2J"}, {"name": "a\\u001b[2J"}]', "named a[U+001B ESCAPE][2J")):
+            refused = run("check", "-", stdin=odd)
+            check(f"a listing that can be read two ways, or not at all, exits 2: {odd[:30]}",
+                  refused.returncode == 2 and needle in refused.stderr and refused.stderr.count("\n") == 1)
         with open(listing, "w", encoding="utf-8") as f:
             f.write("not json")
         broken = run("check", listing)
