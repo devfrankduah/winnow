@@ -41,7 +41,9 @@ class _HTMLToMarkdown(HTMLParser):
     it handles the tags that carry meaning and drops the rest, which is exactly
     what we want for token reduction."""
 
-    _SKIP = {"script", "style", "head", "meta", "link", "noscript"}
+    # The elements of a page's head that hold text. Not <head> itself, whose
+    # closing tag is optional, nor <meta> and <link>, which never have one.
+    _SKIP = {"script", "style", "title", "noscript"}
     _BLOCK = {"p", "div", "section", "article", "header", "footer", "br",
               "tr", "table", "ul", "ol"}
 
@@ -102,8 +104,8 @@ class _HTMLToMarkdown(HTMLParser):
             else:
                 self.out.append(f"\n{indent}- ")
         elif tag == "a":
-            self._href = a.get("href", "")
-            self._link_text = []
+            self._end_link()        # a link can't hold another, so this ends it
+            self._href = a.get("href") or ""
         elif tag in ("tr",):
             self.out.append("\n")
         elif tag in ("td", "th"):
@@ -131,13 +133,19 @@ class _HTMLToMarkdown(HTMLParser):
                     self.ol_counter.pop()
             self.out.append("\n")
         elif tag == "a":
-            text = "".join(self._link_text).strip()
-            href = self._href or ""
-            self._href = None
-            if href and text:
-                self.out.append(f"[{text}]({href})")
-            else:
-                self.out.append(text)
+            self._end_link()
+
+    def _end_link(self):
+        """Write out the link that's open, if one is."""
+        text, href = "".join(self._link_text), self._href
+        self._link_text, self._href = [], None
+        if href and text.strip():
+            text = f"[{text.strip()}]({href})"
+        self.out.append(text)
+
+    def close(self):
+        super().close()             # text after a last "&" waits for this
+        self._end_link()
 
     def handle_data(self, data):
         if self.skip_depth:
@@ -152,6 +160,7 @@ class _HTMLToMarkdown(HTMLParser):
 def html_to_markdown(html: str) -> str:
     p = _HTMLToMarkdown()
     p.feed(html)
+    p.close()
     return _tidy("".join(p.out))
 
 

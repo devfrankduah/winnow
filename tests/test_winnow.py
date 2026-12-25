@@ -129,6 +129,24 @@ def test_html_to_markdown_strips_bloat_and_keeps_content():
     check("HTML -> Markdown keeps content, drops script/style", ok)
 
 
+def test_html_keeps_the_text_of_real_pages():
+    # <meta> and <link> have no closing tag. Waiting for one skipped the whole
+    # page, so nearly every page on the web came out empty.
+    for head in ('<head><meta charset="utf-8"><title>T</title></head>',
+                 '<head><link rel="stylesheet" href="a.css"></head>',
+                 '<meta charset="utf-8"><title>T</title>',
+                 '<head><title>T</title>'):         # closing a <head> is optional
+        page = f"<!DOCTYPE html><html>{head}<body><p>Hello</p></body></html>"
+        check(f"the page after {head} is kept", convert.html_to_markdown(page) == "Hello\n")
+    for page, expected in (
+            ("<p>We work at AT&T", "We work at AT&T\n"),
+            ("<p>see <a href='/u'>the link", "see [the link](/u)\n"),
+            ("<a href='/u'>one <a href='/v'>two</a>", "[one](/u)[two](/v)\n"),
+            ("<a name='top'>one <b>two</b></a> three", "one **two** three\n"),
+            ("<a href>one</a>", "one\n")):
+        check(f"{page} keeps all of its text", convert.html_to_markdown(page) == expected)
+
+
 def test_html_conversion_saves_tokens():
     html = "<div class='a'><div class='b'><p>" + ("word " * 40) + "</p></div></div>"
     md = convert.html_to_markdown(html)
