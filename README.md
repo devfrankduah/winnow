@@ -22,6 +22,9 @@ that does two things before a document reaches a chat model:
    ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
+**If you set winnow up before 2026-12-25**, your client's config and any pins you saved
+need a change: see [Updating from an older copy](#updating-from-an-older-copy).
+
 If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
 from scratch using this server as the example.
 
@@ -101,6 +104,17 @@ Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
 2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how.
 I've tested it with Claude Code and the Python SDK. I haven't tested it in Claude
 Desktop, or with any client on Windows.
+
+### Updating from an older copy
+
+- **`--root` is new, and without it winnow reads no files.** Add `"--root"` and the
+  folder your documents are in to `args` in your client's config, as above, and
+  restart the client. Until you do, `compact_document` answers that reading files is
+  off. Pasted text works as before.
+- **`--pins` names a folder now, and used to name one file.** The old file can't be
+  read, and `winnow.pins` says so. Approve your tools again into a new folder, and read
+  each definition as you do: a change made since you last approved it won't be pointed
+  out.
 
 ## The tools
 
@@ -270,7 +284,7 @@ example.
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | `check --sarif` writes an alert for each tool that needs approval, on the tool's line, and a new one if the tool changes again | `test_pins_write_sarif_for_code_scanning` |
 | The GitHub Action passes on what was approved and fails on a change. Files in the checked-out repository can't stand in for its code, and GitHub ignores commands in a tool's text | `test_the_github_action_checks_the_listing_and_nothing_else_talks` |
-| A listing that isn't a list of tools with names, one with a key like `Tools`, a name or a key that's there twice, a number with more digits than Python keeps, hand-edited pin files and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| A listing that isn't a list of tools with names, one with a key like `Tools`, a name or a key that's there twice, a number with more digits than Python keeps, hand-edited pin files, a file of pins from an older copy and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
