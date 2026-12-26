@@ -3823,6 +3823,21 @@ def test_the_package_the_hook_and_the_registry_file_agree():
     check("the registry takes a description of at most 100 characters", len(server["description"]) <= 100)
 
 
+def test_the_readmes_links_work_on_pypi():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+        readme = re.sub(r"^```.*?^```", "", f.read(), flags=re.M | re.S)
+    links = re.findall(r"\]\(([^)\s]+)\)", readme)
+    check("each is a whole address or a place on the page", len(links) > 20 and all(
+        link.startswith(("https://", "#")) for link in links))
+    files = [re.split("[?#]", m[1])[0] for link in links if (m := re.match(
+        "https://(?:github.com/devfrankduah/winnow/blob|raw.githubusercontent.com/devfrankduah/winnow)/main/(.+)", link))]
+    check("and the files of this repository that they name are in it",
+          len(files) > 10 and all(os.path.isfile(os.path.join(root, *name.split("/"))) for name in files))
+    headings = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in re.findall(r"^#+ (.+)$", readme, re.M)}
+    check("and so are the headings", {link[1:] for link in links if link[0] == "#"} <= headings)
+
+
 def test_pins_command_line_reads_and_prints_utf8():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}

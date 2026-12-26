@@ -19,13 +19,13 @@ that does two things with a document when a chat model calls it:
    the text it returns. The model reads both, so a warning doesn't block
    anything. It knows those tricks and little else: of 485 poisoned tools other
    people wrote, mostly in plain sentences, it caught 15
-   ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
+   ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
 **If you set winnow up on or before 2026-12-25**, your client's config and any pins you
 saved may need a change: see [Updating from an older copy](#updating-from-an-older-copy).
 
-If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
+If MCP is new to you, [docs/concepts/mcp.md](https://github.com/devfrankduah/winnow/blob/main/docs/concepts/mcp.md) explains it
 from scratch using this server as the example.
 
 ## How it works
@@ -108,7 +108,7 @@ environment from the last step. On Windows that's
 `C:\\Users\\you\\winnow`: JSON needs every backslash doubled. The paths are
 absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
-2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how.
+2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](https://github.com/devfrankduah/winnow/blob/main/docs/compat.md) says how.
 I've tested it with Claude Code and the Python SDK. I haven't tested it in Claude
 Desktop, or with any client on Windows.
 
@@ -141,8 +141,8 @@ an instruction in a parameter's description and name, a description that
 gives orders about another tool (shadowing), and one that changes after the
 first `tools/list` (a rug pull). You can check that a scanner for MCP servers
 catches them. The only payload is a canary string. It's off by default;
-[docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
-doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
+[docs/test-fixture.md](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md) covers what it serves and what it
+doesn't. [docs/scanner-rates.md](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions, next to the scanner at commit 4544c1f
 on the same items: it catches every one hidden with invisible characters,
 all 40 with lookalike letters (none before), and 21 of the 40 in plain text
@@ -152,12 +152,12 @@ flags 3 (none before), each for a Greek letter in a Latin word, like "μs"
 written with a Greek mu.
 
 Those attacks were written by the scanner's author, which flatters it.
-[docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
+[docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
 1,267 real ones (0.5%). A later version that also finds phrases with formatting
 inside them got the same result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
-flagged 12. [docs/scoreboard.md](docs/scoreboard.md) runs winnow and 13 other
+flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
 On another published set, the later version caught 28 of 118 poisoned tools (23.7%), 19
 of them with hidden or disguised text, and flagged 3 of 134 harmless ones.
@@ -169,7 +169,7 @@ called a rug pull. `winnow.pins` keeps each definition you approve, with its sha
 a file of its own. Save the server's listing again later, and `check` compares the two.
 
 ![A terminal: winnow shows a server's tool, someone approves it, and later winnow shows the
-line of its description that changed](docs/change-demo.svg)
+line of its description that changed](https://raw.githubusercontent.com/devfrankduah/winnow/main/docs/change-demo.svg)
 
 That's `python -m winnow.change_demo`, which runs these commands on a small server of its
 own in a temporary folder. It gets the listing with `winnow.live`,
@@ -222,7 +222,7 @@ tool's name looks like an approved one's. In a set of 1,350 changes made for thi
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
 the same on both sides, if the JSON has the characters themselves and not their
 `\u` codes. winnow's diff doesn't.
-[docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
+[docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md) has the numbers and what it can't do, and how to
 run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
 
@@ -292,7 +292,7 @@ file one row, so a file with one in its first 200 rows isn't cut.
 On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
 and 0.44 ms at the 95th percentile. winnow starts in 36 ms and used 35 MB of
 memory at most over 7,602 calls. That was the last of four runs, and the slowest
-took up to 80% longer. [docs/performance.md](docs/performance.md) has the rest, and
+took up to 80% longer. [docs/performance.md](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md) has the rest, and
 how to measure it on your own computer.
 
 ## What the tests check
@@ -491,7 +491,7 @@ or newer, then `pytest`):
 - **The scanner misses most attacks written in plain language.** It catches the
   known phrasings and the mechanical hiding tricks, and an attack that uses
   neither gets past it: 470 of 485 did
-  ([measured](docs/evaluation.md)). It will sometimes fire on innocent text (an
+  ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). It will sometimes fire on innocent text (an
   essay about prompt injection trips it). Treat a hit as a reason to look
   closely, and a clean scan as no evidence either way. It flags Unicode tag
   characters, which can carry invisible text, everywhere except in the
@@ -501,7 +501,7 @@ or newer, then `pytest`):
   disguised text spells a known phrase, so a word swapped whole into another
   script gets past it, and a Greek letter written against Latin ones, as in
   "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
-  zero-width check ([measured](docs/scanner-rates.md)).
+  zero-width check ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md)).
 - **It can read everything in the folder you give it.** The model picks the path,
   so point `--root` at a folder of documents and not at your home folder, where
   it could read a hidden file with a password in it. `..`, absolute paths and
@@ -515,7 +515,7 @@ or newer, then `pytest`):
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
   size limits apply. The slowest 10 MB inputs we found took 14 to 18 seconds
-  and about 600 MB of memory ([measured](docs/performance.md)).
+  and about 600 MB of memory ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md)).
 - **It can't filter uploads, or anything else in a chat.** An MCP server only runs when
   the model calls it, so it can't sit on a chat app's upload button, and it doesn't see
   what your other tools send the model.
@@ -538,6 +538,6 @@ without dependencies and with a security scan added.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The four Unicode data files in `winnow/data` are
+MIT. See [LICENSE](https://github.com/devfrankduah/winnow/blob/main/LICENSE). The four Unicode data files in `winnow/data` are
 Unicode's, under the Unicode License v3; see
-[winnow/data/UNICODE-LICENSE.txt](winnow/data/UNICODE-LICENSE.txt).
+[winnow/data/UNICODE-LICENSE.txt](https://github.com/devfrankduah/winnow/blob/main/winnow/data/UNICODE-LICENSE.txt).
