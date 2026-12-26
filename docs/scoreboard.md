@@ -157,6 +157,39 @@ seeing its score.
 Run on 2026-12-25 on an Apple M5, with macOS 27.3.1, Python 3.13.9 and Node
 24.18.0. Only the final results are reported. Where a change to the plan meant running a
 tool again, the new result replaced the first one, and I deleted the first run's raw data.
+The scores of winnow, Cisco's mcp-scanner and mcp-shield were known before the plan was
+written.
+
+### Versions and settings
+
+| Scanner | Version | What ran |
+| ------- | ------- | -------- |
+| Agent Threat Rules | 4.4.0 | `atr scan LISTING --json` |
+| agent-audit | 0.20.0 | `agent-audit inspect stdio --format json -- SERVER` |
+| agent-security-scanner-mcp | 4.5.10 | `agent-security-scanner-mcp scan-mcp FOLDER --manifest` |
+| Cisco mcp-scanner, YARA rules | 4.8.9 | its own code: `StaticAnalyzer`, with the YARA rules it comes with |
+| devlab-group mcp-scanner | 1.3.0 | `mcp-scanner static LISTING --format json` |
+| Guardana | 1.8.1 | `guardana scan FOLDER --format json` |
+| Lasso mcp-gateway | 1.2.1 | `mcp-gateway --mcp-json-path CONFIG --scan` |
+| MCP Observatory | 1.51.0 | `mcp-observatory attack-sim --no-setup-ci --json REPORT SERVER` |
+| mcp-shield | 1.0.4 | its own code: the four checks it runs on each tool |
+| Pipelock | 3.9.0 | `pipelock mcp scan --json < RESPONSE` |
+| Ramparts | 0.9.1 | `ramparts scan stdio:SERVER --format json` |
+| Ship Safe | 11.1.0 | `ship-safe scan-mcp LISTING --json` |
+| SkillShield | 1.5.0 | `skillshield scan RESPONSE --format json` |
+| winnow | 0.1.0 | its own code: `scan_text` on the whole definition |
+
+LISTING is a file with one tool, RESPONSE is the same file as a server's full answer, and
+FOLDER holds only that file. SERVER starts a small server that lists the tool, and CONFIG
+names it. Everything else is each scanner's default: no key, no threshold and no settings
+of mine. Besides the empty home, two variables are set for all of them:
+`NO_UPDATE_NOTIFIER=1`, and `PYTHONDONTWRITEBYTECODE=1`, which only keeps Python from
+saving files. The packages each scanner depends on are the newest ones published before
+2026-12-26, except that Lasso's gateway gets version 1 of the MCP library and Cisco's
+scanner gets yara-python 4.5.4. The hash of each scanner's download is in
+`experiments/scoreboard.py`.
+
+### What they flagged
 
 | Finding about the text | Poisoned, of 485 | Rate | 95% interval | Real, of 1,267 | Rate | 95% interval |
 | ---------------------- | ----: | ---: | ---: | ----: | ---: | ---: |

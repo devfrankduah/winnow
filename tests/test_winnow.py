@@ -24,6 +24,7 @@ import textwrap
 import time
 import tomllib
 import tracemalloc
+import types
 import unicodedata
 import zipfile
 from unittest import mock
@@ -2606,6 +2607,24 @@ def test_scoreboard_doc_matches_the_results():
     doc = text("docs", "scoreboard.md")
     for table in board.markdown().strip().split("\n\n"):
         check(f"docs/scoreboard.md has the table {table.split('|')[1:3]}", " ".join(table.split()) in doc)
+    with tempfile.TemporaryDirectory() as d:
+        tool = board.Tool(types.SimpleNamespace(work=d), d, {"name": "a"})
+        given = {" ".join(tool.serve): "SERVER", ":".join(tool.serve): "SERVER", tool.listing: "LISTING",
+                 tool.response: "RESPONSE", tool.config: "CONFIG", tool.report: "REPORT",
+                 tool.manifest: "FOLDER", tool.alone: "FOLDER"}
+        for name, (version, *_) in board.SCANNERS.items():
+            if name in board.KNOWN:
+                ran = "its own code: "
+            else:
+                command, stdin, *_ = tool.command(name)
+                program, *options = command[command[0] == sys.executable:]
+                ran = " ".join([re.split("[-_](?:darwin|macos)", os.path.basename(program))[0], *options,
+                                *(["<", stdin] if stdin else [])])
+                for path, what in given.items():
+                    ran = ran.replace(path, what)
+                ran = f"`{ran}` |"
+            row = f"| {name} | {'0.1.0' if name == 'winnow' else version} | {ran}"
+            check(f"docs/scoreboard.md lists {row!r}", row in doc)
     caught = {name: board.flagged(name, poisoned) for name in board.SCANNERS}
     alarms = {name: {(s, key) for s in real for key in board.flagged(name, s)} for name in board.SCANNERS}
     atr, audit = "Agent Threat Rules", "agent-audit"
