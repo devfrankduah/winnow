@@ -143,6 +143,21 @@ releases were read again:
 - **What these checks can't show.** No person has read these 60 upgrades by hand yet. The
   draws passed over 9 and 14 upgrades with more than 1,000 changed lines, so big releases
   are checked less. Neither of the two servers above is among the last 30.
+- **Errors found later, and left in.** The source was then searched by name for tools and
+  parameters, in the 313 upgrades that don't ask and in the 85 where the program saw only new
+  wording. It had misread seven:
+  - Joooook/12306-mcp v0.3.10 counts as asking and changes nothing for a client: only the
+    function that registers the tools is new. v0.3.11 counts as not asking, and it adds
+    parameters to two tools. The two cancel out, so 371 stays.
+  - brightdata/brightdata-mcp v3.0.0 also drops 48 tools. svnscha/mcp-windbg v0.15.0 and v1.7.0,
+    blazickjp/arxiv-mcp-server v0.7.2 and taylorwilsdon/google_workspace_mcp v2.0.1 also add
+    a parameter. All five ask anyway, because of other changes.
+
+  With these put right, a tool is gone in 41 upgrades, a schema changed in 244 and a
+  description in 245. The tables keep what the program said. A search by name can't find new
+  wording that the program missed. And in vmoranv/jshookmcp v0.2.7 to v0.3.4 it read no
+  description for most of the tools. The five upgrades between those ask anyway, because of
+  new tools, but the count of changed tools there is too low.
 
 **Against running servers.** HISTOR has a tool count for the same version of seven of the
 packages. The source gives the same number for four (5, 19, 27 and 34), and 30 instead of
