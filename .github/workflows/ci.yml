@@ -70,6 +70,7 @@ jobs:
 
   readme-windows:
     # The same commands with the README's changes for Windows, in Command Prompt.
+    # One of them runs all the tests, so this is also where Windows is tested.
     runs-on: windows-latest
     timeout-minutes: 15
     steps:

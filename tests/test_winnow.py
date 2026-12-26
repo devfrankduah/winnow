@@ -4479,9 +4479,41 @@ def test_live_finds_every_process_that_a_server_started():
           {pid for pid, number in sent if number == signal.SIGKILL} == set(table) and len(table) < 9)
 
 
+# Windows sends Ctrl-C to every program that uses a console, so this runs in one of its own.
+_PRESS_CTRL_C = """
+import ctypes, os, signal, subprocess, sys, time
+started, processes, times, *command = sys.argv[1:]
+ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)       # it can be switched off by what started this
+winnow = subprocess.Popen(command)
+signal.signal(signal.SIGINT, signal.SIG_IGN)
+while not os.path.exists(started) or len(open(started).readlines()) < int(processes):
+    time.sleep(0.02)
+for _ in range(int(times)):
+    os.kill(0, signal.CTRL_C_EVENT)
+    time.sleep(0.1)
+sys.exit(winnow.wait(20))
+"""
+
+
+def _ctrl_c_on_windows():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as d:
+        def run(how, processes, times):
+            started = os.path.join(d, how)
+            done = subprocess.run([sys.executable, "-c", _PRESS_CTRL_C, started, str(processes), str(times),
+                                   sys.executable, "-m", "winnow.live", "--pins", d, "--yes", "--",
+                                   sys.executable, _FIXTURE_SERVER, how, started],
+                                  cwd=root, timeout=60, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            with open(started, encoding="utf-8") as f:
+                return done.returncode, _all_end([int(line) for line in f])
+        for (how, _, times), (code, gone) in _at_once(run, ("hangs", 1, 1), ("leaves", 2, 1), ("stay", 1, 3)):
+            check(f"Ctrl-C, {times} times: {how} is stopped, and then winnow ends with {code}",
+                  gone and code == 128 + signal.SIGINT)
+
+
 def test_live_stops_the_server_when_winnow_is_told_to_end():
     if sys.platform == "win32":
-        print("skip  winnow.live: Windows has no way to tell it to end")
+        _ctrl_c_on_windows()
         return
     from winnow import live
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
