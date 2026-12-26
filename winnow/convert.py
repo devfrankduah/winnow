@@ -36,6 +36,14 @@ from xml.etree import ElementTree as ET
 # HTML -> Markdown
 # --------------------------------------------------------------------------
 
+# The start of a tag, and one attribute of it, each with the spaces and slashes after it.
+# A ">" in a quoted value doesn't end a tag. This is how current versions of Python read one.
+_TAG = re.compile(r"(</?[a-zA-Z][^\t\n\r\f />]*)([\t\n\r\f /]*)")
+_ATTRIBUTE = re.compile(r"""((?<=['"\t\n\r\f /])[^\t\n\r\f />][^\t\n\r\f /=>]*)
+    (?:[\t\n\r\f ]*=[\t\n\r\f ]*('[^']*'|"[^"]*"|(?!['"])[^>\t\n\r\f ]*))?
+    ([\t\n\r\f /]*)""", re.VERBOSE)
+
+
 class _HTMLToMarkdown(HTMLParser):
     """A small, forgiving HTML->Markdown converter. Not a full spec engine:
     it handles the tags that carry meaning and drops the rest, which is exactly
@@ -213,6 +221,37 @@ class _HTMLToMarkdown(HTMLParser):
         if text.strip():
             text = text.replace(text.strip(), f"[{text.strip()}]({href})", 1)
         self._emit(text)
+
+    # Python matches a whole tag at once and remembers each attribute it passed, and each
+    # slash between two, in over 300 bytes: a 10 MB tag took 1.7 GB. So a tag is read here,
+    # one attribute at a time, and Python gets it with only what's used: its name and link.
+    def parse_starttag(self, i):
+        return self._parse_tag(i, super().parse_starttag)
+
+    def parse_endtag(self, i):
+        return self._parse_tag(i, super().parse_endtag)
+
+    def _parse_tag(self, i, parse):
+        page = self.rawdata
+        part = _TAG.match(page, i)
+        if part is None or not part[2] and page.startswith(">", part.end()):
+            return parse(i)             # it has no attributes, or isn't a tag
+        tag, link = part[1].replace("\0", "\ufffd"), ""
+        while attribute := _ATTRIBUTE.match(page, part.end()):
+            part = attribute
+            if part[1].lower() == "href":
+                link = part[2] or ""
+        end = part.end()
+        if not page.startswith(">", end):
+            return len(page)            # it never ends, so the rest of the page is in it
+        if link:
+            tag += " href=" + link      # still in its quotes, if it had any
+        self.rawdata = tag + (" />" if part[part.lastindex].endswith("/") else ">")
+        try:
+            parse(0)
+        finally:
+            self.rawdata = page
+        return end + 1
 
     def parse_marked_section(self, i, report=1):
         # Python 3.12.4 raises an error for <![ and an unknown word. HTML calls it a

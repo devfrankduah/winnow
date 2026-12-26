@@ -2180,6 +2180,46 @@ def test_the_server_starts_with_a_time_limit():
           ('"True"' in proc.stdout) or not hasattr(signal, "SIGALRM"))
 
 
+def test_a_page_of_one_huge_tag_needs_little_memory():
+    # Python's parser kept over 300 bytes for each attribute: up to 1.7 GB for one page.
+    if sys.platform == "win32":
+        print("skip  peak memory: Windows has no resource module to ask")
+        return
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    script = """
+import resource, sys
+from winnow import convert
+for head, piece, tail in (("", "<a b ", ""), ("<a ", "b ", ">x"), ("<a ", "b='>' ", ">x"), ("<a ", "/", ">x"),
+                          ("<a b=", "c////", ">x"), ("<a ", "hrefs=b ", ">x"), ("<p href='", '"', "'>x"), ("</a ", "b ", ">x"), ("", "</a b ", ""),
+                          ("", "<a " + "b " * 5_000 + ">", "")):
+    page = head + piece * (9_999_000 // len(piece)) + tail
+    assert convert.html_to_markdown(page).strip() == tail[-1:]
+peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+if sys.platform == "linux":         # there it starts at what the parent process used
+    peak = int(open("/proc/self/status").read().split("VmHWM:")[1].split()[0]) * 1024
+print(peak // 1_000_000)
+"""
+    proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, cwd=root,
+                          timeout=120)
+    check("10 MB pages of long tags and of tags that never end need under 100 MB",
+          proc.returncode == 0 and int(proc.stdout) < 100)
+
+
+def test_a_very_long_tag_reads_like_a_short_one():
+    long = " x='>'" * 20_000
+    for link in f"<a href='/1'{long}>", f"<a{long} href='/1'{long}>", f"<a{long} href='/0' href=/1>":
+        check("a link keeps its address", convert.html_to_markdown(f"<p>a {link}b</a> c") == "a [b](/1) c\n")
+    check("a script still hides its code", convert.html_to_markdown(f"a<script{long} b=c////>b</script>c") == "ac\n")
+    check("a long end tag closes a script if a short one with an attribute does",
+          convert.html_to_markdown(f"a<script>b</script{long}>c")
+          == convert.html_to_markdown("a<script>b</script x>c"))
+    for end in "/>", "b=  /  />", "b  /   =c/>":
+        check("a long tag that ends in a slash hides no text", convert.html_to_markdown(f"a<noscript{long} {end}b") == "ab\n")
+    check("bold ends at a long end tag", convert.html_to_markdown(f"<b>a</b{long}>b") == "**a**b\n")
+    check("a tag that never ends takes the rest of the page with it, long or short",
+          convert.html_to_markdown(f"a<b{long}") == convert.html_to_markdown("a<b x") == "a\n")
+
+
 def test_the_limits_are_the_ones_the_readme_gives():
     check("30 seconds, 10 MB for a message, a file and a Word file's text, 10,000 files in "
           "a Word file, 400,000 characters in an answer",

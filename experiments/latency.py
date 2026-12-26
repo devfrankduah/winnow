@@ -5,8 +5,9 @@
 
 Each of the 1,267 real tools' definitions in external_eval.py is sent through
 scan_for_injection and compact_text, one call at a time. A call's time runs from
-writing the request to reading the whole answer. Two 10 MB pages follow: the
-slowest and the one that takes the most memory, of the 50 kinds of input I tried.
+writing the request to reading the whole answer. Two 10 MB pages follow: of the 50
+kinds of input I tried, the slowest and the one that took the most memory before
+convert.py stopped handing Python's parser a tag's every attribute.
 Peak memory is what the system says the server process used, so this needs macOS
 or Linux.
 """

@@ -7,7 +7,7 @@ nothing installed; this needs pytest and hypothesis:
     pytest tests/test_properties.py
 """
 
-import html
+import html.parser
 import io
 import json
 import os
@@ -18,6 +18,7 @@ import zipfile
 from unittest import mock
 from xml.sax.saxutils import escape
 
+import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -211,6 +212,25 @@ def test_html_keeps_the_words_a_reader_sees_and_no_others(pieces):
     # two words with only marks like ** between them are one word on the page too
     words = re.findall(r"(?:w\d+)+", re.sub(r"\]\(/1\)|[][*`]", "", markdown))
     assert words == "".join(seen for _, seen in pieces).split()
+
+
+# winnow reads a tag's attributes itself and gives Python only the name and the link. Older
+# versions of Python end some tags elsewhere.
+@pytest.mark.skipif(not hasattr(html.parser, "locatetagend"), reason="an older html.parser")
+@given(st.lists(st.sampled_from(["<p", "<b", "</b", "</p", "<script", "</script", "<li", "<br", "<a", "</a", " ", "\n",
+                                 ">", "=", "'", '"', "/", "  // ", "w1 ", " c=d", " e='>'", ' f= "g>"', " h= 'i",
+                                 " href=", "HREF='/1'", '"&amp;/2"', "file:////3", "\0", "\v", "\xa0"]), max_size=20)
+       .map("".join))
+@example("<p b='>x")
+@example("<p b= '>x")
+@example("<script b=  /  />x")
+@example("<script b=x////>x")
+@example("""<a href='"&quot;'>x</a>""")
+@example("<a href=/1 href=/2 href>x</a>")
+def test_a_tag_reads_the_same_as_when_python_reads_all_of_it(page):
+    with mock.patch.object(convert._HTMLToMarkdown, "_parse_tag", lambda self, i, parse: parse(i)):
+        expected = convert.html_to_markdown(page)
+    assert convert.html_to_markdown(page) == expected
 
 
 def _around(template, parts):
