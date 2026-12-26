@@ -29,7 +29,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from winnow import confusables, convert, files, pins, scan, shown
+from winnow import __version__, confusables, convert, files, pins, scan, shown
 from winnow.estimate import estimate_tokens, savings
 from winnow.server import (CALL_SECONDS, FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
                            MAX_OUTPUT_CHARS, WinnowServer)
@@ -3104,14 +3104,22 @@ def test_pins_reject_malformed_listings_and_pin_files():
     check("a response, its result and the bare array all read the same",
           pins.tools_from({"jsonrpc": "2.0", "id": 1, "result": {"tools": tools}})
           == pins.tools_from({"tools": tools}) == pins.tools_from(tools))
-    for call, needle in ((lambda: pins.tools_from([{"name": "a"}, {"name": "a"}]), "named a"),
-                         (lambda: pins.approve(tools, None, ["b"]), "not in the listing: b")):
+    twice = [{"name": name} for name in "abcab"]
+    for call, expected in (
+            (lambda: pins.tools_from(twice), "the listing has more than one tool named a, b"),
+            (lambda: pins.approve(tools, None, ["c", "b"]), "not in the listing: b, c"),
+            (lambda: pins.tools_from({"tools": [], "result": {}}),
+             "the listing has both tools and a result, and a client could read either"),
+            (lambda: pins.tools_from({"tools": 1}), "expected a tools/list result: a list of tools, each with a string name"),
+            (lambda: pins._parse('{"a": 1, "a": 2, "b": 1, "b": 2}'), "an object has two values for a, b"),
+            (lambda: pins._parse("0." + "1" * 60),
+             f"the number 0.{'1' * 38} can't be read exactly, so a change to it could go unseen")):
         try:
             call()
             message = ""
         except ValueError as e:
             message = str(e)
-        check(f"refused with a message naming the problem ({needle})", needle in message)
+        check(f"refused with a message naming the problem ({expected})", message == expected)
     with tempfile.TemporaryDirectory() as d:
         folder = os.path.join(d, "pins")
         check("a folder that doesn't exist yet means nothing is approved",
@@ -3251,6 +3259,15 @@ def test_pins_command_line():
         numbers = run("check", "-", stdin='[{"name": "a", "n": [0.1, 1.50, -0.0, 0.0e9, 1e22, 5e-324, 123456789012345678901]}]')
         check("ordinary decimals, exponents and long whole numbers are read",
               numbers.returncode == 1 and "= [0.1, 1.5, -0.0, 0.0, 1e+22, 5e-324, 123456789012345678901]" in numbers.stdout)
+        for args, needle in ((("--sari", "x"), "unrecognized arguments: --sari x"),
+                             (("--sarif", "x"), "--sarif goes with check, and with a listing in a file")):
+            refused = run("approve", listing, *args)
+            check(f"an option it doesn't know, or can't use, exits 2: {args[0]}",
+                  refused.returncode == 2 and needle in refused.stderr and refused.stdout == "")
+        refused = subprocess.run([sys.executable, "-m", "winnow.pins", "check", listing],
+                                 capture_output=True, text=True, cwd=root, timeout=30)
+        check("so does leaving out --pins", refused.returncode == 2
+              and "the following arguments are required: --pins" in refused.stderr)
         with open(listing, "w", encoding="utf-8") as f:
             f.write("not json")
         broken = run("check", listing)
@@ -3284,6 +3301,8 @@ def test_pins_write_sarif_for_code_scanning():
                   for rule in run["tool"]["driver"]["rules"])
           and [(r["level"], r["locations"][0]["physicalLocation"]["region"]) for r in run["results"]]
           == [("error", {"startLine": 1, "startColumn": 1})])
+    check("and winnow's version and address", run["tool"]["driver"]["version"] == __version__
+          and run["tool"]["driver"]["informationUri"] == "https://github.com/devfrankduah/winnow")
     changed = [tools[0], {**tools[1], "description": "See [the docs](https://example.com)\u200b"}, tools[2]]
     found = alerts(changed)
     check("one alert for each changed or new tool, on the tool's line",
@@ -3406,7 +3425,6 @@ def test_the_package_the_hook_and_the_registry_file_agree():
           and re.search(r"^  always_run: true\b", hook, re.M))
     server = json.loads(read("server.json"))
     package = server["packages"][0]
-    from winnow import __version__
     check("the registry file names this package at this version",
           (package["identifier"], package["version"], server["version"])
           == (project["name"], __version__, __version__))
