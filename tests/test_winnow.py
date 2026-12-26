@@ -4394,7 +4394,8 @@ def test_live_says_why_a_server_wasnt_checked():
         code, out = _live("--pins", d, "--yes", "--", os.path.join(d, "no such program"))
         check("a command that isn't there", code == 2 and "it couldn't be started" in out)
         for args in ([], ["--config", "x", "--", "y"], ["--env", "WINNOW_NOT_SET", "--", "y"],
-                     ["--config", "x", "--env", "PATH"], ["--timeout", "0", "--", "y"], ["--timeout", "nan", "--", "y"]):
+                     ["--config", "x", "--env", "PATH"], ["--timeout", "0", "--", "y"], ["--timeout", "nan", "--", "y"],
+                     ["--save", os.path.join(d, "tools.json"), "--", "y"]):
             code, out = _live("--pins", d, *args)
             check(f"{args} is refused", code == 2 and "usage: " in out)
         code, out = _live("--pins", d, "--env", "TOKEN=s3cret", "--", "y")

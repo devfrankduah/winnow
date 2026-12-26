@@ -473,6 +473,9 @@ def main(argv=None) -> int:
     opts = parser.parse_args(argv)
     if bool(opts.command) == bool(opts.config):
         parser.error("give a server's command after --, or --config with a file")
+    saved, folder = (os.path.join(os.path.realpath(path or ""), "") for path in (opts.save, opts.pins))
+    if opts.save and saved.startswith(folder):
+        parser.error("--save has to be outside the --pins folder, where every file is read as a pin")
     if opts.config and opts.env:
         parser.error("--env goes with a command: a config names its own variables")
     if any("=" in name for name in opts.env):
