@@ -15,9 +15,10 @@ that does two things before a document reaches a chat model:
 2. **It scans for prompt injection.** A file from somewhere else can carry
    instructions aimed at the model instead of you: "ignore all previous
    instructions", a fake `<system>` block, text hidden with zero-width
-   characters, a request to reveal the system prompt. Winnow flags these before
-   the model reads them. It knows those tricks and little else: of 485 poisoned
-   tools other people wrote, mostly in plain sentences, it caught 15
+   characters, a request to reveal the system prompt. Winnow puts a warning above
+   the text it returns. The model reads both, so a warning doesn't block
+   anything. It knows those tricks and little else: of 485 poisoned tools other
+   people wrote, mostly in plain sentences, it caught 15
    ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
@@ -415,8 +416,9 @@ or newer, then `pytest`):
   size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds of
   processor time, and up to 25 seconds in all on a busy computer. Another used 1.4 GB
   of memory ([measured](docs/performance.md)).
-- **It can't filter uploads.** An MCP server only runs when the model calls
-  it, so it can't sit on a chat app's upload button.
+- **It can't filter uploads, or anything else in a chat.** An MCP server only runs when
+  the model calls it, so it can't sit on a chat app's upload button, and it doesn't see
+  what your other tools send the model.
 
 ## Related repos
 

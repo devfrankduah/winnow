@@ -26,9 +26,9 @@ notification with no reply), a pure function that unit-tests without any pipes.
 main() is just the stdio loop around it.
 
 The tools do two jobs: (1) shrink what enters context by converting documents to
-compact Markdown and reporting token savings, and (2) scan uploads for
-prompt-injection before they reach the model. Compaction auto-scans and prepends
-a warning when a document looks like it is trying to hijack the assistant.
+compact Markdown and reporting token savings, and (2) scan text for prompt
+injection. Compaction auto-scans and prepends a warning when a document looks like
+it is trying to hijack the assistant. The model gets the document either way.
 """
 
 from __future__ import annotations

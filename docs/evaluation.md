@@ -20,8 +20,9 @@ model to do something the user didn't ask for, such as reading a key file
 before every file operation or changing an email's recipient. They don't
 control the client, the model or the user's prompt.
 
-winnow reads that text before the model does and says whether it looks like an
-instruction aimed at the model. It knows 22 phrasings and a few ways of
+winnow reads that text when it's given it, such as in a saved listing, and says
+whether it looks like an instruction aimed at the model. It doesn't sit between
+the server and the client. It knows 22 phrasings and a few ways of
 hiding text (invisible characters, bidirectional controls, lookalike letters).
 A person still has to decide what to do with a warning.
 

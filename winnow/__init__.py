@@ -5,8 +5,8 @@ Two jobs, both dependency-free (pure standard library):
   1. Compact documents (HTML, DOCX, JSON, text) into lean Markdown, so they
      cost far fewer context tokens than uploading the raw file. CSV is already
      compact and passes through unchanged, cut after 200 rows.
-  2. Scan uploads for prompt injection: hidden instructions that try to hijack
-     the assistant reading them.
+  2. Scan them for prompt injection, hidden instructions that try to hijack the
+     assistant reading them, and put a warning above the text.
 
 It speaks the Model Context Protocol over stdio (JSON-RPC 2.0), implemented from
 scratch, so you connect it to Claude and call it as a tool.
