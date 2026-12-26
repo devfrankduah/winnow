@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import collections
 import datetime
+import itertools
 import json
 import math
 import os
@@ -50,6 +51,7 @@ LICENSES = {"0BSD", "AGPL-3.0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "E
 LIBRARIES = {"mcp", "fastmcp", "pydantic", "@modelcontextprotocol/sdk", "@modelcontextprotocol/server",
              "zod", "zod-to-json-schema", "@sinclair/typebox"}
 _VERSION = re.compile(r"(.*?)v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})")
+_TEXT_FILE = re.compile(r"[\w.-]+/[\w./-]*\.(?:md|txt|json|ya?ml)\b")
 _MANIFEST = re.compile(r"(?:^|/)(?:package\.json|pyproject\.toml|requirements\.txt)$")
 
 
@@ -131,19 +133,33 @@ def _clone(repo, folder):
 
 def _read(clone, tag):
     from experiments import tool_reader
-    files = _files(clone, tag, lambda path: tool_reader.wanted(path) or _MANIFEST.search(path))
+    ids = _ids(clone, tag)
+    files = _files(clone, {p: blob for p, blob in ids.items() if tool_reader.wanted(p) or _MANIFEST.search(p)})
     listing = tool_reader.read_tools({p: text for p, text in files.items() if tool_reader.wanted(p)})
+    _add_text_files(listing["tools"], ids)
     listing["libraries"] = _libraries({p: text for p, text in files.items() if _MANIFEST.search(p)})
     return listing
 
 
-def _files(clone, tag, is_wanted):
+def _add_text_files(tools, ids):
+    """A description such as load("tools/search.md") is in another file of the repository."""
+    for definition in itertools.chain(*tools.values()):
+        named = tuple("/" + name for name in _TEXT_FILE.findall(definition["description"]))
+        definition["code"] += sorted(blob for path, blob in ids.items() if named and f"/{path}".endswith(named))
+
+
+def _ids(clone, tag):
+    """{path: blob id} for the files at a tag."""
     ids = {}
     for line in _git(clone, "ls-tree", "-r", "-z", "--full-tree", f"refs/tags/{tag}").split("\0"):
         if line:
             (mode, kind, blob), path = line.split("\t", 1)[0].split(), line.split("\t", 1)[1]
-            if kind == "blob" and mode != "120000" and is_wanted(path):
+            if kind == "blob" and mode != "120000":
                 ids[path] = blob
+    return ids
+
+
+def _files(clone, ids):
     if not ids:
         return {}
     blobs = "\n".join(sorted(set(ids.values()))).encode()

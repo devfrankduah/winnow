@@ -2957,6 +2957,37 @@ def test_tool_reader_sees_a_changed_definition_and_not_a_changed_layout():
           len(reader.read_tools({"mcp.py": "from mcp import t\nt.add_tool(f)"})["unread"]) == 1)
 
 
+_BUILT_NAMES = '''import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+const TABLE = [{ id: "books", about: "Finds a book." }];
+for (const { id, about } of TABLE) {
+  const name = `find_${id}`;
+  addTool({ name, description: about, parameters: z.object({}), execute: run });
+}
+addTool({ name: "plan", description: await load("tools/plan.md"), parameters: z.object({}), execute: run });
+'''
+
+
+def test_tool_reader_notices_text_that_is_kept_elsewhere():
+    from experiments import definition_changes as study, tool_reader as reader
+    ids = {"src/en/tools/plan.md": "1", "src/plan.md": "2"}
+
+    def read(source, ids=ids):
+        listing = {**reader.read_tools({"server.ts": source}), "libraries": []}
+        study._add_text_files(listing["tools"], ids)
+        return listing
+    if importlib.util.find_spec("tree_sitter"):
+        was = read(_BUILT_NAMES)
+        check("a name that a loop builds is reported", list(was["tools"]) == ["plan"] and len(was["unread"]) == 1)
+        for change, now, least, most in (
+                ("a row of the loop's table", read(_BUILT_NAMES.replace('" }]', '" }, { id: "maps", about: "Finds a map." }]')), False, True),
+                ("the file with the description", read(_BUILT_NAMES, {**ids, "src/en/tools/plan.md": "3"}), False, True),
+                ("another file", read(_BUILT_NAMES, {**ids, "src/plan.md": "3"}), False, False),
+                ("an await", read(_BUILT_NAMES.replace("await ", "")), False, False)):
+            upgrade = study.compare(was, now)
+            check(f"{change}: asks again {least}, may ask {most}",
+                  (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+
+
 def test_definition_changes_counts_upgrades_by_server():
     from experiments import definition_changes as study
     check("versions are the stable ones, in order, of the most tagged package",

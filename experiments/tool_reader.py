@@ -11,7 +11,8 @@ and key order taken out, and with names replaced by the constants they stand
 for, so moving a tool to another file or reformatting it changes nothing. code
 is what has to run to finish the definition, such as a helper that builds a
 schema: when only that differs, the tool may or may not have changed. unread
-lists the places that register a tool whose name isn't in the source.
+lists the places that register a tool whose name isn't in the source, each with
+a hash of what the tool is made from there, such as the table a loop goes over.
 
 It reads Python with the standard library. TypeScript and JavaScript need three
 packages that only parse:
@@ -23,6 +24,7 @@ from __future__ import annotations
 
 import ast
 import functools
+import hashlib
 import inspect
 import json
 import posixpath
@@ -145,7 +147,8 @@ class _Python:
                             each = []
                         tools += each
                         if not each:
-                            unread.append(f"{path}:{getattr(node, 'lineno', 0)}: {e}")
+                            made_from = self._made_from(node, loops.get(id(node)), path)
+                            unread.append(f"{path}:{getattr(node, 'lineno', 0)}: {e} ({made_from})")
         return tools, unread
 
     @staticmethod
@@ -208,6 +211,10 @@ class _Python:
             options = call.func if isinstance(call.func, ast.Call) else None
             tools.append(self._from_function(function, options, file))
         return tools
+
+    def _made_from(self, node, loop, path):
+        code = set()
+        return _hash([self._text(part, path, code) for part in (node, loop and loop.iter) if isinstance(part, ast.expr)], code)
 
     def _function(self, node, path):
         """(the function a name or module.name stands for, its file), or (None, path)."""
@@ -367,7 +374,7 @@ class _Python:
 _FUNCTIONS = ("arrow_function", "function_expression", "function", "function_declaration", "method_definition",
               "generator_function")
 _WRAPPERS = ("as_expression", "satisfies_expression", "parenthesized_expression", "non_null_expression",
-             "type_assertion")
+             "type_assertion", "await_expression")
 _REGISTER = {"tool", "registerTool", "addTool", "server_tool", "defineTool", "createTool"}
 
 
@@ -503,11 +510,28 @@ class _Script:
                         continue
                 except _Unreadable as e:
                     if not self._in_wrapper(node):
-                        unread.append(f"{path}:{node.start_point[0] + 1}: {e}")
+                        unread.append(f"{path}:{node.start_point[0] + 1}: {e} ({self._made_from(node, path)})")
                     continue
                 if found:
                     tools.append(found)
         return tools, unread
+
+    def _made_from(self, node, path):
+        code = set()
+        parts = [node] if node.type != "call_expression" else [
+            a for a in node.child_by_field_name("arguments").named_children if not self._is_code(a, path)]
+        texts = [str(self._fields(part, path, code)) if self._bare(part).type == "object" else
+                 self._text(part, path, code) for part in parts]
+        around = node.parent
+        while around is not None:
+            if around.type == "for_in_statement":
+                texts.append(self._text(around.child_by_field_name("right"), path, code))
+            elif around.type == "call_expression":      # TABLE.forEach(row => ...)
+                function = around.child_by_field_name("function")
+                if function.type == "member_expression" and self._called(function) in ("map", "forEach", "flatMap"):
+                    texts.append(self._text(function.child_by_field_name("object"), path, code))
+            around = around.parent
+        return _hash(texts, code)
 
     def _in_wrapper(self, node):
         """Whether the name that a registration gives is a parameter of the function
@@ -592,10 +616,15 @@ class _Script:
             return None         # a schema with properties called name and description
         name = self._string(keys["name"], path)
         if name is None:
-            if keys.keys() & {"inputSchema", "input_schema"} and self._bare(keys["description"]).type != "member_expression":
+            if self._is_registered(node) or keys.keys() & {"inputSchema", "input_schema"} and self._bare(
+                    keys["description"]).type != "member_expression":
                 raise _Unreadable("the name isn't in the source")
             return None         # copies fields from something already read
         return name, self._fields(node, path, set())
+
+    def _is_registered(self, node):
+        call = node.parent.parent if node.parent.type == "arguments" else node
+        return call.type == "call_expression" and self._called(call.child_by_field_name("function")) in _REGISTER
 
     def _from_class(self, node, path):
         keys = {}
@@ -789,6 +818,10 @@ class _Script:
         if not node.named_children:
             return _source(node)
         return f"{kind}({', '.join(filter(None, (self._text(c, path, code, inside) for c in node.named_children)))})"
+
+
+def _hash(texts, code):
+    return hashlib.sha256(json.dumps([texts, sorted(code)]).encode()).hexdigest()[:12]
 
 
 def _source(node):
