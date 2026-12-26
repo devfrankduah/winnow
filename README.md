@@ -147,7 +147,8 @@ written with a Greek mu.
 Those attacks were written by the scanner's author, which flatters it.
 [docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,267 real ones (0.5%). On the same tools, the local rules in Cisco's
+1,267 real ones (0.5%). A later version that also finds phrases with formatting
+inside them got the same result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12. [docs/scoreboard.md](docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
@@ -358,9 +359,9 @@ or newer, then `pytest`):
 - `experiments/rug_pulls.py`: makes 50 tools, changes them 27 ways and prints
   the tables in `docs/rug-pulls.md`.
 - `experiments/external_eval.py`: fetches two published attack sets and real
-  servers' tools at pinned commits, scores the frozen scanner on them, and
+  servers' tools at pinned commits, scores a frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
-  holds the verdicts, without the text.
+  and `external_results_v2.json` hold the two scanners' verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,

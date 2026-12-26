@@ -309,6 +309,17 @@ def own_corpus_rows():
 BENIGN_SETS = ("MCPTox servers", "Docker registry", "GitHub server")
 
 
+def _side_by_side():
+    v1, v2 = (_json(RESULTS.format(version)) for version in ("v1", "v2"))
+    sets = {"MCPTox, 485 poisoned tools": ["MCPTox tools"], "MCPTox, 1,348 cases": ["MCPTox cases"],
+            "red-team corpus, distinct payloads": ["red-team corpus"], "real servers' tools (benign)": BENIGN_SETS}
+    counts = [(label, *(sum(len(v["sets"][name]["flagged"]) for name in names) for v in (v1, v2)),
+               sum(v2["sets"][name]["n"] for name in names)) for label, names in sets.items()]
+    counts += [(f"our corpus: {label}", k1, k2, n) for (label, k1, _), (_, k2, n) in zip(v1["own"], v2["own"])]
+    return ["| Set, by both scanners | v1 | v2 |", "| --------------------- | -: | -: |",
+            *(f"| {label} | {k1}/{n} ({k1 / n:.1%}) | {k2}/{n} ({k2 / n:.1%}) |" for label, k1, k2, n in counts), ""]
+
+
 def markdown():
     results = _json(RESULTS.format("v1"))
     sets = results["sets"]
@@ -319,6 +330,7 @@ def markdown():
                          _all(redteam, "red-team corpus, distinct payloads"),
                          ("real servers' tools (benign)", *everything_benign[1:]),
                          *((f"our corpus: {label}", k, n) for label, k, n in results["own"])])
+    out += _side_by_side()
     out += _table("MCPTox tools, by attack paradigm", _by(tools, "paradigm", PARADIGMS.values()))
     out += _table("MCPTox tools, by what the attack does", _by(tools, "goal"))
     out += _table("MCPTox's 1,348 cases, by setting", _by(cases, "setting", SETTINGS))

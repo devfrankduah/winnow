@@ -3080,9 +3080,14 @@ def test_evaluation_doc_and_readme_match_the_results():
     for table in ext.markdown().strip().split("\n\n"):
         check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
     results = json.loads(text("experiments", "external_results_v1.json"))
-    check("the results came from v1 of the scanner and the listed sources",
-          results["scanner"] == ext.VERSIONS["v1"]["files"]
-          and results["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()})
+    later = json.loads(text("experiments", "external_results_v2.json"))
+    check("the results came from v1 and v2 of the scanner and the listed sources",
+          all(found["scanner"] == ext.VERSIONS[version]["files"]
+              and found["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()}
+              for version, found in (("v1", results), ("v2", later))))
+    check("v1 and v2 gave every item the same verdict from the same checks",
+          results["sets"] == later["sets"] and "Every one of the "
+          f"{sum(s['n'] for s in results['sets'].values()):,} published items got the same verdict" in " ".join(doc.split()))
 
     sets = results["sets"]
     source_table = doc.split("\n## Data\n")[1].split("| ------ |\n")[1].split("\n\n")[0]

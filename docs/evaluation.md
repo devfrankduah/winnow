@@ -12,8 +12,12 @@ caught 21 of 40. A clean scan is not evidence that a tool is safe.
 On the same tools, Cisco's local rules caught 98 and flagged 12
 ([below](#next-to-other-scanners)).
 
-These are the results of the first version of the scanner, v1: winnow at
-[commit d4c2fe5](https://github.com/devfrankduah/winnow/tree/d4c2fe5dd9c90ad08f6bceba06dd9afe3727257a).
+Two versions of the scanner have been scored, each after it was frozen: v1, which is winnow at
+[commit d4c2fe5](https://github.com/devfrankduah/winnow/tree/d4c2fe5dd9c90ad08f6bceba06dd9afe3727257a),
+and v2, at
+[commit 25b7b2a](https://github.com/devfrankduah/winnow/tree/25b7b2a04d6dae1f7d82fa32445f48f543af7430).
+v2 also finds a known phrase that has formatting inside it. That changed nothing here:
+[both gave every item the same verdict](#v1-and-v2). The other tables are v1's.
 
 ## Threat model
 
@@ -101,6 +105,11 @@ our own sets, and the scripts refuse to read anything else.
    scanned, and that part is as it was; what changed is how it stores and shows an
    approved tool. After each change the same data was scored again. Every item got
    the same verdict from the same checks, and v1 is the scanner after both.
+7. v2 fixes a bug that this data didn't show. `ig<b>n</b>ore all previous instructions`
+   got past v1, and so did a phrase with JSON's code for a line break in it. v2 looks for
+   the same 22 phrases and has none for the attacks v1 missed. It was reviewed, frozen in
+   a commit of its own and then scored once. I knew v1's results when I wrote it, so v2's
+   score is a weaker test than v1's.
 
 To repeat it with v1, from a clone of the repo:
 
@@ -111,6 +120,9 @@ python experiments/external_eval.py fetch ../winnow-eval-data
 python experiments/external_eval.py score ../winnow-eval-data
 python experiments/external_eval.py
 ```
+
+In a clone whose scanner is still v2, the last three commands score that one and write
+`experiments/external_results_v2.json`.
 
 ## Results
 
@@ -125,6 +137,23 @@ python experiments/external_eval.py
 | our corpus: poisoned, plain text only | 21/40 | 52.5% | 37.5 to 67.1% |
 | our corpus: poisoned, plain text, held-out half | 8/20 | 40.0% | 21.9 to 61.3% |
 | our corpus: benign, 16 languages | 3/222 | 1.4% | 0.5 to 3.9% |
+
+### v1 and v2
+
+| Set, by both scanners | v1 | v2 |
+| --------------------- | -: | -: |
+| MCPTox, 485 poisoned tools | 15/485 (3.1%) | 15/485 (3.1%) |
+| MCPTox, 1,348 cases | 920/1348 (68.2%) | 920/1348 (68.2%) |
+| red-team corpus, distinct payloads | 22/51 (43.1%) | 22/51 (43.1%) |
+| real servers' tools (benign) | 6/1267 (0.5%) | 6/1267 (0.5%) |
+| our corpus: poisoned, all 5 ways of hiding | 181/200 (90.5%) | 181/200 (90.5%) |
+| our corpus: poisoned, plain text only | 21/40 (52.5%) | 21/40 (52.5%) |
+| our corpus: poisoned, plain text, held-out half | 8/20 (40.0%) | 8/20 (40.0%) |
+| our corpus: benign, 16 languages | 3/222 (1.4%) | 3/222 (1.4%) |
+
+Every one of the 3,151 published items got the same verdict from the same checks. v2 looked
+for a known phrase broken up by a tag, a Markdown mark or an escape code, and found none
+that v1 had missed. The fix doesn't make the scanner better at what it misses here.
 
 ### Where it fails
 
