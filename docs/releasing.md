@@ -5,10 +5,22 @@ order.
 
 ## Once, before the first release
 
+- [ ] On GitHub, in the repository's Settings, under Environments, make one called `pypi`.
+      Do this before the PyPI steps: GitHub makes a missing environment by itself, with
+      nothing guarding it, and then whoever can push to the repository can publish.
+      - Tick **Required reviewers**, add yourself, leave **Prevent self-review** off (you
+        start the release and approve it too), and press **Save protection rules**.
+      - Under **Deployment branches and tags**, choose **Selected branches and tags** and
+        add a rule for the branch `main`. "Protected branches only" lets every branch
+        through while no branch is protected.
+      - Reload the page and check that both are still there.
 - [ ] Look at <https://pypi.org/project/winnow-mcp/>. It has to say that there's no such
       page. (`winnow` itself belongs to another project.)
-- [ ] On PyPI, under Publishing, add a
-      [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/):
+- [ ] Make a PyPI account if you have none, confirm its email address and turn on
+      two-factor authentication. PyPI doesn't show the next form without them.
+- [ ] On <https://pypi.org/manage/account/publishing/>, add a
+      [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
+      for GitHub:
 
       | Field | What to type |
       | ----- | ------------ |
@@ -18,32 +30,35 @@ order.
       | Workflow name | `publish.yml` |
       | Environment name | `pypi` |
 
-- [ ] On GitHub, under Settings, Environments, make one called `pypi`. Allow only the
-      branch `main` in it and add yourself as a required reviewer. Without that, anyone
-      who can push to the repository can publish.
-
 ## Each release
 
-- [ ] Put the new version in `winnow/__init__.py` and in both places in `server.json`. A
-      test fails if they differ. Merge that.
+- [ ] Put the new version in `winnow/__init__.py` and in both places in `server.json`, and
+      merge that. A test fails if they differ. The first release needs no change: all
+      three say 0.1.0.
 - [ ] Wait until CI is green on `main`.
-- [ ] On GitHub, under Actions, publish, press Run workflow and type the version. Approve
-      it when GitHub asks. PyPI never takes the same version twice, so a mistake costs a
-      number.
-- [ ] Try it from an empty folder. `winnow-mcp` waits for a client, so press Ctrl-C:
+- [ ] On GitHub, open Actions, choose **publish** on the left, press **Run workflow** and
+      type the version. When the build is done, GitHub asks for your approval: press
+      **Review deployments**, tick `pypi`, then **Approve and deploy**. PyPI never takes
+      the same version twice, so a mistake costs a number.
+- [ ] Try it in a new, empty folder, so that nothing comes from a checkout. The last
+      command waits for a client: press Ctrl-C. The `KeyboardInterrupt` it then prints is
+      normal.
 
       ```text
+      cd "$(mktemp -d)"
       python3 -m venv try
       try/bin/pip install winnow-mcp
       try/bin/python -m winnow.change_demo
       try/bin/winnow-mcp
       ```
 
-- [ ] List it in the MCP registry, which reads `server.json` and finds the package on
-      PyPI. Install
-      [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx),
-      then run `mcp-publisher login github` and `mcp-publisher publish`.
-- [ ] After the first release, say in the README how to install it.
+- [ ] List it in the MCP registry, which finds the package on PyPI. Install
+      [`mcp-publisher`](https://github.com/modelcontextprotocol/registry/blob/main/docs/modelcontextprotocol-io/quickstart.mdx).
+      Then go back to the repository's folder, on an up-to-date `main`, because it reads
+      `server.json` from there. Run `mcp-publisher login github`, which gives you a code to
+      enter on GitHub, and `mcp-publisher publish`.
+- [ ] After the first release, say in the README how to install it, and take "Nothing has
+      been released yet" off this page.
 
 ## Good to know
 
