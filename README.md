@@ -373,7 +373,7 @@ example.
 | The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
-| docs/definition-changes.md has the study's tables and numbers as its data gives them | `test_definition_changes_doc_matches_the_data` |
+| docs/definition-changes.md has the study's tables and numbers as its data gives them | `test_definition_changes_doc_matches_the_data`, `test_definition_parts_doc_matches_the_data` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
 | The scanner behind each set of published results is the one at the commit the results name | `test_each_scored_scanner_is_the_one_at_its_commit` |
 | The latency script times a real server, and docs/performance.md has every line it prints | `test_latency_script_times_a_real_server` |
@@ -451,7 +451,8 @@ or newer, then `pytest`):
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/definition_changes.py`: reads the releases of 30 open-source servers,
   without running them, and prints the tables in `docs/definition-changes.md`.
-  `experiments/tool_reader.py` finds the tools in their source.
+  `experiments/tool_reader.py` finds the tools in their source, and
+  `experiments/definition_parts.py` tells new wording from other changes.
 - `experiments/latency.py`: times winnow over stdio and prints the table in
   `docs/performance.md`.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the

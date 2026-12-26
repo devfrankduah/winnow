@@ -3316,6 +3316,75 @@ def test_definition_changes_doc_matches_the_data():
     check("four servers' releases span under 40 days", sum((max(d) - min(d)).days < 40 for d in days) == 4)
 
 
+def test_definition_parts_tell_wording_from_parameters():
+    from experiments import definition_parts as parts, tool_reader as reader
+    models = """from mcp.server.fastmcp import FastMCP
+from pydantic import BaseModel, Field
+mcp = FastMCP("notes")
+
+class Place(BaseModel):
+    \"\"\"A place.\"\"\"
+    page: int = Field(1, description=f"Which page of {PAGES}.")
+
+@mcp.tool()
+def find(place: Place, description: str = "any") -> str:
+    \"\"\"Finds a note.\"\"\"
+"""
+    table = """TOOL = {"name": "find", "description": "Finds a note.", "inputSchema": {"type": "object", "properties": {
+    "page": {"type": "integer", "description": "Which page."}, "description": {"type": "string"}}}}  # mcp"""
+    script = """import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+server.registerTool("find", { description: "Finds a note.", inputSchema: {
+  page: z.number().max(9).describe(`Which page of ${PAGES}.`), description: z.string() } }, run);
+"""
+    plain = """import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+const TOOLS = [{ name: "find", description: "Finds a note.", inputSchema: { type: "object", properties: {
+  page: { type: "integer", description: "Which page." }, description: { type: "string" } } } }];
+"""
+    cases = [(models, "mcp/server.py", ("A place.", "Any place."), ("Which page", "What page"), ("Finds a", "Finds any")),
+             (table, "mcp/server.py", ("Which page", "What page"), ("Finds a", "Finds any"))]
+    others = [(models, "mcp/server.py", ("page: int", "page: str"), ("Field(1", "Field(2"), ('= "any"', '= "all"')),
+              (table, "mcp/server.py", ('"integer"', '"number"'), ('"string"', '"null"'), ('"page"', '"at"'))]
+    if importlib.util.find_spec("tree_sitter"):
+        cases += [(source, "server.ts", ("Which page", "What page"), ("Finds a", "Finds any")) for source in (script, plain)]
+        others.append((script, "server.ts", ("max(9)", "max(8)"), ("z.string()", "z.string().optional()"), ("page:", "at:")))
+        others.append((plain, "server.ts", ('"integer"', '"number"'), ('"string"', '"null"'), ("page:", "at:")))
+    for expected, group in ((0, cases), (1, others)):
+        for source, path, *changes in group:
+            for old, new in changes:
+                assert source.count(old) == 1
+                was, now = (reader.read_tools({path: text})["tools"] for text in (source, source.replace(old, new)))
+                check(f"{old!r} to {new!r} is " + ("a change of the parameters" if expected else "wording"),
+                      was != now and list(was) == list(now) == ["find"] and parts.parameters_changed(was, now) == expected)
+    nothing = {"removed": 0, "new": 0, "other": 0}
+    check("an upgrade is counted once, by the most that it changes",
+          [parts.kind({**nothing, **more}, parameters) for more, parameters in (
+              ({}, 0), ({"other": 1}, 0), ({"other": 1}, 1), ({"new": 1}, 1), ({"new": 1, "removed": 1}, 1))]
+          == [parts.KINDS[n] for n in (4, 3, 2, 1, 0)])
+
+
+def test_definition_parts_doc_matches_the_data():
+    from experiments import definition_changes as study, definition_parts as parts
+    with open(os.path.join(study.HERE.parent, "docs", "definition-changes.md"), encoding="utf-8") as f:
+        doc = f.read()
+    table = parts.table()
+    check("the doc has the table of what changed, and calls it exploratory",
+          table in doc and "(exploratory)" in doc[:doc.index(table)].rpartition("\n### ")[2].split("\n")[0])
+    wording = re.search(r"\| only wording \| (\d+) of (\d+) ", table)
+    check("the doc says how many change only wording", f"{wording[1]} of the {wording[2]} upgrades" in " ".join(doc.split()))
+    counted = json.loads(parts.PARTS.read_text(encoding="utf-8"))
+    upgrades = {(s["repo"], u["to"]): u for s in json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
+                for u in s["upgrades"]}
+    schemas = {at: u["schema"] for at, u in upgrades.items() if u["schema"]}
+    filed = {at for at, u in upgrades.items() if study.asks_again(u)
+             and parts.kind(u, counted.get(at[0], {}).get(at[1], 0)) == "only wording"}
+    check("the doc says how many the program had there, and all that were moved were among them",
+          f"had put {len(filed)} upgrades in the last row" in " ".join(doc.split()) and parts.MISREAD.keys() <= filed
+          and len(filed - parts.MISREAD.keys()) == int(wording[1]))
+    check("the data has every upgrade with a changed schema, and no more tools than changed theirs",
+          {(repo, to) for repo, each in counted.items() for to in each} == schemas.keys()
+          and all(n <= schemas[repo, to] for repo, each in counted.items() for to, n in each.items()))
+
+
 def test_definition_sample_names_every_candidate_and_reason():
     from experiments import definition_changes as study
     with open(study.SAMPLE, encoding="utf-8") as f:

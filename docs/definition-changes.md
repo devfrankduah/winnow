@@ -97,6 +97,38 @@ less often is asked less often, with more to read each time.
 | chrisryugj/korean-law-mcp | v4.15.46 to v4.15.75 | 5 of 29 | 11.7 | 110, 110 |
 | czlonkowski/n8n-mcp | v2.94.2 to v2.109.0 | 2 of 29 | 0.9 | 28, 29 |
 
+### What changed in the upgrades that ask (exploratory)
+
+This isn't in the protocol. I added it after I had seen the results, so it describes these
+371 upgrades and tests nothing. Each upgrade is in the first row that fits, and later rows can
+fit it too.
+
+| What changed | Upgrades that ask | Share | 95% interval, by server |
+| --- | --- | --- | --- |
+| a tool is gone | 40 of 371 | 11% | 7% to 15% |
+| a tool is new | 121 of 371 | 33% | 24% to 42% |
+| a tool's parameters | 114 of 371 | 31% | 23% to 38% |
+| a title, an annotation or the output | 16 of 371 | 4% | 1% to 9% |
+| only wording | 80 of 371 | 22% | 14% to 30% |
+
+An annotation is a hint such as "this tool only reads", and the output is the shape of a
+tool's answer.
+
+In 80 of the 371 upgrades, only wording changed: a tool's description, or the text about one
+of its parameters. That's no reason for winnow to let them through. The model reads that
+wording, so [a changed description is how an attack could arrive](concepts/mcp.md#why-tool-descriptions-matter-for-security).
+It can also announce something new that the tool does: in six upgrades of
+samuelgursky/davinci-resolve-mcp, the new wording names a new action. Nobody has judged
+whether these 80 were harmless.
+
+The program had put 85 upgrades in the last row. Five of those also drop tools or add a
+parameter, as [a later search found](#how-far-to-trust-it), and here they're in the rows they
+belong in. The other rows weren't searched. `experiments/definition_parts.py` makes this
+table and lists the five.
+
+If the source only builds a schema in another way, that counts as changed parameters here,
+even when the client would get the same schema.
+
 ### What this means for pinning
 
 This is my reading, not a measurement. A question every two weeks per server, with several
