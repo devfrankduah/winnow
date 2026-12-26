@@ -81,6 +81,15 @@ def parameters_changed(was, now):
 
 
 KINDS = ("a tool is gone", "a tool is new", "a tool's parameters", "a title, an annotation or the output", "only wording")
+# Upgrades that the reader takes for new wording only, although more has changed. They were
+# found by searching the source of all of those for tools and parameters by name.
+MISREAD = {
+    ("brightdata/brightdata-mcp", "v3.0.0"): KINDS[0],              # 48 rows of a table that a loop makes tools from
+    ("svnscha/mcp-windbg", "v0.15.0"): KINDS[2],                    # symbols_path, behind model_json_schema()
+    ("svnscha/mcp-windbg", "v1.7.0"): KINDS[2],                     # include_environment, the same way
+    ("blazickjp/arxiv-mcp-server", "v0.7.2"): KINDS[2],             # return_full_text, in a dict that a helper returns
+    ("taylorwilsdon/google_workspace_mcp", "v2.0.1"): KINDS[2],     # cell, in a tool that a function makes and names
+}
 
 
 def kind(upgrade, parameters):
@@ -92,7 +101,8 @@ def kind(upgrade, parameters):
 def table():
     """Markdown, as in docs/definition-changes.md."""
     parts = json.loads(PARTS.read_text(encoding="utf-8"))
-    servers = [[{**upgrade, "kind": kind(upgrade, parts.get(server["repo"], {}).get(upgrade["to"], 0))}
+    servers = [[{**upgrade, "kind": MISREAD.get((server["repo"], upgrade["to"]))
+                 or kind(upgrade, parts.get(server["repo"], {}).get(upgrade["to"], 0))}
                 for upgrade in server["upgrades"] if study.asks_again(upgrade)]
                for server in json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]]
     rows = ["| What changed | Upgrades that ask | Share | 95% interval, by server |", "| --- " * 4 + "|"]

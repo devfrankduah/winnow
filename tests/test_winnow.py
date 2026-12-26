@@ -3336,13 +3336,18 @@ def find(place: Place, description: str = "any") -> str:
 server.registerTool("find", { description: "Finds a note.", inputSchema: {
   page: z.number().max(9).describe(`Which page of ${PAGES}.`), description: z.string() } }, run);
 """
+    plain = """import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+const TOOLS = [{ name: "find", description: "Finds a note.", inputSchema: { type: "object", properties: {
+  page: { type: "integer", description: "Which page." }, description: { type: "string" } } } }];
+"""
     cases = [(models, "mcp/server.py", ("A place.", "Any place."), ("Which page", "What page"), ("Finds a", "Finds any")),
              (table, "mcp/server.py", ("Which page", "What page"), ("Finds a", "Finds any"))]
     others = [(models, "mcp/server.py", ("page: int", "page: str"), ("Field(1", "Field(2"), ('= "any"', '= "all"')),
               (table, "mcp/server.py", ('"integer"', '"number"'), ('"string"', '"null"'), ('"page"', '"at"'))]
     if importlib.util.find_spec("tree_sitter"):
-        cases.append((script, "server.ts", ("Which page", "What page"), ("Finds a", "Finds any")))
+        cases += [(source, "server.ts", ("Which page", "What page"), ("Finds a", "Finds any")) for source in (script, plain)]
         others.append((script, "server.ts", ("max(9)", "max(8)"), ("z.string()", "z.string().optional()"), ("page:", "at:")))
+        others.append((plain, "server.ts", ('"integer"', '"number"'), ('"string"', '"null"'), ("page:", "at:")))
     for expected, group in ((0, cases), (1, others)):
         for source, path, *changes in group:
             for old, new in changes:
@@ -3367,8 +3372,14 @@ def test_definition_parts_doc_matches_the_data():
     wording = re.search(r"\| only wording \| (\d+) of (\d+) ", table)
     check("the doc says how many change only wording", f"{wording[1]} of the {wording[2]} upgrades" in " ".join(doc.split()))
     counted = json.loads(parts.PARTS.read_text(encoding="utf-8"))
-    schemas = {(s["repo"], u["to"]): u["schema"] for s in json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
-               for u in s["upgrades"] if u["schema"]}
+    upgrades = {(s["repo"], u["to"]): u for s in json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
+                for u in s["upgrades"]}
+    schemas = {at: u["schema"] for at, u in upgrades.items() if u["schema"]}
+    filed = {at for at, u in upgrades.items() if study.asks_again(u)
+             and parts.kind(u, counted.get(at[0], {}).get(at[1], 0)) == "only wording"}
+    check("the doc says how many the program had there, and all that were moved were among them",
+          f"had put {len(filed)} upgrades in the last row" in " ".join(doc.split()) and parts.MISREAD.keys() <= filed
+          and len(filed - parts.MISREAD.keys()) == int(wording[1]))
     check("the data has every upgrade with a changed schema, and no more tools than changed theirs",
           {(repo, to) for repo, each in counted.items() for to in each} == schemas.keys()
           and all(n <= schemas[repo, to] for repo, each in counted.items() for to, n in each.items()))
