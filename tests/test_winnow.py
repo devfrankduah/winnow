@@ -1834,8 +1834,8 @@ def test_demo_prints_the_markdown_the_saving_and_the_scan():
                                                         capture_output=True, timeout=30).stdout == b"")
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "note.txt")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write("hello     world\n" * 4)
+        with open(path, "wb") as f:       # as bytes, since Windows would write other line ends
+            f.write(b"hello     world\n" * 4)
         parts, errors, code = demo(path)
         check("a file gets the same report", (errors, code) == ("", 0) and parts == [
             "", "COMPACTED (text -> markdown)\n", "hello world\n" * 4 + "\n",
@@ -2473,7 +2473,7 @@ def test_help_says_what_every_option_does():
                       "--tool NAMES approve only this tool (repeatable); default: all listed",
                       "--sarif FILE also write what check finds to this file, for GitHub code scanning"])):
         proc = subprocess.run([sys.executable, "-m", f"winnow.{module}", "--help"], capture_output=True, text=True,
-                              cwd=root, timeout=30, env={**os.environ, "COLUMNS": "80"})
+                              cwd=root, timeout=30, env={**os.environ, "COLUMNS": "80", "PYTHON_COLORS": "0"})
         text = " ".join(proc.stdout.split())
         check(f"--help of winnow.{module} says what each option does",
               proc.returncode == 0 and [line for line in expected if line not in text] == [])
