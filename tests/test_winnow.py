@@ -4520,7 +4520,7 @@ while not os.path.exists(started) or len(open(started).readlines()) < int(proces
     time.sleep(0.02)
 for _ in range(int(times)):
     os.kill(0, signal.CTRL_C_EVENT)
-    time.sleep(0.1)
+    time.sleep(0.02)
 sys.exit(winnow.wait(20))
 """
 
