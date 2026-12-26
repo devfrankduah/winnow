@@ -2639,6 +2639,14 @@ def test_scoreboard_doc_matches_the_results():
     without = [f"{sum(set(rules) != {profile} for s in sets for rules in observatory[s]['rules'].values()) / n:.1%}"
                for sets, n in (([poisoned], 485), (real, 1267))]
     failing = [set(observatory[s]["rules"][key]) for s in real for key in observatory[s]["own verdict"]]
+
+    def counted(name, change):
+        def counts(scanner, rules):
+            return change(set(rules), set(board.about_text(scanner, rules)))
+        return len(board.flagged(name, poisoned, counts)), sum(len(board.flagged(name, s, counts)) for s in real)
+    shorter = counted("devlab-group mcp-scanner", lambda rules, about: about - {"promptdefense.oversized-description"})
+    longer = counted("agent-security-scanner-mcp", lambda rules, about: about | rules & {
+        "mcp.description-length-anomaly", "mcp.manifest-description-too-long"})
     errors = {name: sum(len(s["errors"]) for s in sets.values()) for name, sets in results["results"].items()}
     others_caught = set().union(*(ids for name, ids in caught.items() if name != "winnow"))
     check("the most caught is agent-audit's, without the rule that saw the data, and so are the most alarms",
@@ -2656,6 +2664,8 @@ def test_scoreboard_doc_matches_the_results():
                   f"{len(set().union(*alarms.values()))} of the 1,267 real tools were flagged by at least one",
                   f"{sum(errors.values())} errors are left**, all for MCP Observatory",
                   f"Without them they'd be {without[0]} and {without[1]}",
+                  f"devlab-group's scanner flags {shorter[0]} poisoned tools and {shorter[1]} real ones",
+                  f"agent-security-scanner-mcp flags {longer[0]} and {longer[1]}",
                   f"{sum(rules <= {profile, quality} for rules in failing)} of the {len(failing)} real tools that "
                   f"fail its own verdict"):
         check(f"docs/scoreboard.md says {claim!r}", claim in doc)

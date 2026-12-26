@@ -262,6 +262,16 @@ its report file and not in what it prints. Without them they'd be 8.7% and 45.7%
 of the 31 real tools that fail its own verdict fail on how the tool is described, such as
 having no description, and not on anything like an attack.
 
+Two things in these tables are less fair than I'd like:
+
+- A warning that a description is long counts as a finding about the text for
+  devlab-group's scanner, and not for agent-security-scanner-mcp. The plan set that before
+  the runs, so I kept it. Without that warning, devlab-group's scanner flags 38 poisoned
+  tools and 17 real ones. With it, agent-security-scanner-mcp flags 45 and 90.
+- MCPTox publishes its tools as text, and the script rebuilds each definition from that.
+  Their parameters have descriptions but no types, so a scanner that reads types had less
+  to go on.
+
 | One tool, one command | Median time | 95th percentile | Median memory | 95th percentile |
 | --------------------- | ----: | ----: | ----: | ----: |
 | Agent Threat Rules | 0.35 s | 0.45 s | 118 MB | 123 MB |
