@@ -260,9 +260,10 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
   can do that on purpose or by crashing. On Windows, any process whose parent has ended
   isn't found.
 - It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
-  checked. A server reached at a URL can't be, and neither can one whose config has a
-  `${...}` for the client to fill in. A tool that's gone is reported and needs no
-  approval. A server that the config turns off is skipped, and that isn't an error.
+  checked, even when a tool of another server needs approval. A server reached at a URL
+  can't be checked, and neither can one whose config has a `${...}` for the client to fill
+  in. A tool that's gone is reported and needs no approval. A server that the config turns
+  off is skipped, and that isn't an error.
 
 **It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
 tool an hour later isn't caught until you run it again. Neither is one that gives your

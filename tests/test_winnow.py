@@ -4369,9 +4369,9 @@ def test_live_checks_a_server_against_its_pins():
 
 
 def test_live_says_why_a_server_wasnt_checked():
-    from winnow import live
     with open(os.path.join(os.path.dirname(os.path.dirname(_FIXTURE_SERVER)), "README.md"), encoding="utf-8") as f:
-        check("the README gives the time it has", f"It has {live.SECONDS} seconds to answer" in f.read())
+        seconds = re.search(r"It has (\d+) seconds to answer", f.read())[1]
+    check("the README gives the time it has", f"(default: {seconds})" in re.sub(r"\s+", " ", _live("--help")[1]))
     with tempfile.TemporaryDirectory() as d:
         def run(how, seconds, why):
             began = time.monotonic()
@@ -4537,7 +4537,6 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
 
 
 def test_live_never_prints_a_variables_value():
-    from winnow import live
     with tempfile.TemporaryDirectory() as d:
         saved = os.path.join(d, "saved.json")
         for how, code, secret, says in (
@@ -4559,9 +4558,13 @@ def test_live_never_prints_a_variables_value():
         code, out = _live("--pins", os.path.join(d, "pins"), "--yes", "--env", "FIXTURE_ONE", "--env", "FIXTURE_TWO", "--",
                           sys.executable, _FIXTURE_SERVER, "environment", env={"FIXTURE_ONE": "1", "FIXTURE_TWO": "2"})
         got = set(re.search(r"^  description \| (.*)$", out, re.M)[1].split())
-        # the last three come from macOS and from Python itself
-        check("it gets each one that was named, and otherwise only what programs need", {"FIXTURE_ONE", "FIXTURE_TWO"} <= got
-              <= {"FIXTURE_ONE", "FIXTURE_TWO", *live._INHERITED, "__CF_USER_TEXT_ENCODING", "__PYVENV_LAUNCHER__", "LC_CTYPE"})
+        needed = ({"APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT", "PROCESSOR_ARCHITECTURE",
+                   "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE"} if sys.platform == "win32" else
+                  {"HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER"})
+        # macOS and Python itself add these
+        got -= {"__CF_USER_TEXT_ENCODING", "__PYVENV_LAUNCHER__", "LC_CTYPE"}
+        check("it gets each one that was named, and otherwise only what programs need",
+              got == {"FIXTURE_ONE", "FIXTURE_TWO"} | {name for name in needed if name in os.environ})
 
 
 def test_live_shows_a_command_without_the_values_in_it():

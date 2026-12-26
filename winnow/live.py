@@ -468,7 +468,7 @@ def main(argv=None) -> int:
     parser.add_argument("--env", metavar="NAME", action="append", default=[],
                         help="give the server this variable of yours (repeatable)")
     parser.add_argument("--timeout", type=_seconds, default=SECONDS, metavar="SECONDS",
-                        help=f"how long a server has to answer (default: {SECONDS})")
+                        help="how long a server has to answer (default: %(default)s)")
     parser.add_argument("--yes", action="store_true", help="start each server without asking")
     opts = parser.parse_args(argv)
     if bool(opts.command) == bool(opts.config):
