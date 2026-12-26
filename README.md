@@ -123,7 +123,7 @@ Desktop, or with any client on Windows.
 | ---- | --------- | --------------- |
 | `compact_document` | `path` | Markdown for the file, a token estimate, and a warning first if the scan found anything |
 | `compact_text` | `text`, optional `format` | the same, for pasted HTML, CSV, JSON or text |
-| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found. If only a file's Markdown shows a signal, its line number is the one there |
+| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found. For a file, a line number can be the one in its Markdown |
 | `estimate_tokens` | `text` | a rough token count |
 
 ## A test fixture for MCP scanners
