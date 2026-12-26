@@ -52,8 +52,9 @@ ASCII is spelled out, spaces included.
 A server can send its tools in pages. One page is refused, since a tool on another page
 would pass unseen: join the tools of all of them into one array first.
 
-`approve` prints the same thing for what it records. If you check a saved file and
-then approve what a server sends, you'd otherwise never see the second one.
+`approve` prints the same thing for what it records, and it records without asking. Read
+the listing with `check` first. If you check a saved file and then approve what a server
+sends, what `approve` prints is the only sign of the second one.
 
 ## In CI
 

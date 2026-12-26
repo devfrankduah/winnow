@@ -112,9 +112,10 @@ Desktop, or with any client on Windows.
   restart the client. Until you do, `compact_document` answers that reading files is
   off. Pasted text works as before.
 - **`--pins` names a folder now, and used to name one file.** The old file can't be
-  read, and `winnow.pins` says so. Approve your tools again into a new folder, and read
-  each definition as you do: a change made since you last approved it won't be pointed
-  out.
+  read, and `winnow.pins` says so. Run `check` with the name of a new folder first. It
+  shows every definition as new and records nothing, so read them there, and then run
+  `approve` with the same folder. A change made since you last approved a tool won't be
+  pointed out.
 
 ## The tools
 
@@ -162,14 +163,17 @@ python -m winnow.pins check tools.json --pins pins
 ```
 
 `tools.json` is a saved `tools/list` response (or `-` for stdin), and `pins` is a
-folder. `check` exits with 1 if anything needs approval.
+folder. `approve` records the tools straight away, so to read them first, run `check`
+before it: with no pins yet, it shows every definition and records nothing. It exits
+with 1 if anything needs approval.
 
 **It checks that one file, when you run it, and nothing else.** It isn't connected to
 your client or the server, so it can't block a tool or warn you during a chat. It
 can't catch:
 
-- a tool that was already malicious when you approved it. `approve` prints the whole
-  definition and what the scanner finds in it, but the scanner misses most attacks.
+- a tool that was already malicious when you approved it. For a new tool, `check` and
+  `approve` print the whole definition and what the scanner finds in it, but the scanner
+  misses most attacks.
 - a change made after the last check, until you save the listing and check again.
 - a server that sends your client something other than the listing you saved.
 - a tool that starts doing something else and keeps its definition.
