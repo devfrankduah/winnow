@@ -17,7 +17,7 @@ order.
 - [ ] Look at <https://pypi.org/project/winnow-mcp/>. It has to say that there's no such
       page. (`winnow` itself belongs to another project.)
 - [ ] Make a PyPI account if you have none, confirm its email address and turn on
-      two-factor authentication. PyPI doesn't show the next form without them.
+      two-factor authentication. PyPI refuses the next step without them.
 - [ ] On <https://pypi.org/manage/account/publishing/>, add a
       [pending publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
       for GitHub:
@@ -29,6 +29,8 @@ order.
       | Repository name | `winnow` |
       | Workflow name | `publish.yml` |
       | Environment name | `pypi` |
+
+      This doesn't reserve the name: anyone can still take it until your first release.
 
 ## Each release
 
