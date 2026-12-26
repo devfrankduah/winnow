@@ -3827,13 +3827,16 @@ def test_the_readmes_links_work_on_pypi():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
         readme = re.sub(r"^```.*?^```", "", f.read(), flags=re.M | re.S)
-    links = re.findall(r"\]\(([^)\s]+)\)", readme)
+    links = re.findall(r"""(?:\]\(<?|\b(?:href|src)=["']?|^\[[^\]]+\]: *<?)([^)\s"'>]+)""", readme, flags=re.M)
     check("each is a whole address or a place on the page", len(links) > 20 and all(
         link.startswith(("https://", "#")) for link in links))
     files = [re.split("[?#]", m[1])[0] for link in links if (m := re.match(
         "https://(?:github.com/devfrankduah/winnow/blob|raw.githubusercontent.com/devfrankduah/winnow)/main/(.+)", link))]
-    check("and the files of this repository that they name are in it",
-          len(files) > 10 and all(os.path.isfile(os.path.join(root, *name.split("/"))) for name in files))
+    elsewhere = {f"https://github.com/devfrankduah/{name}" for name in (
+        "cleave", "forge", "glassbox", "winnow/actions/workflows/ci.yml", "winnow/actions/workflows/ci.yml/badge.svg")}
+    ours = [link for link in links if re.match("https://[^/]*github[^/]*/devfrankduah/", link) and link not in elsewhere]
+    check("and the files of this repository that they name are in it", len(files) == len(ours) > 10 and all(
+        os.path.isfile(os.path.join(root, *name.split("/"))) for name in files))
     headings = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in re.findall(r"^#+ (.+)$", readme, re.M)}
     check("and so are the headings", {link[1:] for link in links if link[0] == "#"} <= headings)
 
