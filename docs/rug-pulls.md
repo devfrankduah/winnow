@@ -54,7 +54,7 @@ would pass unseen: join the tools of all of them into one array first.
 
 `approve` prints the same thing for what it records, and it records without asking. Read
 the listing with `check` first. If you check a saved file and then approve what a server
-sends, what `approve` prints is the only sign of the second one.
+sends, `approve` records the second one, and what it prints is your first look at it.
 
 ## In CI
 

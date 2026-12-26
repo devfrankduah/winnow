@@ -114,8 +114,8 @@ Desktop, or with any client on Windows.
 - **`--pins` names a folder now, and used to name one file.** The old file can't be
   read, and `winnow.pins` says so. Run `check` with the name of a new folder first. It
   shows every definition as new and records nothing, so read them there, and then run
-  `approve` with the same folder. A change made since you last approved a tool won't be
-  pointed out.
+  `approve` with the same file and folder. A change made since you last approved a tool
+  won't be pointed out.
 
 ## The tools
 
@@ -155,17 +155,18 @@ flagged 12.
 
 A server can list a harmless tool when you approve it and change it later, which is
 called a rug pull. `winnow.pins` keeps each definition you approve, with its sha256, in
-a file of its own. Save the server's listing again later, and `check` compares the two:
+a file of its own:
 
 ```bash
-python -m winnow.pins approve tools.json --pins pins
 python -m winnow.pins check tools.json --pins pins
+python -m winnow.pins approve tools.json --pins pins
 ```
 
 `tools.json` is a saved `tools/list` response (or `-` for stdin), and `pins` is a
-folder. `approve` records the tools straight away, so to read them first, run `check`
-before it: with no pins yet, it shows every definition and records nothing. It exits
-with 1 if anything needs approval.
+folder. With no pins yet, `check` shows every definition and records nothing, so read
+them there. `approve` records what's in the file straight away. Save the server's
+listing again later and run `check` on it: it shows what changed, and exits with 1 if
+anything needs approval.
 
 **It checks that one file, when you run it, and nothing else.** It isn't connected to
 your client or the server, so it can't block a tool or warn you during a chat. It
