@@ -191,7 +191,9 @@ isn't in the table.
   time you save the listing and run it.
 - **It only sees the definition.** A tool can start doing something else, or return
   something harmful, without a word of its definition changing.
-- **It can't tell a rug pull from an update.** Both are changes. Someone has to read them.
+- **It can't tell a rug pull from an update.** Both are changes, and someone has to read
+  them. About half of the upgrades of 30 open-source servers changed or added a tool
+  ([measured](definition-changes.md)).
 - **Some Markdown passes.** Markdown shows a link's text and not its address, and drops
   most HTML tags. It also leaves out a footnote nothing refers to, extra cells in a
   table row, and what follows the language on a code fence. None of that is called out.

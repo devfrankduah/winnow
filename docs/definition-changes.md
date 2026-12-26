@@ -5,8 +5,128 @@ ordinary releases change definitions most of the time, people will learn to say 
 without reading, and the check stops protecting them. This study measures how often
 that would happen.
 
-**Status: this is the protocol. It was committed before any two releases were
-compared.** The results will go above it, and anything done differently will be listed.
+**About half of them.** In 684 upgrades of 30 popular open-source servers, winnow would
+have asked again in at least 344 (50%, 95% interval 41 to 60%) and at most 377 (55%, 46 to
+64%). Even 39% of patch releases, which should change the least, would make it ask.
+
+The protocol below was committed before any two releases were compared
+([commit db7972a](https://github.com/devfrankduah/winnow/commit/db7972a8961434e11212aa85af2d4e2f5091a7c6)). What was done
+differently is [listed](#how-far-to-trust-it).
+
+## Results
+
+| What winnow would do | Upgrades | Share | 95% interval, by server | if every upgrade were independent |
+| --- | --- | --- | --- | --- |
+| ask again, at least | 344 of 684 | 50% | 41% to 60% | 47% to 54% |
+| ask again, at most | 377 of 684 | 55% | 46% to 64% | 51% to 59% |
+
+The first row is certain from the source. The second adds the upgrades where the source
+leaves doubt. The last column is too narrow: it treats two releases of one server as if
+they had nothing to do with each other. A second way of allowing for servers gives 40 to
+60% for the first row. The mean of the 30 servers' own rates is 54%, so a few busy servers
+don't explain the result.
+
+| Release | Upgrades | Share | 95% interval, by server | if every upgrade were independent |
+| --- | --- | --- | --- | --- |
+| patch | 160 of 410 | 39% | 30% to 48% | 34% to 44% |
+| minor | 169 of 254 | 67% | 50% to 81% | 61% to 72% |
+| major | 15 of 20 | 75% | 45% to 100% | 53% to 89% |
+
+A bigger version step asks more often, but a patch release is no promise that the tools
+stayed the same. There are only 20 major releases, from 13 servers, so that row says little.
+
+| What changed | Upgrades | Share | 95% interval, by server | if every upgrade were independent |
+| --- | --- | --- | --- | --- |
+| a tool is new | 138 of 684 | 20% | 14% to 28% | 17% to 23% |
+| a tool changed | 305 of 684 | 45% | 35% to 54% | 41% to 48% |
+| description | 225 of 684 | 33% | 23% to 43% | 29% to 37% |
+| schema | 220 of 684 | 32% | 25% to 41% | 29% to 36% |
+| other | 57 of 684 | 8% | 4% to 14% | 6% to 11% |
+| a tool is gone | 35 of 684 | 5% | 3% to 8% | 4% to 7% |
+| only a library's version | 21 of 684 | 3% | 2% to 5% | 2% to 5% |
+
+An upgrade can be in several rows. New wording is as common as a new schema.
+
+**How much there is to read.** In half of the upgrades that ask, 3 tools or fewer changed or
+are new. In a quarter it's 8 or more, and the most is 287. The median is 2 tools for a
+patch, 4 for a minor and 6 for a major release.
+
+**How often.** The median server would ask about twice a month. A quarter of the servers would
+ask once in seven weeks or less, and a quarter about once a week or more. That's for someone who takes every
+release. Someone who upgrades less often is asked less often, with more to read each time.
+
+| Server | Releases | Asks again | Times a month | Tools, first and last |
+| --- | --- | --- | --- | --- |
+| openags/paper-search-mcp | v0.1.0 to v0.1.4 | 4 of 4 | 0.3 | 2, 63 |
+| taylorwilsdon/google_workspace_mcp | v1.26.0 to v2.11.0 | 27 of 29 | 7.7 | 119, 114 |
+| mixelpixx/KiCAD-MCP-Server | v2.3.0 to v2.10.0 | 11 of 12 | 2.2 | 180, 265 |
+| vmoranv/jshookmcp | v0.1.5 to v0.4.9 | 16 of 18 | 1.9 | 248, 747 |
+| Joooook/12306-mcp | v0.2.1 to v0.3.11 | 12 of 15 | 0.6 | 4, 8 |
+| ChromeDevTools/chrome-devtools-mcp | chrome-devtools-mcp-v0.20.1 to chrome-devtools-mcp-v1.17.0 | 23 of 29 | 2.5 | 41, 72 |
+| 54yyyu/zotero-mcp | v0.6.4 to v0.18.0 | 20 of 29 | 4.5 | 62, 57 |
+| ffroliva/gflow-cli | v0.100.1 to v0.123.0 | 20 of 29 | 15.6 | 20, 41 |
+| brightdata/brightdata-mcp | v2.9.2 to v5.2.0 | 19 of 29 | 2.1 | 21, 32 |
+| stickerdaniel/linkedin-mcp-server | v4.16.0 to v4.33.0 | 18 of 29 | 3.1 | 17, 33 |
+| zhizhuodemao/js-reverse-mcp | v2.0.1 to v5.0.0 | 18 of 29 | 2.6 | 21, 39 |
+| antvis/mcp-server-chart | 0.3.0 to 0.9.10 | 13 of 22 | 1.4 | 15, 27 |
+| firecrawl/firecrawl-mcp-server | v1.0.0 to v3.36.1 | 10 of 17 | 0.4 | 6, 30 |
+| apify/apify-mcp-server | v0.19.4 to v0.25.3 | 17 of 29 | 9.1 | 45, 48 |
+| blazickjp/arxiv-mcp-server | v0.4.12 to v0.8.3 | 8 of 14 | 1.0 | 10, 19 |
+| cjo4m06/mcp-shrimp-task-manager | v1.0.5 to v1.0.21 | 9 of 16 | 3.5 | 15, 15 |
+| mobile-next/mobile-mcp | 0.0.58 to 1.0.24 | 16 of 29 | 2.4 | 26, 37 |
+| AgentDeskAI/browser-tools-mcp | v1.0.0 to v2.0.4 | 3 of 6 | 0.1 | 7, 16 |
+| punitarani/fli | v0.1.0 to v0.11.1 | 3 of 6 | 0.1 | 0, 5 |
+| robotmcp/ros-mcp-server | v2.1.0 to v3.1.2 | 6 of 13 | 0.5 | 18, 31 |
+| samuelgursky/davinci-resolve-mcp | v10.0.0 to v11.14.0 | 13 of 29 | 36.0 | 427, 427 |
+| zereight/gitlab-mcp | v2.3.19 to v3.5.2 | 13 of 29 | 7.2 | 303, 309 |
+| svnscha/mcp-windbg | v0.2.0 to v1.7.0 | 9 of 22 | 0.7 | 6, 12 |
+| datagouv/datagouv-mcp | v0.2.5 to v1.0.3 | 11 of 29 | 1.0 | 7, 10 |
+| Get-Concord-AI/concord-mcp | v0.10.0 to v0.29.1 | 8 of 29 | 2.1 | 5, 5 |
+| qybaihe/bla | bla-agents-3.8.3 to bla-agents-3.13.1 | 5 of 29 | 9.5 | 31, 31 |
+| chrisryugj/korean-law-mcp | v4.15.46 to v4.15.75 | 5 of 29 | 11.7 | 110, 110 |
+| Mcp-Brasil/mcp-brasil | v0.2.0 to v0.16.0 | 3 of 26 | 0.3 | 1, 5 |
+| czlonkowski/n8n-mcp | v2.94.2 to v2.109.0 | 2 of 29 | 0.9 | 28, 29 |
+| doobidoo/mcp-memory-service | v11.13.0 to v14.1.0 | 2 of 29 | 0.6 | 8, 8 |
+
+### What this means for pinning
+
+This is my reading, not a measurement. A question every two weeks per server, with several
+servers, is often enough that people may start to approve without reading. Two things help:
+
+- Each question is usually small. winnow shows only the words that changed, in a few tools.
+- Pin the server's version too, and upgrade when you choose to. Then you expect the
+  question. A definition that changes while the version stays the same is the one to look
+  at closely, and HISTOR has seen that happen.
+
+The study counts changes. It doesn't say how many of them a person would call harmless.
+
+## How far to trust it
+
+- **Against a second reading.** 30 upgrades drawn at random were read as diffs, without
+  the program's answers in sight: 12 ask again, 17 don't, and 1 was unclear. The program
+  agreed on 28. It had missed a new tool that a loop makes from a table, and it had counted
+  15 descriptions as changed because each got the word `await` in front. 9 more upgrades
+  were passed over for having more than 1,000 changed lines, so the check says less about
+  big releases.
+- **After that, `tool_reader.py` was corrected**, and everything was collected again. That's
+  the one departure from the protocol, which says to show both. The first
+  numbers were 345 of 684 (50%, 41 to 60%) and at most 349 (51%, 42 to 61%). The lower
+  number hardly moved. The upper one grew, since a change in a table that tools are made
+  from, or in a text file that holds a description, now counts as doubt.
+- **Against running servers.** HISTOR has a tool count for the same version of six of the
+  packages. The source gives the same number for three (5, 19 and 34) and 30 instead of 32
+  for a fourth. For the other two it gives far more: 67 instead of 32, and 743 instead of 8.
+  Those servers show a client only some of their tools unless a setting asks for the rest.
+  Two more look the same way from other versions. A change to a tool that isn't shown
+  wouldn't make winnow ask. Without those four servers the first row is 287 of 579 (50%,
+  39 to 60%).
+- **10 of 726 releases weren't readable** by the fourth rule, 9 of them from one server, and
+  the upgrades from and to them are left out.
+- **A tool's text can come from somewhere the source doesn't show**, such as a library or a
+  website. 21 upgrades (3%) changed only the version asked for of a library that turns code
+  into definitions.
+
+# The protocol
 
 ## What's already known
 

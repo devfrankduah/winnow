@@ -18,6 +18,7 @@ import os
 import random
 import re
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -3019,6 +3020,45 @@ def test_definition_changes_counts_upgrades_by_server():
     check("both ways of counting servers agree",
           all(abs(a - b) < 0.05 for a, b in zip(apart["by_server"], apart["linearized"])))
     check("t matches the printed tables", [round(study._t(n), 2) for n in (5, 10, 29)] == [2.57, 2.23, 2.05])
+
+
+def test_definition_changes_doc_matches_the_data():
+    from experiments import definition_changes as study
+    with open(os.path.join(study.HERE.parent, "docs", "definition-changes.md"), encoding="utf-8") as f:
+        doc = f.read()
+    for name, table in study.tables().items():
+        check(f"the doc has the table {name!r}", table in doc)
+    servers = json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
+    releases = [release for server in servers for release in server["releases"]]
+    asking = [u["changed"] + u["new"] for server in servers for u in server["upgrades"] if study.asks_again(u)]
+    quarters = statistics.quantiles(asking, n=4, method="inclusive")
+    monthly = statistics.quantiles(map(study.asks_in_a_month, servers), n=4, method="inclusive")
+    fewer = "ChromeDevTools/chrome-devtools-mcp", "vmoranv/jshookmcp", "zereight/gitlab-mcp", "chrisryugj/korean-law-mcp"
+    without = study.rate([s["upgrades"] for s in servers if s["repo"] not in fewer], study.asks_again)
+    least, most = (study.rate([s["upgrades"] for s in servers], happens) for happens in (study.asks_again, study.may_ask_again))
+    text = " ".join(doc.split())
+    for claim in (f"In {least['n']} upgrades of {len(servers)} popular open-source servers",
+                  "at least {k} ({share:.0%}, 95% interval {0:.0f} to {1:.0%})".format(
+                      100 * least["by_server"][0], least["by_server"][1], **least),
+                  "at most {k} ({share:.0%}, {0:.0f} to {1:.0%})".format(100 * most["by_server"][0], most["by_server"][1], **most),
+                  f"servers gives {100 * least['linearized'][0]:.0f} to {least['linearized'][1]:.0%} for the first row",
+                  f"own rates is {least['mean']:.0%}",
+                  f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more, "
+                  f"and the most is {max(asking)}",
+                  f"first row is {without['k']} of {without['n']} ({without['share']:.0%}, "
+                  f"{100 * without['by_server'][0]:.0f} to {without['by_server'][1]:.0%})",
+                  f"{sum(not r['readable'] for r in releases)} of {len(releases)} releases weren't readable"):
+        check(f"the doc says {claim!r}", claim in text)
+    check("the median server asks twice a month, and the quarters are where the doc puts them",
+          [round(n, 1) for n in monthly] == [0.6, 2.1, 4.3])
+    read = json.loads((study.HERE / "definition_audit.json").read_text(encoding="utf-8"))
+    counts = collections.Counter(row["asks"] for row in read["read"])
+    check("the second reading is counted right", f"{counts['yes']} ask again, {counts['no']} don't, and {counts['unclear']} was "
+          "unclear" in text and f"{read['passed_over']} more upgrades were passed over" in text)
+    by_upgrade = {(server["repo"], u["to"]): u for server in servers for u in server["upgrades"]}
+    check("the corrected reader leaves doubt where it disagreed, and nowhere else",
+          sorted(study.may_ask_again(u) and not study.asks_again(u) or study.asks_again(u) == (row["asks"] == "yes")
+                 for row in read["read"] for u in [by_upgrade[row["repo"], row["to"]]]) == [True] * len(read["read"]))
 
 
 def test_definition_sample_names_every_candidate_and_reason():
