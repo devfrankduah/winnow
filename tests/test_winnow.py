@@ -4430,7 +4430,7 @@ def test_live_starts_a_server_by_its_short_name():
     arguments = ["one two", "https://a.example/?b=1&c=2", "%PATH%", "%20", '{"d": "e&f"}', '"&g', "^h^", "i\\", "j k\\",
                  '\\"l', "!PATH!", "$HOME", "<m>|n", "(o)", ""]
     with tempfile.TemporaryDirectory() as d:
-        folder = os.path.join(d, "100% a&b")
+        folder = os.path.join(d, "%PATH% a&b")
         os.mkdir(folder)
         # some .cmd files compare an argument with a word, and quotes around it would be part of it
         script, text = (("server.cmd", f'@if not [%1]==[children] exit /b 1\n@"{sys.executable}" "{_FIXTURE_SERVER}" %*\n')
