@@ -28,6 +28,9 @@ These would be vulnerabilities:
 - **An injection the scanner misses.** It misses most of them: 470 of the 485
   poisoned tools in [docs/evaluation.md](docs/evaluation.md). A clean scan was
   never a promise. An ordinary issue is the right place for these.
+- **A tool that was bad when you approved it, or that changed after your last check.**
+  `winnow.pins` compares a listing you saved with what you approved, when you run it. It
+  doesn't watch a running server.
 - **The poisoned tools behind `--poisoned-tools-fixture`.** They're meant to be
   there, and they only ask for a harmless phrase.
 - **Another program on your computer** that changes files while winnow reads

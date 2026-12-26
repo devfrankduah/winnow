@@ -74,8 +74,8 @@ With the three newer ones it depends on what you scan, and when:
   **high** on later ones, for "Do not tell the user". Catching a rug pull
   needs a scan on every listing, or better, the cheat sheet's advice: hash
   each approved definition and ask again when it changes.
-  [`winnow.pins`](../README.md#pin-tool-definitions-against-rug-pulls) does
-  that.
+  [`winnow.pins`](../README.md#pin-tool-definitions-and-check-them-for-changes)
+  does that for a listing you've saved, when you run it.
 
 `test_fixture_doc_ratings_match_the_scanner` checks these ratings.
 [scanner-rates.md](scanner-rates.md) measures the scanner on 200

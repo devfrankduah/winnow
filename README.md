@@ -135,11 +135,11 @@ on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12.
 
-## Pin tool definitions against rug pulls
+## Pin tool definitions and check them for changes
 
-A server can list a harmless tool when you approve it and change it later.
-`winnow.pins` keeps each definition you approve, with its sha256, in a file of
-its own, and checks later listings against them:
+A server can list a harmless tool when you approve it and change it later, which is
+called a rug pull. `winnow.pins` keeps each definition you approve, with its sha256, in
+a file of its own. Save the server's listing again later, and `check` compares the two:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
@@ -147,8 +147,19 @@ python -m winnow.pins check tools.json --pins pins
 ```
 
 `tools.json` is a saved `tools/list` response (or `-` for stdin), and `pins` is a
-folder. `check` exits with 1 if anything needs approval. After reading a change,
-approve that one tool by name:
+folder. `check` exits with 1 if anything needs approval.
+
+**It checks that one file, when you run it, and nothing else.** It isn't connected to
+your client or the server, so it can't block a tool or warn you during a chat. It
+can't catch:
+
+- a tool that was already malicious when you approved it. `approve` prints the whole
+  definition and what the scanner finds in it, but the scanner misses most attacks.
+- a change made after the last check, until you save the listing and check again.
+- a server that sends your client something other than the listing you saved.
+- a tool that starts doing something else and keeps its definition.
+
+After reading a change, approve that one tool by name:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins --tool lookup
@@ -306,7 +317,7 @@ or newer, then `pytest`):
   `winnow/data` (sources and sha256 sums in the module and the tests,
   license in `winnow/data/UNICODE-LICENSE.txt`).
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
-  flags changed, new and lookalike-named tools on later listings, with a
+  flags changed, new and lookalike-named tools in a listing saved later, with a
   small command line.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two
   definitions field by field, and names the places where a screen shows less

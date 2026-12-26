@@ -1,5 +1,5 @@
 name: winnow pins
-description: Fails when the tools an MCP server lists aren't the ones you approved.
+description: Fails when the tools in a saved MCP listing aren't the ones you approved.
 inputs:
   listing:
     description: The file with the server's tools/list response.

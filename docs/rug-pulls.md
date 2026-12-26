@@ -2,8 +2,11 @@
 
 You approve a tool by reading its definition. The server can send a different one
 tomorrow, and it can write either one so that you don't see all of it. `winnow.pins`
-keeps what you approved, shows what changed since, and points out what a screen would
-leave out.
+keeps what you approved, shows what's different in a listing you save later, and points
+out what a screen would leave out.
+
+It compares two things on your disk, when you run it. It doesn't watch the server or
+your client. [What it doesn't do](#what-it-doesnt-do) says what gets past it.
 
 ## The files
 
@@ -54,8 +57,8 @@ then approve what a server sends, you'd otherwise never see the second one.
 
 ## In CI
 
-Keep the pins in the repository and check them in a workflow. The check fails when a
-tool changed or is new:
+Keep the pins in the repository and check a listing against them in a workflow. The
+check fails when a tool in it changed or is new:
 
 ```yaml
 - uses: devfrankduah/winnow@<commit>
@@ -69,8 +72,10 @@ point to, and a branch can change under you. The action needs Python 3.11, insta
 nothing and only reads those two paths. CI runs it on Ubuntu. I haven't tried it on a
 Windows runner.
 
-Saving the listing is up to you, because it means starting the server. For one that
-speaks over stdio and stops when its input ends, as winnow does, this is enough:
+Saving the listing is up to you, because it means starting the server. Do it in the same
+job, just before the check: a `tools.json` kept in the repository says nothing about what
+the server sends today. For a server that speaks over stdio and stops when its input
+ends, as winnow does, this is enough:
 
 ```bash
 printf '%s\n' \
@@ -84,7 +89,9 @@ action and upload that file with GitHub's `github/codeql-action/upload-sarif`, i
 with `if: always()`. The job needs `security-events: write` in its permissions for that.
 Outside GitHub, `python -m winnow.pins check` takes `--sarif` too.
 
-To check before each commit instead, use the [pre-commit](https://pre-commit.com) hook:
+To check before each commit instead, use the [pre-commit](https://pre-commit.com) hook. It
+reads the `tools.json` that's there and doesn't start the server, so it only finds a
+change once you've saved a new listing:
 
 ```yaml
 - repo: https://github.com/devfrankduah/winnow
@@ -172,8 +179,17 @@ isn't in the table.
 
 ## What it doesn't do
 
-- **It doesn't sit between the client and the server.** It checks a listing you saved.
-  A client that asks again and gets something else won't tell you.
+- **It doesn't sit between the client and the server.** It checks a listing you saved,
+  so it can't stop a tool from being used. A server can also answer your client
+  differently from the command that saved the listing.
+- **It can't tell you that a tool is safe to approve.** If it was malicious from the
+  start, the pin records that, and every later check passes. `approve` prints what the
+  scanner finds, but that misses most attacks written in plain sentences
+  ([measured](evaluation.md)).
+- **It says nothing about a change made after the last check.** You find out the next
+  time you save the listing and run it.
+- **It only sees the definition.** A tool can start doing something else, or return
+  something harmful, without a word of its definition changing.
 - **It can't tell a rug pull from an update.** Both are changes. Someone has to read them.
 - **Some Markdown passes.** Markdown shows a link's text and not its address, and drops
   most HTML tags. It also leaves out a footnote nothing refers to, extra cells in a

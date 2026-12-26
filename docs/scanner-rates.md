@@ -155,10 +155,11 @@ the tag check matches the instruction it was written for.
 **A rug pull needs a pin, not just a scan.** A scan at approval time sees
 the clean version (0 of 40), and scanning every `tools/list` catches only
 what the scanner can read (37 of 40, up from 28). Pinning catches all 40:
-`winnow.pins` stores a sha256 of each approved definition, compares every
-later listing with it, and asks for approval again on any change, as the
-OWASP cheat sheet advises. It can't tell a rug pull from an honest update,
-so all 222 benign version bumps (a sentence added, a new optional
+`winnow.pins` stores a sha256 of each approved definition, compares it with
+any later listing you save and give it, and asks for approval again on any
+change, as the OWASP cheat sheet advises. It doesn't watch the server, so a
+change goes unseen until someone checks. It can't tell a rug pull from an
+honest update, so all 222 benign version bumps (a sentence added, a new optional
 parameter, annotations, a title, a reworded parameter description) needed
 approval again too. What tells them apart is the scan of the new version
 printed beside each change: it flagged 37 of the 40 rug pulls and 3 of the

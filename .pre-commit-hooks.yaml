@@ -1,6 +1,6 @@
 - id: winnow-pins
   name: winnow pins
-  description: Fails when the tools an MCP server lists aren't the ones you approved.
+  description: Fails when the tools in a saved MCP listing aren't the ones you approved.
   entry: winnow-pins check
   language: python
   pass_filenames: false
