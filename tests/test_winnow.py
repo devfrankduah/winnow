@@ -12,6 +12,7 @@ import ast
 import collections
 import concurrent.futures
 import contextlib
+import datetime
 import hashlib
 import importlib.util
 import io
@@ -23,6 +24,7 @@ import re
 import shlex
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -3099,6 +3101,234 @@ def test_scoreboard_doc_matches_the_results():
         check(f"docs/scoreboard.md says {claim!r}", claim in doc)
     check("and only MCP Observatory has errors", {name for name, n in errors.items() if n} == {"MCP Observatory"})
     check("the README quotes it", f"it came {place}th of {len(caught)} at catching the poisoned tools" in text("README.md"))
+
+
+_PYTHON_SERVER = '''
+from fastmcp import FastMCP
+mcp = FastMCP("notes")
+LIMIT = 10
+@mcp.tool()
+def find(word: str, limit: int = LIMIT) -> str:
+    """Finds a note."""
+    return word
+'''
+_SCRIPT_SERVER = '''
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+const LIMIT = 10;
+server.registerTool("find", { description: "Finds a note.", inputSchema: { limit: z.number().max(LIMIT) } }, run);
+'''
+
+
+def test_tool_reader_sees_a_changed_definition_and_not_a_changed_layout():
+    from experiments import definition_changes as study, tool_reader as reader
+    sources = {"server.py": _PYTHON_SERVER}
+    if importlib.util.find_spec("tree_sitter"):     # CI has only the standard library's parser
+        sources["server.ts"] = _SCRIPT_SERVER
+    for path, source in sources.items():
+        was = {**reader.read_tools({path: source}), "libraries": []}
+        check(f"{path}: the tool is read", list(was["tools"]) == ["find"] and was["unread"] == [])
+        for old, new, field in (("Finds a note.", "Finds any note.", "description"),
+                                ("LIMIT = 10", "LIMIT = 20", "schema"),
+                                ("LIMIT", "MOST", None), ("LIMIT = 10", "LIMIT  =  10   ", None)):
+            now = {**reader.read_tools({path: source.replace(old, new)}), "libraries": []}
+            seen = study.compare(was, now)
+            check(f"{path}: {old!r} to {new!r} changes {field}",
+                  (seen["changed"], seen["new"], seen["maybe"]) == (int(field is not None), 0, 0)
+                  and [k for k in ("description", "schema", "other") if seen[k]] == [field] * (field is not None))
+    check("a tool with no name in the source is reported",
+          len(reader.read_tools({"mcp.py": "from mcp import t\nt.add_tool(f)"})["unread"]) == 1)
+
+
+_BUILT_NAMES = '''import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+const TABLE = [{ id: "books", about: "Finds a book." }];
+for (const { id, about } of TABLE) {
+  const name = `find_${id}`;
+  addTool({ name, description: about, parameters: z.object({}), execute: run });
+}
+addTool({ name: "plan", description: await load("tools/plan.md"), parameters: z.object({}), execute: run });
+'''
+
+
+def test_tool_reader_notices_text_that_is_kept_elsewhere():
+    from experiments import definition_changes as study, tool_reader as reader
+    ids = {"src/en/tools/plan.md": "1", "src/plan.md": "2"}
+
+    def read(source, ids=ids):
+        listing = {**reader.read_tools({"server.ts": source}), "libraries": []}
+        study._add_text_files(listing["tools"], ids)
+        return listing
+    if importlib.util.find_spec("tree_sitter"):
+        was = read(_BUILT_NAMES)
+        check("a name that a loop builds is reported", list(was["tools"]) == ["plan"] and len(was["unread"]) == 1)
+        for change, now, least, most in (
+                ("a row of the loop's table", read(_BUILT_NAMES.replace('" }]', '" }, { id: "maps", about: "Finds a map." }]')), False, True),
+                ("the file with the description", read(_BUILT_NAMES, {**ids, "src/en/tools/plan.md": "3"}), False, True),
+                ("another file", read(_BUILT_NAMES, {**ids, "src/plan.md": "3"}), False, False),
+                ("an await", read(_BUILT_NAMES.replace("await ", "")), False, False)):
+            upgrade = study.compare(was, now)
+            check(f"{change}: asks again {least}, may ask {most}",
+                  (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+
+
+_LISTED_TOOLS = '''from mcp.server.fastmcp import FastMCP
+from .registry import ToolDef
+from .auth import signed_in
+
+def find(text: str) -> str:
+    """Finds a note."""
+
+@signed_in("notes")
+async def add(service, text: str) -> str:
+    """Adds a note."""
+
+TOOLS = [ToolDef(name="remove", description="Removes a note.", input_schema={"type": "object"}, cost=1)]
+mcp = FastMCP("notes")
+mcp.tool(find, tags={"read"})
+mcp.tool()(add)
+mcp.tool(missing)
+'''
+
+
+def test_tool_reader_knows_what_a_client_isnt_sent():
+    from experiments import definition_changes as study, tool_reader as reader
+
+    def read(source, path="mcp/server.py"):
+        return {**reader.read_tools({path: source}), "libraries": []}
+    was = read(_LISTED_TOOLS)
+    check("tools from a table, and from a function handed over, are read",
+          sorted(was["tools"]) == ["add", "find", "remove"] and len(was["unread"]) == 1)
+    for old, new, least, most in (
+            ("Finds a note.", "Finds any note.", True, True), ("Removes a note.", "Removes any note.", True, True),
+            ("text: str) -> str:\n    \"\"\"Adds", "text: int) -> str:\n    \"\"\"Adds", True, True),
+            ("add(service,", "add(notes_service,", False, True), ("cost=1", "cost=2", False, True)):
+        assert old in _LISTED_TOOLS
+        upgrade = study.compare(was, read(_LISTED_TOOLS.replace(old, new)))
+        check(f"{old!r} to {new!r}: asks again {least}, may ask {most}",
+              (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+    if importlib.util.find_spec("tree_sitter"):
+        was = read(_SCRIPT_SERVER, "server.ts")
+        fields = "{ limit: z.number().max(LIMIT) }"
+        for old, new, least, most in (
+                (fields, f"z.object({fields})", False, False), (fields, f"z.object({fields}).strict()", True, True),
+                ("description:", "needsPayment: true, description:", False, True),
+                ("description:", "annotations: { readOnlyHint: true }, description:", True, True)):
+            upgrade = study.compare(was, read(_SCRIPT_SERVER.replace(old, new), "server.ts"))
+            check(f"{old!r} to {new!r}: asks again {least}, may ask {most}",
+                  (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+
+
+def test_definition_changes_counts_upgrades_by_server():
+    from experiments import definition_changes as study
+    check("versions are the stable ones, in order, of the most tagged package",
+          study.versions(["v1.10.0", "v1.9.0", "1.9.0", "v2.0.0-rc.1", "sdk-v1.0.0", "latest"])
+          == [((1, 9, 0), "1.9.0"), ((1, 10, 0), "v1.10.0")])
+    one = {"description": "d", "schema": "s", "other": "", "code": []}
+    two = {**one, "description": "e"}
+
+    def seen(was, now, unread=()):
+        return study.compare({"tools": was, "unread": [], "libraries": []},
+                             {"tools": now, "unread": list(unread), "libraries": []})
+    for name, upgrade, least, most in (
+            ("nothing", seen({"a": [one]}, {"a": [one]}), False, False),
+            ("a removed tool", seen({"a": [one], "b": [one]}, {"a": [one]}), False, False),
+            ("a new tool", seen({"a": [one]}, {"a": [one], "b": [one]}), True, True),
+            ("a new description", seen({"a": [one]}, {"a": [two]}), True, True),
+            ("one of two definitions", seen({"a": [one, two]}, {"a": [one]}), False, True),
+            ("code that finishes the schema", seen({"a": [one]}, {"a": [{**one, "code": ["f()"]}]}), False, True),
+            ("a place that can't be read", seen({"a": [one]}, {"a": [one]}, ["x.ts:3: no name"]), False, True)):
+        check(f"{name}: asks again {least}, may ask {most}",
+              (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+    yes, no = seen({}, {"a": [one]}), seen({}, {})
+    alike = study.rate([[yes, no]] * 20, study.asks_again)
+    apart = study.rate([[yes, yes]] * 10 + [[no, no]] * 10, study.asks_again)
+    check("the interval is wider when servers differ, and the share is the same",
+          alike["share"] == apart["share"] == 0.5 and alike["by_server"] == (0.5, 0.5)
+          and apart["by_server"][0] < 0.35 and apart["by_server"][1] > 0.65
+          and apart["independent"] == alike["independent"])
+    check("both ways of counting servers agree",
+          all(abs(a - b) < 0.05 for a, b in zip(apart["by_server"], apart["linearized"])))
+    check("t matches the printed tables", [round(study._t(n), 2) for n in (5, 10, 29)] == [2.57, 2.23, 2.05])
+
+
+def test_definition_changes_doc_matches_the_data():
+    from experiments import definition_changes as study
+    with open(os.path.join(study.HERE.parent, "docs", "definition-changes.md"), encoding="utf-8") as f:
+        doc = f.read()
+    for name, table in study.tables().items():
+        check(f"the doc has the table {name!r}", table in doc)
+    servers = json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
+    audit = json.loads(study.AUDIT.read_text(encoding="utf-8"))
+    releases = {(server["repo"], release["tag"]): release for server in servers for release in server["releases"]}
+    upgrades = [upgrade for server in servers for upgrade in server["upgrades"]]
+    asking = {level: [u["changed"] + u["new"] for u in upgrades if study.asks_again(u) and level in ("all", u["level"])]
+              for level in ("all", "patch", "minor", "major")}
+    quarters = statistics.quantiles(asking["all"], n=4, method="inclusive")
+    monthly = statistics.quantiles(map(study.asks_in_a_month, servers), n=4, method="inclusive")
+    hiding = {"ChromeDevTools/chrome-devtools-mcp", "vmoranv/jshookmcp", "54yyyu/zotero-mcp", "apify/apify-mcp-server",
+              "chrisryugj/korean-law-mcp", "Mcp-Brasil/mcp-brasil", "samuelgursky/davinci-resolve-mcp", "zereight/gitlab-mcp"}
+
+    def rate(happened, counts=lambda upgrade: True, among=servers):
+        return study.rate([server["upgrades"] for server in among], happened, counts)
+
+    def interval(found, kind="by_server"):
+        return "{0:.0f} to {1:.0%}".format(100 * found[kind][0], found[kind][1])
+    least, most = rate(study.asks_again), rate(study.may_ask_again)
+    shown = rate(study.asks_again, among=[server for server in servers if server["repo"] not in hiding])
+    patch = rate(study.asks_again, lambda upgrade: upgrade["level"] == "patch")
+    library = rate(lambda upgrade: upgrade["library"] and not study.may_ask_again(upgrade))
+    counted = [(releases[row["repo"], row["tag"]]["tools"], row["shown"]) for row in audit["histor"]]
+    same, other = sorted(a for a, b in counted if a == b), [f"{a} instead of {b}" for a, b in counted if a != b]
+    text = " ".join(doc.split())
+    claims = [f"In {least['n']} upgrades of {len(servers)} popular open-source servers",
+              f"at least {least['k']} ({least['share']:.0%}, 95% interval {interval(least)})",
+              f"at most {most['k']} ({most['share']:.0%}, {interval(most)})", f"Even {patch['share']:.0%} of patch releases",
+              f"| third, used above | {least['k']} ({least['share']:.0%}, {interval(least)}) "
+              f"| {most['k']} ({most['share']:.0%}, {interval(most)}) |",
+              f"servers gives {interval(least, 'linearized')} for the first row", f"own rates is {least['mean']:.0%}",
+              f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more.",
+              f"of the {max(asking['all'])} tools only call", f"by default, and [without them](#how-far-to-trust-it) it's {shown['share']:.0%}",
+              "The median is {:.0f} tools for a patch, {:.0f} for a minor and "
+              "{:.0f} for a major release".format(*(statistics.median(asking[level]) for level in ("patch", "minor", "major"))),
+              "only {} major releases, from {} servers".format(
+                  sum(u["level"] == "major" for u in upgrades), sum(any(u["level"] == "major" for u in s["upgrades"]) for s in servers)),
+              f"Without those eight the first row is {shown['k']} of {shown['n']} ({shown['share']:.0%}, {interval(shown)})",
+              f"{sum(not r['readable'] for r in releases.values())} of {len(releases)} releases weren't readable",
+              f"{library['k']} upgrades ({library['share']:.0%}) changed only the version",
+              "the same number for four ({}, {}, {} and {})".format(*same), *other]
+    first, second = audit["readings"]
+    for reading in audit["readings"]:
+        counts = collections.Counter(row["asks"] for row in reading["read"])
+        claims.append(f"{counts['yes']} ask again, {counts['no']} don't")
+    by_upgrade = {(server["repo"], u["to"]): u for server in servers for u in server["upgrades"]}
+    pairs = [(row, by_upgrade[row["repo"], row["to"]]) for row in second["read"]]
+    agreed = sum((row["asks"] == "yes") == study.asks_again(u) == study.may_ask_again(u)
+                 and all(row[part] == u[part] for part in ("new", "changed", "removed")) for row, u in pairs)
+    doubt = sum(row["asks"] == "no" and study.may_ask_again(u) and not study.asks_again(u) for row, u in pairs)
+    missed = sum(row["asks"] == "yes" and not study.may_ask_again(u) for row, u in pairs)
+    claims += [f"for {agreed}. It left doubt over {doubt} that don't ask, and it missed {missed}:",
+               f"draws passed over {first['passed_over']} and {second['passed_over']} upgrades"]
+    for claim in claims:
+        check(f"the doc says {claim!r}", claim in text)
+    check("eight servers are left out, and each is named", len(hiding) == 8 and all(name in doc for name in hiding))
+    check("the median server asks twice a month, and the quarters are where the doc puts them",
+          [round(n, 1) for n in monthly] == [0.9, 2.1, 5.4])
+    days = [[datetime.date.fromisoformat(release["date"]) for release in server["releases"]] for server in servers]
+    check("four servers' releases span under 40 days", sum((max(d) - min(d)).days < 40 for d in days) == 4)
+
+
+def test_definition_sample_names_every_candidate_and_reason():
+    from experiments import definition_changes as study
+    with open(study.SAMPLE, encoding="utf-8") as f:
+        rows = json.load(f)["candidates"]
+    chosen = [row for row in rows if "newest" in row and "out" not in row]
+    stars = [row["stars"] for row in rows]
+    check("200 candidates by stars, 30 chosen", len(rows) == study.INSPECTED and len(chosen) == study.SERVERS
+          and stars == sorted(stars, reverse=True))
+    check("each one before the last chosen has a reason or is in",
+          all("out" in row or "newest" in row for row in rows[:rows.index(chosen[-1])]))
+    check("the chosen ones pass the rules", all(
+        row["license"] in study.LICENSES and row["versions"] >= study.FEWEST_VERSIONS and row["is"] == "one server"
+        and row["tools"] >= study.READ_SHARE * (row["tools"] + row["unread"]) for row in chosen))
 
 
 def test_learned_baseline_splits_by_server_and_matches_the_doc():
