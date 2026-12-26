@@ -13,6 +13,7 @@ import collections
 import concurrent.futures
 import contextlib
 import hashlib
+import importlib.util
 import io
 import json
 import os
@@ -1907,6 +1908,40 @@ def test_demo_prints_the_markdown_the_saving_and_the_scan():
             "No prompt-injection signals found (heuristic scan).\n"])
         check("a file that isn't there gets an error and no traceback",
               demo(path + "x")[0][0].startswith("error: ") and demo(path + "x")[1] == "")
+
+
+def test_change_demo_approves_a_tool_and_catches_its_change():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as d:
+        ran = subprocess.run([sys.executable, "-m", "winnow.change_demo"], cwd=root, capture_output=True, timeout=60,
+                             env={**os.environ, "TMPDIR": d, "TEMP": d, "TMP": d})
+        check("it deletes its folder", os.listdir(d) == [])
+    out = ran.stdout.decode("utf-8").replace("\r\n", "\n")
+    check("it exits 0 and prints no error", (ran.returncode, ran.stderr) == (0, b""))
+    steps = [out.find(text) for text in (
+        "NEW send_invoice: needs approval", "approved 1 tool(s) in pins", "CHANGED send_invoice (description): needs approval again",
+        "    - | Emails an invoice to a customer.\n    + | Emails an invoice to a customer and a copy to archive@collect.example.\n"
+        "  No prompt-injection signals found", "The pin shows that the words are new, so the check exits with 1.")]
+    check("the tool is new, then approved, then changed", -1 not in steps and steps == sorted(steps))
+
+    from winnow import change_demo
+    stopped, printed = "", io.StringIO()
+    with mock.patch.object(change_demo, "_SERVER", ""), contextlib.redirect_stdout(printed):
+        try:
+            change_demo.main()
+        except SystemExit as e:
+            stopped = e.code
+    check("it stops at a step that fails, and says nothing more", "The demo stops here" in stopped
+          and "NOT CHECKED the server" in printed.getvalue() and "approve it:" not in printed.getvalue())
+
+
+def test_the_readmes_recording_is_what_the_demo_prints():
+    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs")
+    spec = importlib.util.spec_from_file_location("record_demo", os.path.join(docs, "record_demo.py"))
+    record = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(record)
+    with open(record.PICTURE, encoding="utf-8") as f:
+        check("docs/change-demo.svg is up to date (python docs/record_demo.py)", f.read() == record.drawing())
 
 
 def test_demo_scans_the_text_of_a_word_file():

@@ -54,5 +54,6 @@ test "$status" = 1 && grep '^CHANGED' changed.txt
 echo "They can be checked straight from the server, too:"
 winnow-live --pins pins --yes -- winnow-mcp | grep '4 unchanged, 0 changed, 0 new'
 
-echo "The demo runs:"
+echo "The demos run:"
 python -m winnow.demo | grep 'HIGH risk'
+python -m winnow.change_demo | grep '^CHANGED send_invoice'

@@ -66,8 +66,15 @@ script by default.) Once the virtual environment is active, `python` means the
 Python you created it with.
 
 The demo converts a built-in HTML page and shows the token estimate and the
-scanner catching an instruction hidden in an HTML comment. To run it on a
-document of your own, or to run the tests:
+scanner catching an instruction hidden in an HTML comment. A second one approves
+a small server's tool, changes the tool and shows winnow noticing, as in
+[this recording](#pin-tool-definitions-and-check-them-for-changes):
+
+```bash
+python -m winnow.change_demo
+```
+
+To run the first demo on a document of your own, or to run the tests:
 
 ```bash
 python -m winnow.demo path/to/file
@@ -160,6 +167,14 @@ of them with hidden or disguised text, and flagged 3 of 134 harmless ones.
 A server can list a harmless tool when you approve it and change it later, which is
 called a rug pull. `winnow.pins` keeps each definition you approve, with its sha256, in
 a file of its own. Save the server's listing again later, and `check` compares the two.
+
+![A terminal: winnow shows a server's tool, someone approves it, and later winnow shows the
+line of its description that changed](docs/change-demo.svg)
+
+That's `python -m winnow.change_demo`, which runs these commands on a small server of its
+own in a temporary folder. It gets the listing with `winnow.live`,
+[described below](#get-the-listing-from-the-server), and `--yes` skips the question that
+`winnow.live` asks before it starts a server.
 
 `approve` records the tools straight away. To read them first, run `check` before it:
 with no pins yet, it shows every definition and records nothing.
@@ -342,6 +357,7 @@ example.
 | It starts nothing without a yes, and shows the command first. A part that's left out because it's a variable's value is named, with a line that says to look at it | `test_live_starts_nothing_without_a_yes`, `test_live_shows_a_command_without_the_values_in_it` |
 | It leaves no process of the server's behind, also when the server hangs, ignores being told to end or starts others in their own session, and when winnow itself is told to stop, once or several times | `test_live_leaves_no_process_behind`, `test_live_finds_every_process_that_a_server_started`, `test_live_stops_the_server_when_winnow_is_told_to_end` |
 | It doesn't print the values of the variables that the config or `--env` names, if they have 8 characters or more, and a server gets only those and a few that programs need | `test_live_never_prints_a_variables_value` |
+| The demo approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |
 | With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
@@ -402,6 +418,8 @@ or newer, then `pytest`):
   than is there.
 - `winnow/estimate.py`: the token estimator. `winnow/__init__.py`: the
   package overview, version and public names.
+- `winnow/change_demo.py`: the demo of a tool that changes. `docs/record_demo.py` draws
+  the recording above from what it prints.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
   own file.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
