@@ -156,6 +156,8 @@ def list_tools(server: Server, seconds: float = SECONDS) -> list:
     if sys.platform == "win32":         # finds npx.cmd for npx, as a client does
         argv[0] = shutil.which(argv[0], path=env.get("PATH")) or argv[0]
         if argv[0].rstrip(". ").lower().endswith((".cmd", ".bat")):     # Windows drops dots and spaces at the end
+            if not os.path.exists(os.path.join(server.cwd or "", argv[0])):
+                raise ValueError("it couldn't be started: there's no such file")    # cmd.exe would start anyway
             argv = _for_batch_file(argv)
     lines, outgoing = queue.SimpleQueue(), queue.SimpleQueue()
     with _ending.held(lines):

@@ -4398,8 +4398,9 @@ def test_live_says_why_a_server_wasnt_checked():
                 ("deep", "30", "its listing is nested too deeply")):
             check(f"{how}: {why}", code == 2 and f"NOT CHECKED the server: {why}" in out)
             check(f"{how}: it took {took:.1f} s", took < 20)
-        code, out = _live("--pins", d, "--yes", "--", os.path.join(d, "no such program"))
-        check("a command that isn't there", code == 2 and "it couldn't be started" in out)
+        for name in "no such program", "gone.cmd":
+            code, out = _live("--pins", d, "--yes", "--", os.path.join(d, name))
+            check(f"a command that isn't there: {name}", code == 2 and "it couldn't be started" in out)
         for args in ([], ["--config", "x", "--", "y"], ["--env", "WINNOW_NOT_SET", "--", "y"],
                      ["--config", "x", "--env", "PATH"], ["--timeout", "0", "--", "y"], ["--timeout", "nan", "--", "y"]):
             code, out = _live("--pins", d, *args)
