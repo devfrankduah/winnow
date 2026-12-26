@@ -144,7 +144,9 @@ These were read before the protocol was written.
   the registry's servers with several versions changed what they advertise there, and
   that the registry keeps no version of the tool definitions.
 - [Bharti](https://arxiv.org/abs/2608.00997) follows 19,099 registry entries for 89
-  days: 11.9% of the descriptions change within 30 days.
+  days: 11.9% of the descriptions change within 30 days. (Corrected after the study: the
+  paper says that of the descriptors, which hold more. 8.6% of the servers ever rewrite a
+  description.)
 - [MCPEvol-Bench](https://arxiv.org/abs/2607.14642) follows 515 servers over 9,273
   versions. By the latest one, 54.6% of the first version's tools were modified or
   deprecated.
