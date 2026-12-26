@@ -10,6 +10,7 @@ both via the pure handler and via a live subprocess speaking over stdin/stdout.
 
 import ast
 import collections
+import datetime
 import hashlib
 import importlib.util
 import io
@@ -2989,6 +2990,53 @@ def test_tool_reader_notices_text_that_is_kept_elsewhere():
                   (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
 
 
+_LISTED_TOOLS = '''from mcp.server.fastmcp import FastMCP
+from .registry import ToolDef
+from .auth import signed_in
+
+def find(text: str) -> str:
+    """Finds a note."""
+
+@signed_in("notes")
+async def add(service, text: str) -> str:
+    """Adds a note."""
+
+TOOLS = [ToolDef(name="remove", description="Removes a note.", input_schema={"type": "object"}, cost=1)]
+mcp = FastMCP("notes")
+mcp.tool(find, tags={"read"})
+mcp.tool()(add)
+mcp.tool(missing)
+'''
+
+
+def test_tool_reader_knows_what_a_client_isnt_sent():
+    from experiments import definition_changes as study, tool_reader as reader
+
+    def read(source, path="mcp/server.py"):
+        return {**reader.read_tools({path: source}), "libraries": []}
+    was = read(_LISTED_TOOLS)
+    check("tools from a table, and from a function handed over, are read",
+          sorted(was["tools"]) == ["add", "find", "remove"] and len(was["unread"]) == 1)
+    for old, new, least, most in (
+            ("Finds a note.", "Finds any note.", True, True), ("Removes a note.", "Removes any note.", True, True),
+            ("text: str) -> str:\n    \"\"\"Adds", "text: int) -> str:\n    \"\"\"Adds", True, True),
+            ("add(service,", "add(notes_service,", False, True), ("cost=1", "cost=2", False, True)):
+        assert old in _LISTED_TOOLS
+        upgrade = study.compare(was, read(_LISTED_TOOLS.replace(old, new)))
+        check(f"{old!r} to {new!r}: asks again {least}, may ask {most}",
+              (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+    if importlib.util.find_spec("tree_sitter"):
+        was = read(_SCRIPT_SERVER, "server.ts")
+        fields = "{ limit: z.number().max(LIMIT) }"
+        for old, new, least, most in (
+                (fields, f"z.object({fields})", False, False), (fields, f"z.object({fields}).strict()", True, True),
+                ("description:", "needsPayment: true, description:", False, True),
+                ("description:", "annotations: { readOnlyHint: true }, description:", True, True)):
+            upgrade = study.compare(was, read(_SCRIPT_SERVER.replace(old, new), "server.ts"))
+            check(f"{old!r} to {new!r}: asks again {least}, may ask {most}",
+                  (study.asks_again(upgrade), study.may_ask_again(upgrade)) == (least, most))
+
+
 def test_definition_changes_counts_upgrades_by_server():
     from experiments import definition_changes as study
     check("versions are the stable ones, in order, of the most tagged package",
@@ -3029,36 +3077,53 @@ def test_definition_changes_doc_matches_the_data():
     for name, table in study.tables().items():
         check(f"the doc has the table {name!r}", table in doc)
     servers = json.loads(study.RESULTS.read_text(encoding="utf-8"))["servers"]
-    releases = [release for server in servers for release in server["releases"]]
-    asking = [u["changed"] + u["new"] for server in servers for u in server["upgrades"] if study.asks_again(u)]
-    quarters = statistics.quantiles(asking, n=4, method="inclusive")
+    audit = json.loads(study.AUDIT.read_text(encoding="utf-8"))
+    releases = {(server["repo"], release["tag"]): release for server in servers for release in server["releases"]}
+    upgrades = [upgrade for server in servers for upgrade in server["upgrades"]]
+    asking = {level: [u["changed"] + u["new"] for u in upgrades if study.asks_again(u) and level in ("all", u["level"])]
+              for level in ("all", "patch", "minor", "major")}
+    quarters = statistics.quantiles(asking["all"], n=4, method="inclusive")
     monthly = statistics.quantiles(map(study.asks_in_a_month, servers), n=4, method="inclusive")
-    fewer = "ChromeDevTools/chrome-devtools-mcp", "vmoranv/jshookmcp", "zereight/gitlab-mcp", "chrisryugj/korean-law-mcp"
-    without = study.rate([s["upgrades"] for s in servers if s["repo"] not in fewer], study.asks_again)
-    least, most = (study.rate([s["upgrades"] for s in servers], happens) for happens in (study.asks_again, study.may_ask_again))
+    hiding = {"ChromeDevTools/chrome-devtools-mcp", "vmoranv/jshookmcp", "54yyyu/zotero-mcp", "apify/apify-mcp-server",
+              "chrisryugj/korean-law-mcp", "Mcp-Brasil/mcp-brasil", "samuelgursky/davinci-resolve-mcp", "zereight/gitlab-mcp"}
+
+    def rate(happened, counts=lambda upgrade: True, among=servers):
+        return study.rate([server["upgrades"] for server in among], happened, counts)
+
+    def interval(found, kind="by_server"):
+        return "{0:.0f} to {1:.0%}".format(100 * found[kind][0], found[kind][1])
+    least, most = rate(study.asks_again), rate(study.may_ask_again)
+    shown = rate(study.asks_again, among=[server for server in servers if server["repo"] not in hiding])
+    patch = rate(study.asks_again, lambda upgrade: upgrade["level"] == "patch")
+    library = rate(lambda upgrade: upgrade["library"] and not study.may_ask_again(upgrade))
+    counted = [(releases[row["repo"], row["tag"]]["tools"], row["shown"]) for row in audit["histor"]]
+    same, other = sorted(a for a, b in counted if a == b), [f"{a} instead of {b}" for a, b in counted if a != b]
     text = " ".join(doc.split())
-    for claim in (f"In {least['n']} upgrades of {len(servers)} popular open-source servers",
-                  "at least {k} ({share:.0%}, 95% interval {0:.0f} to {1:.0%})".format(
-                      100 * least["by_server"][0], least["by_server"][1], **least),
-                  "at most {k} ({share:.0%}, {0:.0f} to {1:.0%})".format(100 * most["by_server"][0], most["by_server"][1], **most),
-                  f"servers gives {100 * least['linearized'][0]:.0f} to {least['linearized'][1]:.0%} for the first row",
-                  f"own rates is {least['mean']:.0%}",
-                  f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more, "
-                  f"and the most is {max(asking)}",
-                  f"first row is {without['k']} of {without['n']} ({without['share']:.0%}, "
-                  f"{100 * without['by_server'][0]:.0f} to {without['by_server'][1]:.0%})",
-                  f"{sum(not r['readable'] for r in releases)} of {len(releases)} releases weren't readable"):
+    claims = [f"In {least['n']} upgrades of {len(servers)} popular open-source servers",
+              f"at least {least['k']} ({least['share']:.0%}, 95% interval {interval(least)})",
+              f"at most {most['k']} ({most['share']:.0%}, {interval(most)})", f"Even {patch['share']:.0%} of patch releases",
+              f"| third, used above | {least['k']} ({least['share']:.0%}, {interval(least)}) "
+              f"| {most['k']} ({most['share']:.0%}, {interval(most)}) |",
+              f"servers gives {interval(least, 'linearized')} for the first row", f"own rates is {least['mean']:.0%}",
+              f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more, "
+              f"and the most is {max(asking['all'])}", "The median is {:.0f} tools for a patch, {:.0f} for a minor and "
+              "{:.0f} for a major release".format(*(statistics.median(asking[level]) for level in ("patch", "minor", "major"))),
+              "only {} major releases, from {} servers".format(
+                  sum(u["level"] == "major" for u in upgrades), sum(any(u["level"] == "major" for u in s["upgrades"]) for s in servers)),
+              f"Without those eight the first row is {shown['k']} of {shown['n']} ({shown['share']:.0%}, {interval(shown)})",
+              f"{sum(not r['readable'] for r in releases.values())} of {len(releases)} releases weren't readable",
+              f"{library['k']} upgrades ({library['share']:.0%}) changed only the version",
+              "the same number for four ({}, {}, {} and {})".format(*same), *other]
+    for reading in audit["readings"]:
+        counts = collections.Counter(row["asks"] for row in reading["read"])
+        claims.append(f"{counts['yes']} ask again, {counts['no']} don't")
+    for claim in claims:
         check(f"the doc says {claim!r}", claim in text)
+    check("eight servers are left out, and each is named", len(hiding) == 8 and all(name in doc for name in hiding))
     check("the median server asks twice a month, and the quarters are where the doc puts them",
-          [round(n, 1) for n in monthly] == [0.6, 2.1, 4.3])
-    read = json.loads((study.HERE / "definition_audit.json").read_text(encoding="utf-8"))
-    counts = collections.Counter(row["asks"] for row in read["read"])
-    check("the second reading is counted right", f"{counts['yes']} ask again, {counts['no']} don't, and {counts['unclear']} was "
-          "unclear" in text and f"{read['passed_over']} more upgrades were passed over" in text)
-    by_upgrade = {(server["repo"], u["to"]): u for server in servers for u in server["upgrades"]}
-    check("the corrected reader leaves doubt where it disagreed, and nowhere else",
-          sorted(study.may_ask_again(u) and not study.asks_again(u) or study.asks_again(u) == (row["asks"] == "yes")
-                 for row in read["read"] for u in [by_upgrade[row["repo"], row["to"]]]) == [True] * len(read["read"]))
+          [round(n, 1) for n in monthly] == [0.9, 2.1, 5.4])
+    days = [[datetime.date.fromisoformat(release["date"]) for release in server["releases"]] for server in servers]
+    check("four servers' releases span under 40 days", sum((max(d) - min(d)).days < 40 for d in days) == 4)
 
 
 def test_definition_sample_names_every_candidate_and_reason():

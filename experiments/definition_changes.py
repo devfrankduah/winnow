@@ -37,6 +37,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
 SAMPLE, RESULTS = HERE / "definition_sample.json", HERE / "definition_changes.json"
+AUDIT = HERE / "definition_audit.json"
 LANGUAGES = ("python", "typescript", "javascript")
 INSPECTED = 200             # candidates, from the most starred down
 SERVERS = 30
@@ -73,8 +74,8 @@ def candidates():
 
 def screen(folder):
     """Fills in "out", the first rule that a candidate fails. "is" is the judgement whether
-    the repository is one MCP server, made by a person and typed into the file: a candidate
-    waits for it after passing the first two rules."""
+    the repository is one MCP server, typed into the file from its name and description: a
+    candidate waits for it after passing the first two rules."""
     sample = json.loads(SAMPLE.read_text(encoding="utf-8"))
     for row in sample["candidates"]:
         if "out" in row or "newest" in row:
@@ -244,13 +245,16 @@ def _code(definitions):
 
 
 def audit(folder):
-    """Numbered diffs of random upgrades, without what the reader made of them. One that's too
-    long to read is passed over for the next."""
+    """Numbered diffs of random upgrades that nobody has compared yet, without what the reader
+    made of them. One that's too long to read is passed over for the next."""
     from experiments import tool_reader
     servers = json.loads(RESULTS.read_text(encoding="utf-8"))["servers"]
     upgrades = [(s["repo"], old["tag"], new["tag"]) for s in servers for old, new in zip(s["releases"], s["releases"][1:])
                 if old["readable"] and new["readable"]]
-    random.Random(SEED).shuffle(upgrades)
+    known = {(row["repo"], row["from"], row["to"]) for each in json.loads(AUDIT.read_text(encoding="utf-8"))["readings"]
+             for row in each["read"]} if AUDIT.exists() else set()
+    random.Random(SEED + len(known)).shuffle(upgrades)
+    upgrades = [upgrade for upgrade in upgrades if upgrade not in known]
     out = pathlib.Path(folder) / "audit"
     out.mkdir()
     kept, passed_over = [], 0

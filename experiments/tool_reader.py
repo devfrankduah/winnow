@@ -10,7 +10,8 @@ A definition is {"description": text, "schema": text, "other": text, "code":
 and key order taken out, and with names replaced by the constants they stand
 for, so moving a tool to another file or reformatting it changes nothing. code
 is what has to run to finish the definition, such as a helper that builds a
-schema: when only that differs, the tool may or may not have changed. unread
+schema, and what a client may never be sent, such as a field that MCP doesn't
+have: when only that differs, the tool may or may not have changed. unread
 lists the places that register a tool whose name isn't in the source, each with
 a hash of what the tool is made from there, such as the table a loop goes over.
 
@@ -43,6 +44,11 @@ _MAX_LENGTH = 200_000       # characters in one part of one definition
 
 _SCHEMA_KEYS = ("inputSchema", "input_schema", "parameters", "paramsSchema", "schema", "params", "input", "inputs",
                 "args", "argsSchema", "inputShape", "zodSchema")
+# what MCP and FastMCP send besides those and the name and description
+_SENT_KEYS = {"title", "annotations", "outputSchema", "output_schema", "icons", "execution", "_meta", "meta", "tags",
+              "returns"}
+# a server's library makes the same schema from z.object({...}) as from {...}
+_WRAPPED_FIELDS = re.compile(r"call_expression\(z\.object, arguments\((\{.*\})\)\)", re.DOTALL)
 _CODE_KEYS = re.compile(r"^(?:handler|handle|execute|exec|run|callback|cb|call|fn|func|function|invoke|action|"
                         r"implementation|impl|annotate|render|onCall|process)$", re.IGNORECASE)
 
@@ -137,6 +143,8 @@ class _Python:
                      for call in ast.walk(loop) if isinstance(call, ast.Call)}
             for node in ast.walk(tree):
                 for how in self._registrations(node):
+                    if isinstance(node, ast.Expr):
+                        node = node.value
                     try:
                         found = how(path)
                         tools.append(found)
@@ -166,10 +174,16 @@ class _Python:
                 target = call.func if call else decorator
                 if isinstance(target, ast.Attribute) and target.attr == "tool":
                     yield lambda path, n=node, c=call: self._from_function(n, c, path)
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            call = node.value           # server.tool(function), which isn't a decorator
+            if isinstance(call.func, ast.Attribute) and call.func.attr == "tool" and call.args and isinstance(
+                    call.args[0], (ast.Name, ast.Attribute)):
+                yield lambda path, n=call: self._from_added(n, path)
         elif isinstance(node, ast.Call):
             called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
             keywords = {k.arg for k in node.keywords}
-            if called.endswith("Tool") and keywords & {"inputSchema", "input_schema", "parameters"}:
+            if called.endswith("Tool") and "parameters" in keywords or keywords & {"inputSchema", "input_schema"} and (
+                    called.endswith("Tool") or {"name", "description"} <= keywords):
                 yield lambda path, n=node: self._from_fields(self._call_fields(n), path)
             elif called == "add_tool" and node.args:
                 if not isinstance(node.args[0], ast.Call):
@@ -250,11 +264,16 @@ class _Python:
         given = [*a.posonlyargs, *a.args, *a.kwonlyargs]
         defaults = [None] * (len(a.posonlyargs) + len(a.args) - len(a.defaults)) + list(a.defaults) + list(a.kw_defaults)
         parts = []
+        # a decorator that signs the user in, say, fills in a parameter and hides it
+        wrapped = any(getattr(d.func if isinstance(d, ast.Call) else d, "attr", "") != "tool" for d in function.decorator_list)
         for argument, default in zip(given, defaults):
             kind = ast.unparse(argument.annotation) if argument.annotation else ""
             if argument.arg in ("self", "cls") or re.search(r"\bContext\b", kind):
                 continue
             part = argument.arg
+            if wrapped and not argument.annotation:
+                code.add(part)
+                continue
             if argument.annotation:
                 part += ": " + self._text(argument.annotation, path, code)
             if default is not None:
@@ -850,6 +869,9 @@ def _unescaped(text):
 
 
 def _definition(description, schema, other, code):
-    other = json.dumps({k: v for k, v in other.items() if v}, sort_keys=True)
+    fields = _WRAPPED_FIELDS.fullmatch(schema)
+    schema = fields[1] if fields else schema
+    code = code | {f"{k}: {v}" for k, v in other.items() if v and k not in _SENT_KEYS and not k.isdigit()}
+    other = json.dumps({k: v for k, v in other.items() if v and (k in _SENT_KEYS or k.isdigit())}, sort_keys=True)
     return {"description": description[:_MAX_LENGTH], "schema": schema[:_MAX_LENGTH], "other": other[:_MAX_LENGTH],
             "code": sorted(code)}
