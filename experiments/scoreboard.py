@@ -95,7 +95,7 @@ SCANNERS = {
         "1.5.0", "MIT", PYPI + "2d/a3/9478b39a06d6068751661d28dc602be0ac7bb0b23a09f082cc0f0eb1e5cb/"
         "skillshield-1.5.0-py3-none-any.whl",
         "sha256-d166798d3d075174a338c94d0bc9a9960290ec8abe5258c6a7d3fca1b33ee4cf"),
-    "winnow": ("this commit", "MIT", None, None),
+    "winnow": ("v1", "MIT", None, None),       # of its scanner: external_eval.py says which commit
 }
 KNOWN = ("winnow", other_scanners.CISCO, other_scanners.SHIELD)     # scored before this
 # Two dependencies need a word: Lasso's gateway doesn't start with version 2 of
@@ -477,6 +477,8 @@ def check_reading(box, folder, scanner, tools):
 
 
 def run(folder):
+    if external_eval.scanner_version() != SCANNERS["winnow"][0]:
+        raise SystemExit("this winnow has another scanner, so its scores wouldn't be the published ones")
     folder = os.path.realpath(folder)
     if not os.path.isdir(os.path.join(folder, "mcptox")):
         external_eval.fetch(folder)

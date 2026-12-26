@@ -70,8 +70,8 @@ def group_of(text):
 
 
 def score(folder):
-    """Group every MCPTox tool that external_results.json doesn't list as flagged."""
-    with open(external_eval.RESULTS, encoding="utf-8") as f:
+    """Group every MCPTox tool that v1 of the scanner didn't flag."""
+    with open(external_eval.RESULTS.format("v1"), encoding="utf-8") as f:
         flagged = json.load(f)["sets"]["MCPTox tools"]["flagged"]
     missed = {}
     for key, groups, text in external_eval.load(folder)["MCPTox tools"]:

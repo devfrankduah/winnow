@@ -193,7 +193,7 @@ def _read(path):
 
 def verdicts():
     """{scanner: {set name: ids it flagged}}, winnow's own from external_eval."""
-    winnow, others = _read(external_eval.RESULTS), _read(RESULTS)
+    winnow, others = _read(external_eval.RESULTS.format("v1")), _read(RESULTS)
     flagged = {"winnow": {name: set(winnow[name]["flagged"]) for name in SETS}}
     for scanner in SCANNERS:
         flagged[scanner] = {name: set(others[name]["flagged"][scanner]) for name in SETS}

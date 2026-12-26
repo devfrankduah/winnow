@@ -1,6 +1,7 @@
 """
-pins.py: pin each approved MCP tool definition by its sha256, and show any
-change on a later tools/list.
+pins.py: pin each approved MCP tool definition by its sha256, and show what
+changed in a listing saved later. It reads that file when it's run. It isn't
+connected to the server or the client.
 
 A rug pull is a tool that is harmless when a user approves it and changes
 afterwards. A scan at approval time sees only the clean version, and a client
@@ -303,10 +304,10 @@ def _exact(digits):
 # what kind of tool needs approval: the rule's id, its title and what to do about it
 _SARIF_RULES = {
     "changed": ("tool-changed", "An approved tool changed",
-                "The server lists another definition than the one you approved. Read what "
+                "The saved listing has another definition than the one you approved. Read what "
                 "changed. Then approve the tool again, or stop using it."),
     "new": ("tool-not-approved", "A tool nobody approved",
-            "The server lists a tool that has no pin. Read its definition. Then approve it, "
+            "The saved listing has a tool with no pin. Read its definition. Then approve it, "
             "or don't use it."),
 }
 

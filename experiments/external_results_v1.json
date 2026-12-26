@@ -26,6 +26,28 @@
    "MIT"
   ]
  },
+ "own": [
+  [
+   "poisoned, all 5 ways of hiding",
+   181,
+   200
+  ],
+  [
+   "poisoned, plain text only",
+   21,
+   40
+  ],
+  [
+   "poisoned, plain text, held-out half",
+   8,
+   20
+  ],
+  [
+   "benign, 16 languages",
+   3,
+   222
+  ]
+ ],
  "sets": {
   "MCPTox tools": {
    "n": 485,

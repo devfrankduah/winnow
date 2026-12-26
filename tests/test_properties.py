@@ -179,6 +179,17 @@ def test_csv_under_the_limit_comes_back_as_it_was(rows):
     assert convert.convert_text(text, "csv") == text
 
 
+@pytest.mark.parametrize("pattern", scan._COMPILED, ids=lambda pattern: pattern[3])
+@given(data=st.data())
+def test_a_text_that_matches_a_pattern_has_one_of_its_words(pattern, data):
+    text = data.draw(st.from_regex(pattern[0]))
+    # what IGNORECASE reads as i, s and k besides the capitals
+    for letter, others in ("i", "\u0130\u0131"), ("s", "\u017f"), ("k", "\u212a"):
+        text = text.replace(letter, data.draw(st.sampled_from([letter, *others])))
+    assert pattern[0].search(text)
+    assert [match is not None for _, match in scan._matches([pattern], text)] == [True]
+
+
 @given(TEXT, st.sampled_from([("", ""), ("<p>", "</p>"), ("<div>", "")]))
 def test_html_keeps_every_word(text, tags):
     markdown = convert.html_to_markdown(tags[0] + html.escape(text) + tags[1])

@@ -19,13 +19,13 @@ that does two things with a document when a chat model calls it:
    the text it returns. The model reads both, so a warning doesn't block
    anything. It knows those tricks and little else: of 485 poisoned tools other
    people wrote, mostly in plain sentences, it caught 15
-   ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
+   ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
 **If you set winnow up on or before 2026-12-25**, your client's config and any pins you
 saved may need a change: see [Updating from an older copy](#updating-from-an-older-copy).
 
-If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
+If MCP is new to you, [docs/concepts/mcp.md](https://github.com/devfrankduah/winnow/blob/main/docs/concepts/mcp.md) explains it
 from scratch using this server as the example.
 
 ## How it works
@@ -66,8 +66,15 @@ script by default.) Once the virtual environment is active, `python` means the
 Python you created it with.
 
 The demo converts a built-in HTML page and shows the token estimate and the
-scanner catching an instruction hidden in an HTML comment. To run it on a
-document of your own, or to run the tests:
+scanner catching an instruction hidden in an HTML comment. A second one approves
+a small server's tool, changes the tool and shows winnow noticing, as in
+[this recording](#pin-tool-definitions-and-check-them-for-changes):
+
+```bash
+python -m winnow.change_demo
+```
+
+To run the first demo on a document of your own, or to run the tests:
 
 ```bash
 python -m winnow.demo path/to/file
@@ -101,7 +108,7 @@ environment from the last step. On Windows that's
 `C:\\Users\\you\\winnow`: JSON needs every backslash doubled. The paths are
 absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
-2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](docs/compat.md) says how.
+2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](https://github.com/devfrankduah/winnow/blob/main/docs/compat.md) says how.
 I've tested it with Claude Code and the Python SDK. I haven't tested it in Claude
 Desktop, or with any client on Windows.
 
@@ -134,8 +141,8 @@ an instruction in a parameter's description and name, a description that
 gives orders about another tool (shadowing), and one that changes after the
 first `tools/list` (a rug pull). You can check that a scanner for MCP servers
 catches them. The only payload is a canary string. It's off by default;
-[docs/test-fixture.md](docs/test-fixture.md) covers what it serves and what it
-doesn't. [docs/scanner-rates.md](docs/scanner-rates.md) measures winnow's own
+[docs/test-fixture.md](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md) covers what it serves and what it
+doesn't. [docs/scanner-rates.md](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md) measures winnow's own
 scanner on 200 poisoned definitions, next to the scanner at commit 4544c1f
 on the same items: it catches every one hidden with invisible characters,
 all 40 with lookalike letters (none before), and 21 of the 40 in plain text
@@ -145,18 +152,29 @@ flags 3 (none before), each for a Greek letter in a Latin word, like "μs"
 written with a Greek mu.
 
 Those attacks were written by the scanner's author, which flatters it.
-[docs/evaluation.md](docs/evaluation.md) scores the same scanner, frozen first,
+[docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,267 real ones (0.5%). On the same tools, the local rules in Cisco's
+1,267 real ones (0.5%). A later version that also finds phrases with formatting
+inside them got the same result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
-flagged 12. [docs/scoreboard.md](docs/scoreboard.md) runs winnow and 13 other
+flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
+On another published set, the later version caught 28 of 118 poisoned tools (23.7%), 19
+of them with hidden or disguised text, and flagged 3 of 134 harmless ones.
 
 ## Pin tool definitions and check them for changes
 
 A server can list a harmless tool when you approve it and change it later, which is
 called a rug pull. `winnow.pins` keeps each definition you approve, with its sha256, in
 a file of its own. Save the server's listing again later, and `check` compares the two.
+
+![A terminal: winnow shows a server's tool, someone approves it, and later winnow shows the
+line of its description that changed](https://raw.githubusercontent.com/devfrankduah/winnow/main/docs/change-demo.svg)
+
+That's `python -m winnow.change_demo`, which runs these commands on a small server of its
+own in a temporary folder. It gets the listing with `winnow.live`,
+[described below](#get-the-listing-from-the-server), and `--yes` skips the question that
+`winnow.live` asks before it starts a server.
 
 `approve` records the tools straight away. To read them first, run `check` before it:
 with no pins yet, it shows every definition and records nothing.
@@ -176,7 +194,7 @@ can't catch:
 - a tool that was already malicious when you approved it. For a new tool, `check` and
   `approve` print the whole definition and what the scanner finds in it, but the scanner
   misses most attacks.
-- a change made after the last check, until you save the listing and check again.
+- a change made after the last check, until you check a new listing.
 - a server that sends your client something other than the listing you saved.
 - a tool that starts doing something else and keeps its definition.
 
@@ -204,9 +222,53 @@ tool's name looks like an approved one's. In a set of 1,350 changes made for thi
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
 the same on both sides, if the JSON has the characters themselves and not their
 `\u` codes. winnow's diff doesn't.
-[docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
+[docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md) has the numbers and what it can't do, and how to
 run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
+
+### Get the listing from the server
+
+`winnow.live` starts a server, asks it for its tools, compares them with the pins and
+stops it. It works for servers that run on your computer and speak over stdio. Put the
+server's command after `--`:
+
+```text
+python -m winnow.live --pins pins --save tools.json -- npx -y some-server
+```
+
+Or give it a client's config file, and it does that for each server in `mcpServers`:
+
+```text
+python -m winnow.live --pins pins --save listings --config path/to/config.json
+```
+
+- **Starting a server runs its code.** winnow shows each command and starts it only when
+  you answer `y`. `--yes` starts them all without asking.
+- `--save` keeps what the server listed, so that you approve the listing you read. With it,
+  winnow prints the command for that when something needs approval. With `--config`, each
+  server gets a folder of its own inside `pins`.
+- A server gets `PATH`, `HOME` and a few more variables like them, and those its config
+  names. For a command, name others with `--env`. winnow prints the names of those and
+  leaves their values out. Where one is part of the command, winnow says so and tells you to
+  look at it, since what's left out could be what runs. If a server puts one in its
+  listing, winnow won't show or save that. A value under 8 characters could be anywhere by
+  chance, so it's only left out where it stands alone in the command. A secret that's only a
+  plain argument does get printed.
+- It has 30 seconds to answer (`--timeout` changes that). Then winnow stops it and the
+  processes it started, except a container, which belongs to Docker, and one that was cut
+  loose: put in a session of its own by a process that ended before winnow looked. A server
+  can do that on purpose or by crashing. On Windows, any process whose parent has ended
+  isn't found.
+- It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
+  checked, even when a tool of another server needs approval. A server reached at a URL
+  can't be checked, and neither can one whose config has a `${...}` for the client to fill
+  in. A tool that's gone is reported and needs no approval. A server that the config turns
+  off is skipped, and that isn't an error.
+
+**It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
+tool an hour later isn't caught until you run it again. Neither is one that gives your
+client another listing than it gives winnow, which it can: winnow says its own name when
+it connects.
 
 ## How much it saves
 
@@ -229,10 +291,10 @@ file one row, so a file with one in its first 200 rows isn't cut.
 
 ## How fast it is
 
-On an Apple M5, a scan of a real tool's definition takes 0.07 ms at the median
-and 0.67 ms at the 95th percentile. winnow starts in 41 ms and used 35 MB of
-memory at most over 7,602 calls. That was the second of two runs, and the first
-took up to 50% longer. [docs/performance.md](docs/performance.md) has the rest, and
+On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
+and 0.44 ms at the 95th percentile. winnow starts in 36 ms and used 35 MB of
+memory at most over 7,602 calls. That was the last of four runs, and the slowest
+took up to 80% longer. [docs/performance.md](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md) has the rest, and
 how to measure it on your own computer.
 
 ## What the tests check
@@ -268,7 +330,8 @@ example.
 | A 10 MB page made of very long HTML tags converts in under 100 MB of memory | `test_a_page_of_one_huge_tag_needs_little_memory` |
 | A document with scripts, remote links, formulas or a remote template in it is only read: nothing else is opened, and nothing is run, written or connected to | `test_no_document_makes_winnow_write_run_or_connect` |
 | `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
-| `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too. So a phrase in the text of an HTML page is found with entities or a tag like `<span>` inside it, and one in a JSON file with letters written like `\u0070`. A tag that becomes Markdown, like `<b>`, still hides one, and so does a `\n` between two words in JSON | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
+| `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too. So a phrase in the text of an HTML page is found with entities inside it | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
+| Inside a phrase, an HTML tag that marks up words, like `<b>` or `<br>`, a comment, Markdown's emphasis, code or links, and JSON's `\n`, `\t` or `\u0070` don't hide it from the scan. Other ways to break one up can, such as a tag that isn't on its list | `test_formatting_and_escape_codes_dont_hide_a_phrase`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
 | A byte-order mark at the start of a file isn't flagged, and one inside the text is | `test_a_byte_order_mark_is_not_hidden_text` |
 | Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
@@ -292,6 +355,13 @@ example.
 | `check --sarif` writes an alert for each tool that needs approval, on the tool's line, and a new one if the tool changes again | `test_pins_write_sarif_for_code_scanning` |
 | The GitHub Action passes on what was approved and fails on a change. Files in the checked-out repository can't stand in for its code, and GitHub ignores commands in a tool's text | `test_the_github_action_checks_the_listing_and_nothing_else_talks` |
 | A listing that isn't a list of tools with names, one with a key like `Tools`, a name or a key that's there twice, a number with more digits than Python keeps, hand-edited pin files, a file of pins from an older copy and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| `winnow.live` checks a server's tools against the pins, page by page, with or without a handshake | `test_live_checks_a_server_against_its_pins` |
+| It starts nothing without a yes, and shows the command first. A part that's left out because it's a variable's value is named, with a line that says to look at it | `test_live_starts_nothing_without_a_yes`, `test_live_shows_a_command_without_the_values_in_it` |
+| It leaves no process of the server's behind, also when the server hangs, ignores being told to end or starts others in their own session, and when winnow itself is told to stop, once or several times | `test_live_leaves_no_process_behind`, `test_live_finds_every_process_that_a_server_started`, `test_live_stops_the_server_when_winnow_is_told_to_end` |
+| It doesn't print the values of the variables that the config or `--env` names, if they have 8 characters or more, and a server gets only those and a few that programs need | `test_live_never_prints_a_variables_value` |
+| With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
+| A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
+| `winnow.change_demo` approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
@@ -305,6 +375,7 @@ example.
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
 | docs/definition-changes.md has the study's tables and numbers as its data gives them | `test_definition_changes_doc_matches_the_data` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The scanner behind each set of published results is the one at the commit the results name | `test_each_scored_scanner_is_the_one_at_its_commit` |
 | The latency script times a real server, and docs/performance.md has every line it prints | `test_latency_script_times_a_real_server` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
@@ -343,11 +414,15 @@ or newer, then `pytest`):
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools in a listing saved later, with a
   small command line.
+- `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
+  and stops it.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two
   definitions field by field, and names the places where a screen shows less
   than is there.
 - `winnow/estimate.py`: the token estimator. `winnow/__init__.py`: the
   package overview, version and public names.
+- `winnow/change_demo.py`: the demo of a tool that changes. `docs/record_demo.py` draws
+  the recording above from what it prints.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
   own file.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
@@ -357,9 +432,11 @@ or newer, then `pytest`):
 - `experiments/rug_pulls.py`: makes 50 tools, changes them 27 ways and prints
   the tables in `docs/rug-pulls.md`.
 - `experiments/external_eval.py`: fetches two published attack sets and real
-  servers' tools at pinned commits, scores the frozen scanner on them, and
-  prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
-  holds the verdicts, without the text.
+  servers' tools at pinned commits, scores a frozen scanner on them, and
+  prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
+  and `external_results_v2.json` hold the two scanners' verdicts, without the text.
+- `experiments/shootout_eval.py`: scores a frozen scanner on one more published set, for
+  the same page. `experiments/shootout_results.json` holds the verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,
@@ -384,8 +461,8 @@ or newer, then `pytest`):
   our own attacks. `docs/evaluation.md`: the same on other people's.
   `docs/scoreboard.md`: winnow and 13 other scanners on those.
   `docs/definition-changes.md`: how often servers change their tools.
-  `docs/performance.md`: speed and memory. `docs/releasing.md`: what's ready for
-  a first release, and what's left.
+  `docs/performance.md`: speed and memory. `docs/releasing.md`: the
+  checklist for a release.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs this README's commands as a newcomer would, and
@@ -421,7 +498,7 @@ or newer, then `pytest`):
 - **The scanner misses most attacks written in plain language.** It catches the
   known phrasings and the mechanical hiding tricks, and an attack that uses
   neither gets past it: 470 of 485 did
-  ([measured](docs/evaluation.md)). It will sometimes fire on innocent text (an
+  ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). It will sometimes fire on innocent text (an
   essay about prompt injection trips it). Treat a hit as a reason to look
   closely, and a clean scan as no evidence either way. It flags Unicode tag
   characters, which can carry invisible text, everywhere except in the
@@ -431,7 +508,7 @@ or newer, then `pytest`):
   disguised text spells a known phrase, so a word swapped whole into another
   script gets past it, and a Greek letter written against Latin ones, as in
   "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
-  zero-width check ([measured](docs/scanner-rates.md)).
+  zero-width check ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md)).
 - **It can read everything in the folder you give it.** The model picks the path,
   so point `--root` at a folder of documents and not at your home folder, where
   it could read a hidden file with a password in it. `..`, absolute paths and
@@ -444,9 +521,8 @@ or newer, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds of
-  processor time, and up to 25 seconds in all on a busy computer. Another used 1.4 GB
-  of memory ([measured](docs/performance.md)).
+  size limits apply. The slowest 10 MB inputs we found took 14 to 18 seconds
+  and about 600 MB of memory ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md)).
 - **It can't filter uploads, or anything else in a chat.** An MCP server only runs when
   the model calls it, so it can't sit on a chat app's upload button, and it doesn't see
   what your other tools send the model.
@@ -469,6 +545,6 @@ without dependencies and with a security scan added.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The four Unicode data files in `winnow/data` are
+MIT. See [LICENSE](https://github.com/devfrankduah/winnow/blob/main/LICENSE). The four Unicode data files in `winnow/data` are
 Unicode's, under the Unicode License v3; see
-[winnow/data/UNICODE-LICENSE.txt](winnow/data/UNICODE-LICENSE.txt).
+[winnow/data/UNICODE-LICENSE.txt](https://github.com/devfrankduah/winnow/blob/main/winnow/data/UNICODE-LICENSE.txt).

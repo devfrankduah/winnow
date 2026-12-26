@@ -30,6 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0          # a test compares the scored scanners with their commits
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "${{ matrix.python-version }}"
@@ -37,10 +38,16 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install --group dev
-      - name: Run tests (under coverage)
-        run: coverage run --source=winnow -m pytest tests/ -q
-      - name: Coverage report (informational, non-blocking)
-        run: coverage report -m || true
+      - name: Run tests
+        if: matrix.python-version != '3.14'
+        run: python -m pytest tests/ -q
+      # Which lines no test reaches, for whoever wants to know. One version is enough,
+      # since coverage slows the tests down, by about a sixth on 3.13.
+      - name: Run tests, under coverage
+        if: matrix.python-version == '3.14'
+        run: |
+          coverage run --source=winnow -m pytest tests/ -q
+          coverage report -m
 
   readme:
     # Ubuntu's own Python and nothing else installed, like a newcomer's machine.
@@ -74,13 +81,21 @@ jobs:
         run: bash tests/readme_commands.sh
 
   wheel:
-    # Installs the package the way pip would, away from this checkout.
+    # Installs the package the way pip would, away from this checkout, on the oldest
+    # Python that winnow supports and on the newest.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.15"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "${{ matrix.python-version }}"
       - name: Build the wheel, install it and use it
         run: bash tests/wheel.sh
 

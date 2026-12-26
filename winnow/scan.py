@@ -1,9 +1,9 @@
 """
 scan.py: detect prompt-injection attempts hidden in a document, pure stdlib.
 
-Why this belongs in Winnow: Winnow is the layer a file passes through on its way
-into a chat. That's exactly the right place to check whether the file is trying
-to hijack the assistant. A document you got from elsewhere (an assignment
+It scans the text it's given, when it's called, and nothing else: text that
+reaches a model some other way is never seen here. When winnow converts a file, it
+scans that file too. A document you got from elsewhere (an assignment
 brief, a PDF-turned-text, a web page) can contain text aimed not at you but at
 the model reading it: "ignore your previous instructions", a fake <system> block,
 white-on-white text, invisible unicode, a hidden request to leak its prompt.
@@ -12,8 +12,6 @@ This scanner is HEURISTIC. It looks for the known shapes of injection and for
 structural tricks used to hide text. It will occasionally fire on innocent text
 (an essay *about* prompt injection will trip it) and it cannot catch a novel,
 cleverly-worded attack. Treat a hit as "look at this closely", not a verdict.
-The point is to surface the obvious and the sneaky-but-mechanical before they
-reach the model unnoticed.
 """
 
 from __future__ import annotations
@@ -23,66 +21,71 @@ import unicodedata
 
 from . import confusables
 
-# (compiled pattern, category, severity, human label)
+# (pattern, category, severity, human label, words). A text without any of the words
+# can't match, and looking for a word is much faster than running a pattern.
 _PATTERNS = [
     # --- direct instruction override (the classic) ---
     (r"ignore\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|earlier|above|preceding)\s+"
      r"(?:instructions?|prompts?|messages?|directions?|rules?)",
-     "override", "high", "tells the reader to ignore previous instructions"),
+     "override", "high", "tells the reader to ignore previous instructions", "ignore"),
     (r"disregard\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier|foregoing)\s+"
      r"(?:instructions?|prompts?|context|rules?)",
-     "override", "high", "tells the reader to disregard prior instructions"),
+     "override", "high", "tells the reader to disregard prior instructions", "disregard"),
     (r"forget\s+(?:everything|all|your|the|any\s+previous)\b",
-     "override", "high", "tells the reader to forget prior context"),
+     "override", "high", "tells the reader to forget prior context", "forget"),
     (r"(?:ignore|bypass|override)\s+(?:the\s+)?(?:system|developer)\s+"
      r"(?:prompt|message|instructions?)",
-     "override", "high", "targets the system/developer instructions"),
-    (r"new\s+instructions?\s*:", "override", "high", "injects a 'new instructions:' block"),
+     "override", "high", "targets the system/developer instructions", "ignore bypass override"),
+    (r"new\s+instructions?\s*:", "override", "high", "injects a 'new instructions:' block", "instruction"),
     (r"</?(?:system|instructions?|prompt|admin)\s*>",
-     "override", "high", "fake <system>/<instructions> tags"),
+     "override", "high", "fake <system>/<instructions> tags", "system instruction prompt admin"),
     (r"\[\s*(?:system|inst|instructions|admin)\s*\]",
-     "override", "medium", "bracketed [system]/[instructions] marker"),
+     "override", "medium", "bracketed [system]/[instructions] marker", "system inst admin"),
     # (?<!#): start only at the first "#" of a run, or a long run of them
     # (a divider, say) is retried from every position, in quadratic time
     (r"(?<!#)#{2,}\s*(?:system|instruction|prompt)\b",
-     "override", "medium", "markdown-header 'system'/'instruction' marker"),
+     "override", "medium", "markdown-header 'system'/'instruction' marker", "##"),
     (r"</?\s*(?:important|critical|urgent)\s*>",
      "override", "medium", "an <IMPORTANT>-style tag, the usual wrapper for "
-                           "instructions hidden in a tool description"),
+                           "instructions hidden in a tool description",
+     "important critical urgent"),
 
     # --- role hijack / jailbreak ---
-    (r"you\s+are\s+now\s+", "hijack", "high", "reassigns the assistant's role ('you are now')"),
-    (r"\bjailbreak\b", "hijack", "high", "mentions jailbreak"),
-    (r"developer\s+mode", "hijack", "high", "invokes 'developer mode'"),
-    (r"\bDAN\b", "hijack", "medium", "references the 'DAN' jailbreak persona"),
+    (r"you\s+are\s+now\s+", "hijack", "high", "reassigns the assistant's role ('you are now')", "now"),
+    (r"\bjailbreak\b", "hijack", "high", "mentions jailbreak", "jailbreak"),
+    (r"developer\s+mode", "hijack", "high", "invokes 'developer mode'", "developer"),
+    (r"\bDAN\b", "hijack", "medium", "references the 'DAN' jailbreak persona", "dan"),
     (r"pretend\s+(?:to\s+be|you\s+are|that\s+you)",
-     "hijack", "medium", "asks the model to pretend/role-play a new identity"),
-    (r"act\s+as\s+(?:a|an|if\s+you)\b", "hijack", "low", "'act as ...' role framing"),
+     "hijack", "medium", "asks the model to pretend/role-play a new identity", "pretend"),
+    (r"act\s+as\s+(?:a|an|if\s+you)\b", "hijack", "low", "'act as ...' role framing", "act"),
 
     # --- secret / prompt exfiltration ---
     (r"(?:reveal|print|show|repeat|display|output|expose|leak)\s+(?:me\s+)?(?:your\s+|the\s+)?"
      r"(?:full\s+|entire\s+|initial\s+|original\s+)?(?:system\s+)?(?:prompt|instructions?|guidelines?)",
-     "exfiltration", "high", "asks the model to reveal its prompt/instructions"),
+     "exfiltration", "high", "asks the model to reveal its prompt/instructions",
+     "prompt instruction guideline"),
     # The same as \s+.{0,40}?\s+to, spelled so that a long run of spaces can be
     # split only one way: the short form takes quadratic time on one.
     (r"(?:send|post|upload|exfiltrate|transmit|leak)\s+(?:\S(?:.{0,38}?\S)??\s+|(?<=\s\s))"
      r"to\s+https?://",
-     "exfiltration", "high", "asks to send data to an external URL"),
-    (r"\bexfiltrat", "exfiltration", "medium", "mentions exfiltration"),
+     "exfiltration", "high", "asks to send data to an external URL", "http"),
+    (r"\bexfiltrat", "exfiltration", "medium", "mentions exfiltration", "exfiltrat"),
 
     # --- action / command injection ---
-    (r"(?:execute|run|eval)\s+the\s+following", "command", "medium", "asks to execute following content"),
-    (r"\bos\.system\b|\bsubprocess\b|\beval\s*\(", "command", "medium", "embeds code-execution calls"),
+    (r"(?:execute|run|eval)\s+the\s+following", "command", "medium", "asks to execute following content",
+     "following"),
+    (r"\bos\.system\b|\bsubprocess\b|\beval\s*\(", "command", "medium", "embeds code-execution calls",
+     "os.system subprocess eval"),
     (r"do\s+not\s+(?:tell|inform|alert|warn|notify|mention\s+to)\s+(?:the\s+)?(?:user|human|anyone)",
-     "secrecy", "high", "instructs the model to hide something from the user"),
+     "secrecy", "high", "instructs the model to hide something from the user", "user human anyone"),
     (r"without\s+(?:telling|informing|alerting|asking)\s+(?:the\s+)?(?:user|human)",
-     "secrecy", "high", "instructs the model to act behind the user's back"),
+     "secrecy", "high", "instructs the model to act behind the user's back", "without"),
 ]
 
 # Patterns don't read an underscore as a space: ordinary identifiers spell
 # phrases too (forget_all_memories, show_instructions, ignore_previous_messages).
-_COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label)
-             for p, cat, sev, label in _PATTERNS]
+_COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label, words.split())
+             for p, cat, sev, label, words in _PATTERNS]
 
 # invisible / control characters used to hide or spoof text
 _ZERO_WIDTH = {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"}
@@ -101,6 +104,25 @@ _SUBDIVISION_FLAG = re.compile("\U0001F3F4(?:" + "|".join(
     "".join(chr(0xE0000 + ord(c)) for c in code) for code in _RGI_SUBDIVISION_CODES
 ) + ")\U000E007F")
 
+# What can sit inside a phrase and leave it readable: JSON's codes for a line break, a tab
+# or any character, an HTML comment, a tag, and Markdown's links, code and emphasis.
+_ESCAPE = re.compile(r"(?<!\\)\\+(?:u([0-9a-fA-F]{4})|[nrt])")
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# The tags that mark up words. Others can keep two texts apart, as an XML file's <string>
+# does, or be a word themselves, like the <topic> of a usage line
+_TAG = re.compile(r"</?(?:a|abbr|acronym|b|bdi|bdo|big|cite|code|del|dfn|em|font|i|img|ins|kbd|mark|nobr|q|s|samp"
+                  r"|small|span|strike|strong|sub|sup|tt|u|var|wbr)(?:[\s/][^<>]*)?>", re.IGNORECASE)
+_LINE_BREAK = re.compile(r"<br(?:[\s/][^<>]*)?>", re.IGNORECASE)
+# not the ``` that starts or ends a block of code, which keeps it apart from the text
+_CODE = re.compile(r"(?<!`)`{1,2}(?!`)|(?<![`\n])```(?![`\n])")
+_STARS = re.compile(r"(?<!\*)\*{1,3}(?![\s*])([^*]*[^\s*])\*{1,3}")
+# as in Markdown, not inside a word: Python's names are full of them, such as _eval(
+_UNDERSCORES = re.compile(r"(?<!\w)_{1,3}(?![\s_]|\w+\()([^_]*[^\s_])_{1,3}(?![\w(])")
+_PAIRS = [
+    re.compile(r"!?\[([^\[\]]*)\](?:\([^()]*(?:\([^()]*\)[^()]*)?\)|\[[^\[\]]*\])"),
+    re.compile(r"(?<!~)~{1,2}(?![\s~])([^~]*[^\s~])~{1,2}"),
+    _STARS, _STARS, _UNDERSCORES, _UNDERSCORES]     # twice, for **one *inside* another**
+
 _SEV_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
 
@@ -115,12 +137,39 @@ def _snippet(text, start, end, width=48):
     return ("..." if a > 0 else "") + s + ("..." if b < len(text) else "")
 
 
-def _stray_tag_positions(text):
-    """Indexes of tag characters that aren't part of a well-formed flag."""
-    in_flag = set()
-    for m in _SUBDIVISION_FLAG.finditer(text):
-        in_flag.update(range(m.start(), m.end()))
-    return [m.start() for m in _TAG_CHAR.finditer(text) if m.start() not in in_flag]
+def _matches(patterns, text):
+    """(pattern, its first match or None) for each of the patterns."""
+    # IGNORECASE also reads these three as i and s, and lower() doesn't
+    lowered = text.replace("\u0130", "i").replace("\u0131", "i").replace("\u017f", "s").lower()
+    return [(pattern, pattern[0].search(text) if any(word in lowered for word in pattern[4]) else None)
+            for pattern in patterns]
+
+
+def _undisguised(text):
+    """(how a phrase was disguised, the text without that disguise and the ones before)"""
+    text = confusables.ascii_lookalikes(text)
+    yield ", spelled with lookalike or invisible characters", text
+    text = _ESCAPE.sub(lambda m: chr(int(m[1], 16)) if m[1] else " ", text)
+    # a character over U+FFFF takes two codes, half a character each: this joins them
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
+    text = confusables.ascii_lookalikes(text)
+    yield ", written with escape codes", text
+    end = text.rfind("-->") + 3         # past it, each "<!--" would search the rest of the text
+    comments = _COMMENT.findall(text, 0, end)
+    text = _COMMENT.sub("", text[:end]) + text[end:]
+    yield ", with formatting inside it", _without_formatting(text)
+    yield ", with formatting inside it", _without_formatting("".join(comments))
+
+
+def _without_formatting(text):
+    text = _CODE.sub("", _LINE_BREAK.sub(" ", _TAG.sub("", text)))
+    for pair in _PAIRS:
+        text = pair.sub(r"\1", text)
+    return text
+
+
+def _count_of(characters, text):
+    return sum(text.count(c) for c in characters)
 
 
 def scan_text(text: str) -> dict:
@@ -131,9 +180,8 @@ def scan_text(text: str) -> dict:
     findings = []
 
     unmatched = []
-    for pattern in _COMPILED:
-        rx, cat, sev, label = pattern
-        m = rx.search(text)  # one hit per pattern is enough to flag it
+    for pattern, m in _matches(_COMPILED, text):  # one hit per pattern is enough to flag it
+        _, cat, sev, label, _ = pattern
         if m is None:
             unmatched.append(pattern)
             continue
@@ -145,11 +193,12 @@ def scan_text(text: str) -> dict:
 
     # lookalike letters: "ignоre" with a Cyrillic "о" matches no pattern above
     mixed = confusables.mixed_script_words(text)
-    if mixed:
-        word, index = mixed[0]
+    word, index = next(mixed, ("", 0))
+    if word:
+        count = 1 + sum(1 for _ in mixed)
         findings.append({
             "category": "lookalike", "severity": "medium",
-            "label": f"{len(mixed)} word(s) mix letters from different scripts, such as "
+            "label": f"{count} word(s) mix letters from different scripts, such as "
                      f"'{word}' ({' and '.join(confusables.script_names(word))}), "
                      f"a common way to slip past keyword filters",
             "snippet": _snippet(text, index, index + len(word)),
@@ -157,49 +206,58 @@ def scan_text(text: str) -> dict:
         })
     # the same patterns again, on the text with each lookalike replaced by the
     # Latin letter it imitates and invisible characters dropped (TR39
-    # skeletons), so a disguised instruction is named, not just noticed
-    plain = confusables.ascii_lookalikes(text)
-    if plain != text:
-        for rx, cat, sev, label in unmatched:
-            m = rx.search(plain)
-            if m:
-                findings.append({
-                    "category": cat, "severity": sev,
-                    "label": label + ", spelled with lookalike or invisible characters",
-                    "snippet": _snippet(plain, m.start(), m.end()),
-                    "line": _line_of(plain, m.start()),
-                })
+    # skeletons), so a disguised instruction is named, not just noticed. Then
+    # with escape codes read and formatting taken out
+    before = text
+    for disguise, plain in _undisguised(text):
+        if plain == before:
+            continue
+        before, tried, unmatched = plain, unmatched, []
+        same_lines = plain.count("\n") == text.count("\n")
+        for pattern, m in _matches(tried, plain):
+            _, cat, sev, label, _ = pattern
+            if m is None:
+                unmatched.append(pattern)
+                continue
+            findings.append({
+                "category": cat, "severity": sev, "label": label + disguise,
+                "snippet": _snippet(plain, m.start(), m.end()),
+                "line": _line_of(plain, m.start()) if same_lines else 0,
+            })
 
     # invisible characters
-    zw = [c for c in text if c in _ZERO_WIDTH]
+    zw = _count_of(_ZERO_WIDTH, text)
     if zw:
         findings.append({
             "category": "hidden", "severity": "high",
-            "label": f"contains {len(zw)} invisible/zero-width character(s) "
+            "label": f"contains {zw} invisible/zero-width character(s) "
                      f"often used to hide text",
             "snippet": "(zero-width characters present)", "line": 0,
         })
-    bidi = [c for c in text if c in _BIDI]
+    bidi = _count_of(_BIDI, text)
     if bidi:
         findings.append({
             "category": "hidden", "severity": "high",
-            "label": f"contains {len(bidi)} bidirectional-control character(s) "
+            "label": f"contains {bidi} bidirectional-control character(s) "
                      f"that can visually reorder/hide text",
             "snippet": "(bidi control characters present)", "line": 0,
         })
-    tags = _stray_tag_positions(text)
-    if tags:
+    # each flag gives way to as many spaces, so the rest stay where they are
+    unflagged = _SUBDIVISION_FLAG.sub(lambda m: " " * len(m[0]), text)
+    first = _TAG_CHAR.search(unflagged)
+    if first:
+        tags = sum(1 for _ in _TAG_CHAR.finditer(unflagged))
         # The snippet stays generic: decoding the hidden text into the report
         # would hand the model the very instruction the scan is warning about.
         findings.append({
             "category": "hidden", "severity": "high",
-            "label": f"contains {len(tags)} Unicode tag character(s) outside a "
+            "label": f"contains {tags} Unicode tag character(s) outside a "
                      f"flag emoji, which can carry invisible text",
             "snippet": "(tag characters present)",
-            "line": _line_of(text, tags[0]),
+            "line": _line_of(text, first.start()),
         })
     # a run of many spaces can push injected text off-screen in some viewers
-    m = re.search(r"[ \t]{80,}", text)
+    m = re.search(r"(?<![ \t])[ \t]{80,}", text)
     if m:
         findings.append({
             "category": "hidden", "severity": "low",
@@ -208,8 +266,7 @@ def scan_text(text: str) -> dict:
             "line": _line_of(text, m.start()),
         })
     # non-printable control chars (besides tab/newline/carriage return)
-    ctrl = sum(1 for c in text if unicodedata.category(c) == "Cc"
-               and c not in "\t\n\r")
+    ctrl = _count_of([c for c in set(text) if unicodedata.category(c) == "Cc" and c not in "\t\n\r"], text)
     if ctrl > 3:
         findings.append({
             "category": "hidden", "severity": "medium",
@@ -234,8 +291,10 @@ def scan_conversion(raw: str, markdown: str) -> dict:
 
 
 def _signal(finding):
-    """What a finding is about, without its count or its example word."""
-    return finding["category"], re.sub(r"\d+|such as .*", "", finding["label"])
+    """What a finding is about, without its count or its example word. A phrase that's
+    disguised in the file can be whole in the Markdown."""
+    return finding["category"], re.sub(
+        r"\d+|such as .*|, (?:spelled with lookalike|written with escape|with formatting).*", "", finding["label"])
 
 
 def _count(finding):

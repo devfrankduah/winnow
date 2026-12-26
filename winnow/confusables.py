@@ -44,6 +44,7 @@ import bisect
 import functools
 import re
 import unicodedata
+from collections.abc import Iterable, Iterator
 from importlib import resources
 
 
@@ -76,7 +77,11 @@ _HIGHLY_RESTRICTIVE_COVERS = (
     frozenset({"Latn", "Kore"}),
 )
 
-_TOKEN = re.compile(r"\S+")
+# A word that isn't all ASCII, in a text with every character replaced by its _kind().
+# It can't start after an ASCII letter, or a long ASCII word would be tried from each one.
+_ASCII_LETTER, _LETTER, _INVISIBLE, _OTHER = "ALI "
+_WORD = re.compile("(?<!A)A*+(?:L|(?<=A)I)[ALI]*+")
+_MAX_KNOWN = 10_000     # so that a page of made-up words can't fill the memory
 # TR39 reads two ASCII letters as something else: "m" as "rn", and "I" (like
 # "1" and "|") as "l". A lookalike of m or I gets that skeleton too, which
 # would hide "system prompt" and "IGNORE" from the patterns, so
@@ -154,7 +159,7 @@ def augmented_script_set(ch: str) -> frozenset | None:
     return scripts.union(*(_AUGMENT.get(s, ()) for s in scripts))
 
 
-def resolved_script_set(text: str) -> frozenset | None:
+def resolved_script_set(text: Iterable[str]) -> frozenset | None:
     """The intersection of every character's augmented script set: empty when
     the string mixes scripts, None (ALL) when every character is Common or
     Inherited."""
@@ -166,7 +171,7 @@ def resolved_script_set(text: str) -> frozenset | None:
     return resolved
 
 
-def is_highly_restrictive(text: str) -> bool:
+def is_highly_restrictive(text: Iterable[str]) -> bool:
     """The script part of TR39's Highly Restrictive level: single-script, or
     covered by Latin plus Japanese, Chinese (Han and Bopomofo) or Korean."""
     if resolved_script_set(text) != frozenset():
@@ -183,36 +188,29 @@ def script_names(text: str) -> list:
     return sorted(long_of.get(code, code) for code in codes)
 
 
-def _words(token, offset):
-    """(word, index) for each run of letters, marks and digits in token. A
-    default-ignorable character (a zero-width space, a soft hyphen) draws
-    nothing, so it doesn't end a word."""
-    start = None
-    for i, ch in enumerate(token + " "):
-        if ch != " " and unicodedata.category(ch)[0] in "LMN":
-            if start is None:
-                start = i
-        elif start is not None and (ch == " " or not _is_default_ignorable(ch)):
-            yield token[start:i], offset + start
-            start = None
+def _kind(ch):
+    if unicodedata.category(ch)[0] in "LMN":        # letters, marks and digits
+        return _ASCII_LETTER if ch.isascii() else _LETTER
+    return _INVISIBLE if _is_default_ignorable(ch) else _OTHER
 
 
-def mixed_script_words(text: str) -> list:
+def mixed_script_words(text: str) -> Iterator[tuple[str, int]]:
     """(word, index) for every word that fails the script part of TR39's
     Highly Restrictive level. A word is a run of letters, marks and digits, so
     "Ignore_all" is two words, and invisible characters inside one don't split
     it."""
-    found = []
-    if text.isascii():
-        return found
-    for m in _TOKEN.finditer(text):
-        # ASCII is all Latin and Common, so an ASCII token can't mix scripts
-        if m.group().isascii():
-            continue
-        for word, index in _words(m.group(), m.start()):
-            if not word.isascii() and not is_highly_restrictive(word):
-                found.append((word, index))
-    return found
+    if text.isascii():      # ASCII is all Latin and Common, so it can't mix scripts
+        return
+    mixes = {}      # by the characters in a word, since their order doesn't matter
+    for m in _WORD.finditer(text.translate({ord(ch): _kind(ch) for ch in set(text)})):
+        word = text[m.start():m.end()]
+        characters = frozenset(word)
+        if characters not in mixes:
+            if len(mixes) == _MAX_KNOWN:
+                mixes.clear()
+            mixes[characters] = not is_highly_restrictive(characters)
+        if mixes[characters]:
+            yield word, m.start()
 
 
 def skeleton(text: str) -> str:
@@ -241,18 +239,14 @@ def ascii_lookalikes(text: str) -> str:
     imitates instead."""
     if text.isascii():
         return text
-    out = []
-    for ch in text:
-        if not ch.isascii():
-            plain = skeleton(ch)
-            if plain.isascii():
-                ch = _imitated(ch, plain)
-        out.append(ch)
-    return "".join(out)
+    return text.translate({ord(ch): ch if ch.isascii() else _imitated(ch) for ch in set(text)})
 
 
-def _imitated(ch, plain):
-    """The ASCII ch imitates, given its ASCII skeleton."""
+def _imitated(ch):
+    """The ASCII ch imitates, or ch itself if its skeleton isn't ASCII."""
+    plain = skeleton(ch)
+    if not plain.isascii():
+        return ch
     if plain == "rn":
         return "m"
     if plain != "l":

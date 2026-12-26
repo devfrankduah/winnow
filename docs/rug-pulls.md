@@ -5,8 +5,9 @@ tomorrow, and it can write either one so that you don't see all of it. `winnow.p
 keeps what you approved, shows what's different in a listing you save later, and points
 out what a screen would leave out.
 
-It compares two things on your disk, when you run it. It doesn't watch the server or
-your client. [What it doesn't do](#what-it-doesnt-do) says what gets past it.
+It compares two things on your disk, when you run it. `winnow.live` gets the listing from
+the server first, and then does the same. Neither watches the server or your client.
+[What it doesn't do](#what-it-doesnt-do) says what gets past it.
 
 ## The files
 
@@ -75,15 +76,16 @@ Windows runner.
 
 Saving the listing is up to you, because it means starting the server. Do it in the same
 job, just before the check: a `tools.json` kept in the repository says nothing about what
-the server sends today. For a server that speaks over stdio and stops when its input
-ends, as winnow does, this is enough:
+the server sends today. With a clone of winnow in the job, `winnow.live` starts the
+server, saves the listing and makes the same check:
 
 ```bash
-printf '%s\n' \
-    '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
-    '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | your-server | tail -n 1 > tools.json
+python -m winnow.live --pins pins --save tools.json --yes -- your-server
 ```
+
+It exits with 1 if a tool needs approval and 2 if it couldn't check the server, so that
+step fails the job by itself. If the action comes after it, for the file it writes, give
+the action `if: always()` too, or GitHub skips it.
 
 To see the changes under the repository's Security tab, add `sarif: winnow.sarif` to the
 action and upload that file with GitHub's `github/codeql-action/upload-sarif`, in a step
@@ -180,15 +182,15 @@ isn't in the table.
 
 ## What it doesn't do
 
-- **It doesn't sit between the client and the server.** It checks a listing you saved,
-  so it can't stop a tool from being used. A server can also answer your client
-  differently from the command that saved the listing.
+- **It doesn't sit between the client and the server.** It checks one listing, which you
+  saved or `winnow.live` asked for, so it can't stop a tool from being used. A server can
+  also answer your client differently.
 - **It can't tell you that a tool is safe to approve.** If it was malicious from the
   start, the pin records that, and every later check passes. `approve` prints what the
   scanner finds, but that misses most attacks written in plain sentences
   ([measured](evaluation.md)).
 - **It says nothing about a change made after the last check.** You find out the next
-  time you save the listing and run it.
+  time you check a new listing.
 - **It only sees the definition.** A tool can start doing something else, or return
   something harmful, without a word of its definition changing.
 - **It can't tell a rug pull from an update.** Both are changes, and someone has to read
