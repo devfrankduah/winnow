@@ -3114,9 +3114,18 @@ def test_definition_changes_doc_matches_the_data():
               f"{sum(not r['readable'] for r in releases.values())} of {len(releases)} releases weren't readable",
               f"{library['k']} upgrades ({library['share']:.0%}) changed only the version",
               "the same number for four ({}, {}, {} and {})".format(*same), *other]
+    first, second = audit["readings"]
     for reading in audit["readings"]:
         counts = collections.Counter(row["asks"] for row in reading["read"])
         claims.append(f"{counts['yes']} ask again, {counts['no']} don't")
+    by_upgrade = {(server["repo"], u["to"]): u for server in servers for u in server["upgrades"]}
+    pairs = [(row, by_upgrade[row["repo"], row["to"]]) for row in second["read"]]
+    agreed = sum((row["asks"] == "yes") == study.asks_again(u) == study.may_ask_again(u)
+                 and all(row[part] == u[part] for part in ("new", "changed", "removed")) for row, u in pairs)
+    doubt = sum(row["asks"] == "no" and study.may_ask_again(u) and not study.asks_again(u) for row, u in pairs)
+    missed = sum(row["asks"] == "yes" and not study.may_ask_again(u) for row, u in pairs)
+    claims += [f"for {agreed}. It left doubt over {doubt} that don't ask, and it missed {missed}:",
+               f"draws passed over {first['passed_over']} and {second['passed_over']} upgrades"]
     for claim in claims:
         check(f"the doc says {claim!r}", claim in text)
     check("eight servers are left out, and each is named", len(hiding) == 8 and all(name in doc for name in hiding))

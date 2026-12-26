@@ -131,9 +131,15 @@ releases were read again:
   the first server.) It had also counted three upgrades that change nothing for a client.
   A field that MCP doesn't have, or a parameter that a decorator fills in, now counts as
   doubt.
+- **The check after that.** 30 other upgrades, drawn at random, were read the same way, with
+  the third reader's answers out of sight: 9 ask again, 21 don't. The program gave the same
+  answer, with the same numbers of tools, for 27. It left doubt over 2 that don't ask, and
+  it missed 1: in zereight/gitlab-mcp v3.1.4, code outside the definition adds a hint to a
+  tool in read-only mode. So "at most" can be a little low too. The reader wasn't changed
+  after this check. One of the 30 is an upgrade that led to the second correction.
 - **What these checks can't show.** No independent person has read the upgrades yet. The
-  draw passed over 9 upgrades with more than 1,000 changed lines, so big releases are
-  checked less.
+  draws passed over 9 and 14 upgrades with more than 1,000 changed lines, so big releases
+  are checked less. Neither of the two servers above is among the last 30.
 
 **Against running servers.** HISTOR has a tool count for the same version of seven of the
 packages. The source gives the same number for four (5, 19, 27 and 34), and 30 instead of

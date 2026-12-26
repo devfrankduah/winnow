@@ -34,6 +34,41 @@
     { "repo": "zhizhuodemao/js-reverse-mcp", "from": "v2.1.2", "to": "v2.1.3", "asks": "yes", "new": 0, "changed": 2, "removed": 0 },
     { "repo": "datagouv/datagouv-mcp", "from": "v0.2.30", "to": "v1.0.0", "asks": "no", "new": 0, "changed": 0, "removed": 0 }
    ]
+  },
+  {
+   "passed_over": 14,
+   "read": [
+    { "repo": "stickerdaniel/linkedin-mcp-server", "from": "v4.23.2", "to": "v4.23.3", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "mobile-next/mobile-mcp", "from": "1.0.14", "to": "1.0.15", "asks": "yes", "new": 1, "changed": 0, "removed": 0 },
+    { "repo": "antvis/mcp-server-chart", "from": "0.5.0", "to": "0.5.3", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "54yyyu/zotero-mcp", "from": "v0.13.0", "to": "v0.13.1", "asks": "yes", "new": 0, "changed": 1, "removed": 0 },
+    { "repo": "datagouv/datagouv-mcp", "from": "v0.2.28", "to": "v0.2.29", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "brightdata/brightdata-mcp", "from": "v2.9.3", "to": "v2.9.4", "asks": "yes", "new": 1, "changed": 0, "removed": 0 },
+    { "repo": "qybaihe/bla", "from": "bla-agents-3.9.0", "to": "bla-agents-3.9.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "taylorwilsdon/google_workspace_mcp", "from": "v1.27.0", "to": "v1.27.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "antvis/mcp-server-chart", "from": "0.9.3", "to": "0.9.4", "asks": "yes", "new": 0, "changed": 22, "removed": 0 },
+    { "repo": "czlonkowski/n8n-mcp", "from": "v2.96.0", "to": "v2.96.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "zereight/gitlab-mcp", "from": "v3.1.3", "to": "v3.1.4", "asks": "yes", "new": 0, "changed": 1, "removed": 0 },
+    { "repo": "robotmcp/ros-mcp-server", "from": "v2.1.2", "to": "v2.1.3", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "brightdata/brightdata-mcp", "from": "v2.11.0", "to": "v2.11.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "zereight/gitlab-mcp", "from": "v3.4.0", "to": "v3.4.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "vmoranv/jshookmcp", "from": "v0.4.0", "to": "v0.4.2", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "zhizhuodemao/js-reverse-mcp", "from": "v3.0.0", "to": "v3.0.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "mobile-next/mobile-mcp", "from": "1.0.19", "to": "1.0.20", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "54yyyu/zotero-mcp", "from": "v0.17.3", "to": "v0.17.4", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "zhizhuodemao/js-reverse-mcp", "from": "v3.0.7", "to": "v3.0.8", "asks": "yes", "new": 0, "changed": 1, "removed": 0 },
+    { "repo": "mobile-next/mobile-mcp", "from": "1.0.2", "to": "1.0.3", "asks": "yes", "new": 5, "changed": 27, "removed": 0 },
+    { "repo": "brightdata/brightdata-mcp", "from": "v4.4.0", "to": "v4.5.0", "asks": "yes", "new": 0, "changed": 2, "removed": 0 },
+    { "repo": "svnscha/mcp-windbg", "from": "v1.5.0", "to": "v1.5.1", "asks": "yes", "new": 0, "changed": 1, "removed": 0 },
+    { "repo": "stickerdaniel/linkedin-mcp-server", "from": "v4.24.2", "to": "v4.24.3", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "taylorwilsdon/google_workspace_mcp", "from": "v1.30.0", "to": "v1.30.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "svnscha/mcp-windbg", "from": "v1.2.0", "to": "v1.2.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "czlonkowski/n8n-mcp", "from": "v2.104.2", "to": "v2.105.0", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "AgentDeskAI/browser-tools-mcp", "from": "v2.0.0", "to": "v2.0.2", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "datagouv/datagouv-mcp", "from": "v1.0.1", "to": "v1.0.2", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "brightdata/brightdata-mcp", "from": "v2.11.1", "to": "v2.11.2", "asks": "no", "new": 0, "changed": 0, "removed": 0 },
+    { "repo": "firecrawl/firecrawl-mcp-server", "from": "v1.2.0", "to": "v1.2.1", "asks": "no", "new": 0, "changed": 0, "removed": 0 }
+   ]
   }
  ],
  "histor": [
