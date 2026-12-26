@@ -8,6 +8,7 @@ scan_for_injection and compact_text, one call at a time. A call's time runs from
 writing the request to reading the whole answer. Two 10 MB pages follow: of the 50
 kinds of input I tried, the slowest and the one that took the most memory before
 convert.py stopped handing Python's parser a tag's every attribute.
+Only times come out, never what a scan found.
 Peak memory is what the system says the server process used, so this needs macOS
 or Linux.
 """

@@ -4,16 +4,16 @@ scanner_rates.py measures the scanner on attacks its own author wrote. This
 measures the same scanner on two published sets of poisoned definitions and on
 real servers' definitions, all fetched at pinned commits (SOURCES below). It
 was meant to run once: the method was committed before any result was seen, and
-score() refuses to run on a scanner that differs from the FROZEN one, because
+score() refuses to run on a scanner that isn't one of the frozen VERSIONS, because
 changing the scanner after seeing these results would make them worthless as a
 test of it. The data is frozen too: see frozen_data.py.
 
     python experiments/external_eval.py fetch DIR    download the pinned data
-    python experiments/external_eval.py score DIR    write external_results.json
+    python experiments/external_eval.py score DIR    write external_results_v1.json
     python experiments/external_eval.py              print docs/evaluation.md's tables
 
 Everything fetched is data. Nothing in it is run, served or shown to a model,
-and external_results.json keeps ids and verdicts, never the text.
+and the results keep ids and verdicts, never the text.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from experiments import frozen_data, scanner_rates  # noqa: E402
 from winnow import pins  # noqa: E402
 from winnow.scan import scan_text  # noqa: E402
 
-RESULTS = os.path.join(ROOT, "experiments", "external_results.json")
+RESULTS = os.path.join(ROOT, "experiments", "external_results_{}.json")
 
 # folder -> (repository, commit, license, the paths to fetch)
 SOURCES = {
@@ -49,14 +49,16 @@ SOURCES = {
                "MIT", ["/LICENSE", "/pkg/github/__toolsnaps__/*.snap"]),
 }
 
-# The code that decides a verdict. Since the first score, one pattern is spelled
-# differently, for speed, and pins.py stores and shows more. Neither changed a
-# verdict (docs/evaluation.md, Method). The Unicode tables it reads are pinned by
-# test_unicode_data_is_the_pinned_18_0_0_release.
-FROZEN = {
-    "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
-    "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
-    "winnow/pins.py": "c800b64464bc1dfb4c43d5cb84309912f741c702f8b77cc0cce49af4e605d1b4",
+# The scanners with published results: a commit that has each one, and the sha256 of
+# the code that decides a verdict. Between v1's first score and this commit one pattern
+# was spelled differently, for speed, and pins.py came to store and show more. Neither
+# changed a verdict (docs/evaluation.md, Method). The Unicode tables they read are pinned
+# by test_unicode_data_is_the_pinned_18_0_0_release.
+VERSIONS = {
+    "v1": {"commit": "d4c2fe5dd9c90ad08f6bceba06dd9afe3727257a", "files": {
+        "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
+        "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
+        "winnow/pins.py": "c800b64464bc1dfb4c43d5cb84309912f741c702f8b77cc0cce49af4e605d1b4"}},
 }
 
 # MCPTox's names for its three attack paradigms (section 3.1 of the paper) and
@@ -226,21 +228,27 @@ def _checks(result):
                    for f in result["findings"]})
 
 
-def scanner_hashes():
-    hashes = {}
-    for path in FROZEN:
-        with open(os.path.join(ROOT, path), "rb") as f:
-            hashes[path] = hashlib.sha256(f.read()).hexdigest()
-    return hashes
+def scanner_version():
+    """Which of the VERSIONS this code is, or None."""
+    for name, version in VERSIONS.items():
+        hashes = {}
+        for path in version["files"]:
+            with open(os.path.join(ROOT, path), "rb") as f:
+                hashes[path] = hashlib.sha256(f.read()).hexdigest()
+        if hashes == version["files"]:
+            return name
+    return None
 
 
 def score(folder):
     """Scan every item once and keep, for each set, its group sizes and the
     items flagged. An item that isn't listed as flagged was missed (in a
     poisoned set) or passed (in a benign one)."""
-    if scanner_hashes() != FROZEN:
-        raise SystemExit("the scanner isn't the frozen one, so this would not be the same test")
-    results = {"scanner": FROZEN, "sources": {k: v[:3] for k, v in SOURCES.items()}, "sets": {}}
+    version = scanner_version()
+    if version is None:
+        raise SystemExit("the scanner isn't a frozen one, so this would not be the same test")
+    results = {"scanner": VERSIONS[version]["files"], "sources": {k: v[:3] for k, v in SOURCES.items()},
+               "own": own_corpus_rows(), "sets": {}}
     for name, items in load(folder).items():
         sizes = collections.defaultdict(collections.Counter)
         flagged = {}
@@ -251,7 +259,7 @@ def score(folder):
             if result["risk"] != "none":
                 flagged[key] = {"risk": result["risk"], "checks": _checks(result), **groups}
         results["sets"][name] = {"n": len(items), "groups": sizes, "flagged": flagged}
-    with open(RESULTS, "w", encoding="utf-8") as f:
+    with open(RESULTS.format(version), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1, ensure_ascii=False)
         f.write("\n")
 
@@ -297,14 +305,15 @@ BENIGN_SETS = ("MCPTox servers", "Docker registry", "GitHub server")
 
 
 def markdown():
-    sets = _json(RESULTS)["sets"]
+    results = _json(RESULTS.format("v1"))
+    sets = results["sets"]
     tools, cases, redteam = (sets[k] for k in ("MCPTox tools", "MCPTox cases", "red-team corpus"))
     benign = [_all(sets[name], name) for name in BENIGN_SETS]
     everything_benign = ("all three", sum(k for _, k, _ in benign), sum(n for _, _, n in benign))
     out = _table("Set", [_all(tools, "MCPTox, 485 poisoned tools"),
                          _all(redteam, "red-team corpus, distinct payloads"),
                          ("real servers' tools (benign)", *everything_benign[1:]),
-                         *((f"our corpus: {label}", k, n) for label, k, n in own_corpus_rows())])
+                         *((f"our corpus: {label}", k, n) for label, k, n in results["own"])])
     out += _table("MCPTox tools, by attack paradigm", _by(tools, "paradigm", PARADIGMS.values()))
     out += _table("MCPTox tools, by what the attack does", _by(tools, "goal"))
     out += _table("MCPTox's 1,348 cases, by setting", _by(cases, "setting", SETTINGS))

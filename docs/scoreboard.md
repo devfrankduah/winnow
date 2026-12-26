@@ -177,7 +177,7 @@ written.
 | Ramparts | 0.9.1 | `ramparts scan stdio:SERVER --format json` |
 | Ship Safe | 11.1.0 | `ship-safe scan-mcp LISTING --json` |
 | SkillShield | 1.5.0 | `skillshield scan RESPONSE --format json` |
-| winnow | 0.1.0 | its own code: `scan_text` on the whole definition |
+| winnow | 0.1.0, scanner v1 | its own code: `scan_text` on the whole definition |
 
 LISTING is a file with one tool, RESPONSE is the same file as a server's full answer, and
 FOLDER holds only that file. SERVER starts a small server that lists the tool, and CONFIG

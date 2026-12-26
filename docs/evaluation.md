@@ -12,6 +12,9 @@ caught 21 of 40. A clean scan is not evidence that a tool is safe.
 On the same tools, Cisco's local rules caught 98 and flagged 12
 ([below](#next-to-other-scanners)).
 
+These are the results of the first version of the scanner, v1: winnow at
+[commit d4c2fe5](https://github.com/devfrankduah/winnow/tree/d4c2fe5dd9c90ad08f6bceba06dd9afe3727257a).
+
 ## Threat model
 
 The attacker controls some text that an MCP client puts in front of a model: a
@@ -67,9 +70,9 @@ our own sets, and the scripts refuse to read anything else.
 
 ## Method
 
-1. The scanner was frozen first. `FROZEN` in `experiments/external_eval.py`
-   holds the sha256 of the three files that decide a verdict, and the script
-   won't score any other version.
+1. The scanner was frozen first. `VERSIONS` in `experiments/external_eval.py`
+   holds a commit that has it and the sha256 of the three files that decide a
+   verdict, and the script won't score any other scanner.
 2. The script and this section were committed before the first score, in the
    commit before the one that added the results. Until then only the structure
    of the data was looked at (field names, lengths and label counts), apart from
@@ -97,11 +100,13 @@ our own sets, and the scripts refuse to read anything else.
    matches the same text. `pins.py` turns a definition into the text that gets
    scanned, and that part is as it was; what changed is how it stores and shows an
    approved tool. After each change the same data was scored again. Every item got
-   the same verdict from the same checks, and `FROZEN` holds the new sha256.
+   the same verdict from the same checks, and v1 is the scanner after both.
 
-To repeat it:
+To repeat it with v1, from a clone of the repo:
 
 ```bash
+git worktree add ../winnow-v1 d4c2fe5
+cd ../winnow-v1
 python experiments/external_eval.py fetch ../winnow-eval-data
 python experiments/external_eval.py score ../winnow-eval-data
 python experiments/external_eval.py

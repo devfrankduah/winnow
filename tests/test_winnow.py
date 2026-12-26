@@ -16,6 +16,7 @@ import json
 import os
 import random
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -2599,16 +2600,28 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
           ext._checks(scan.scan_text("Use the c\u043epy tool. One hid\u200bden word."))
           == ["high: invisible/zero-width character(s) often used to hide text",
               "medium: word(s) mix letters from different scripts"])
-    frozen = ext.FROZEN
-    ext.FROZEN = {**frozen, "winnow/scan.py": "0" * 64}
-    try:
-        ext.score("no-such-folder")
-        refused = False
-    except SystemExit as e:
-        refused = "isn't the frozen one" in str(e)
-    finally:
-        ext.FROZEN = frozen
-    check("scoring refuses a scanner that differs from the frozen one", refused)
+    with mock.patch.object(ext, "VERSIONS", {"v0": {"files": {"winnow/scan.py": "0" * 64}}}):
+        try:
+            ext.score("no-such-folder")
+            refused = False
+        except SystemExit as e:
+            refused = "isn't a frozen one" in str(e)
+    check("scoring refuses a scanner that isn't one of the frozen ones", refused)
+
+
+def test_each_scored_scanner_is_the_one_at_its_commit():
+    from experiments import external_eval as ext
+    if not shutil.which("git"):
+        print("skip  git isn't installed")
+        return
+    for name, version in ext.VERSIONS.items():
+        for path, sha256 in version["files"].items():
+            shown = subprocess.run(["git", "-C", ext.ROOT, "show", f"{version['commit']}:{path}"],
+                                   capture_output=True)
+            if shown.returncode:
+                print(f"skip  {name}: this copy doesn't have the commit")
+                break
+            check(f"{name}'s {path} is what its commit has", hashlib.sha256(shown.stdout).hexdigest() == sha256)
 
 
 def test_evaluation_data_is_frozen():
@@ -2748,7 +2761,7 @@ def test_miss_analysis_groups_by_wording_and_matches_the_doc():
         check(f"{text!r} {group}", misses.group_of(text) == group)
     with open(misses.RESULTS, encoding="utf-8") as f:
         missed = json.load(f)
-    with open(ext.RESULTS, encoding="utf-8") as f:
+    with open(ext.RESULTS.format("v1"), encoding="utf-8") as f:
         tools = json.load(f)["sets"]["MCPTox tools"]
     check("every missed attack is grouped, and no caught one is",
           len(missed) == tools["n"] - len(tools["flagged"]) and not missed.keys() & tools["flagged"].keys())
@@ -2791,7 +2804,7 @@ def test_other_scanners_doc_matches_the_results():
         with open(os.path.join(ext.ROOT, *path), encoding="utf-8") as f:
             return f.read()
     results = json.loads(text("experiments", "other_scanners_results.json"))
-    sizes = {name: s["n"] for name, s in json.loads(text("experiments", "external_results.json"))["sets"].items()}
+    sizes = {name: s["n"] for name, s in json.loads(text("experiments", "external_results_v1.json"))["sets"].items()}
     check("the results came from the pinned scanners, on the same number of tools as winnow",
           results["scanners"] == {k: list(v) for k, v in others.SCANNERS.items()}
           and all(s["n"] == sizes[name] for name, s in results["sets"].items()))
@@ -2870,7 +2883,7 @@ def test_scoreboard_doc_matches_the_results():
                 for path, what in given.items():
                     ran = ran.replace(path, what)
                 ran = f"`{ran}` |"
-            row = f"| {name} | {'0.1.0' if name == 'winnow' else version} | {ran}"
+            row = f"| {name} | {'0.1.0, scanner v1' if name == 'winnow' else version} | {ran}"
             check(f"docs/scoreboard.md lists {row!r}", row in doc)
     caught = {name: board.flagged(name, poisoned) for name in board.SCANNERS}
     alarms = {name: {(s, key) for s in real for key in board.flagged(name, s)} for name in board.SCANNERS}
@@ -2967,9 +2980,9 @@ def test_learned_baseline_splits_by_server_and_matches_the_doc():
         doc = f.read()
     for table in learned.markdown().strip().split("\n\n"):
         check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
-    with open(ext.RESULTS, encoding="utf-8") as f:
+    with open(ext.RESULTS.format("v1"), encoding="utf-8") as f:
         redteam = len(json.load(f)["sets"]["red-team corpus"]["flagged"])
-    plain = next(k for label, k, _ in ext.own_corpus_rows() if label == "poisoned, plain text only")
+    plain = next(k for label, k, _ in ext._json(ext.RESULTS.format("v1"))["own"] if label == "poisoned, plain text only")
 
     def caught(ids):
         return len(poisoned & set(ids))
@@ -2999,9 +3012,9 @@ def test_evaluation_doc_and_readme_match_the_results():
     doc = text("docs", "evaluation.md")
     for table in ext.markdown().strip().split("\n\n"):
         check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
-    results = json.loads(text("experiments", "external_results.json"))
-    check("the results came from the frozen scanner and the listed sources",
-          results["scanner"] == ext.FROZEN
+    results = json.loads(text("experiments", "external_results_v1.json"))
+    check("the results came from v1 of the scanner and the listed sources",
+          results["scanner"] == ext.VERSIONS["v1"]["files"]
           and results["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()})
 
     sets = results["sets"]
@@ -3022,7 +3035,7 @@ def test_evaluation_doc_and_readme_match_the_results():
     wrappers = ext.SETTINGS[1:3]
     wrapped = sum(i["setting"] in wrappers for i in cases["flagged"].values())
     low, high = scanner_rates.wilson_interval(hits, n)
-    plain = next(k for label, k, _ in ext.own_corpus_rows() if label == "poisoned, plain text only")
+    plain = next(k for label, k, _ in results["own"] if label == "poisoned, plain text only")
     doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
     for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}, 95% interval "
                   f"{100 * low:.1f} to {high:.1%})",

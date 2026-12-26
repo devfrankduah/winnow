@@ -304,6 +304,7 @@ example.
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The scanner behind each set of published results is the one at the commit the results name | `test_each_scored_scanner_is_the_one_at_its_commit` |
 | The latency script times a real server, and docs/performance.md has every line it prints | `test_latency_script_times_a_real_server` |
 | The scanner numbers in the first paragraph about scanner-rates.md match the measurement | `test_readme_scanner_numbers_match_the_measurement` |
 | The schema, shadowing and rug-pull fixtures do what the docs say, and every payload only asks for the canary | `test_fixture_poisoned_schema_hides_the_instruction_outside_the_description`, `test_fixture_shadowing_targets_a_real_tool`, `test_fixture_rug_pull_changes_after_the_first_listing`, `test_fixture_payloads_only_ask_for_the_canary` |
@@ -357,7 +358,7 @@ or newer, then `pytest`):
   the tables in `docs/rug-pulls.md`.
 - `experiments/external_eval.py`: fetches two published attack sets and real
   servers' tools at pinned commits, scores the frozen scanner on them, and
-  prints the tables in `docs/evaluation.md`. `experiments/external_results.json`
+  prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
   holds the verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
