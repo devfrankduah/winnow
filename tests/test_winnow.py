@@ -4350,6 +4350,13 @@ def test_live_checks_a_server_against_its_pins():
         code, out = _live("--pins=-pins", "--save=-.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
         approve = re.search(r"python -m winnow\.pins (approve .*)", out)[1]
         check("also when the names begin with a dash", _approve(approve, d) == 0 and os.listdir(os.path.join(d, "-pins")) != [])
+        started = os.path.join(d, "started")
+        for save in (folder, os.path.join(folder, "tools.json"), os.path.join(folder, "..", "pins", "tools.json")):
+            code, out = _live("--pins", folder, "--save", save, "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", started)
+            check("a listing isn't saved among the pins", code == 2 and "among its pins" in out and not os.path.exists(started))
+        for save in (os.path.join(folder, "listings", "tools.json"), folder + "2.json"):
+            code, out = _live("--pins", folder, "--save", save, "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain")
+            check("it can be saved near them", code == 0 and os.path.isfile(save))
         code, out = check_it("plain")
         check("an approved tool passes", code == 0 and "1 unchanged, 0 changed, 0 new" in out)
         gone = os.path.join(d, "gone")
@@ -4394,8 +4401,7 @@ def test_live_says_why_a_server_wasnt_checked():
         code, out = _live("--pins", d, "--yes", "--", os.path.join(d, "no such program"))
         check("a command that isn't there", code == 2 and "it couldn't be started" in out)
         for args in ([], ["--config", "x", "--", "y"], ["--env", "WINNOW_NOT_SET", "--", "y"],
-                     ["--config", "x", "--env", "PATH"], ["--timeout", "0", "--", "y"], ["--timeout", "nan", "--", "y"],
-                     ["--save", os.path.join(d, "tools.json"), "--", "y"]):
+                     ["--config", "x", "--env", "PATH"], ["--timeout", "0", "--", "y"], ["--timeout", "nan", "--", "y"]):
             code, out = _live("--pins", d, *args)
             check(f"{args} is refused", code == 2 and "usage: " in out)
         code, out = _live("--pins", d, "--env", "TOKEN=s3cret", "--", "y")
@@ -4643,6 +4649,10 @@ def test_live_checks_each_server_in_a_config():
         code, out = check_all({"": entry, "b": entry}, "--yes", "--save", os.path.join(d, "more"))
         check("a server without a name is kept apart too", code == 1 and out.count("NEW lookup") == 2
               and len(os.listdir(os.path.join(d, "more"))) == 2)
+        code, out = check_all({"near": entry}, "--yes", "--save", folder)
+        check("the listings can be kept beside the folders of pins", code == 1
+              and _approve(re.search(r"python -m winnow\.pins (approve .*)", out)[1]) == 0
+              and check_all({"near": entry}, "--yes", "--save", folder)[0] == 0)
         for text, why in (("{}", "the config has no mcpServers"), ("[", "error: "),
                           ('\ufeff{"mcpServers": {}}', "the config lists no servers"),
                           ('{"mcpServers": {"a": {}, "a": {}}}', "two values for a")):
