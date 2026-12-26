@@ -1786,13 +1786,36 @@ def test_scan_severity_boundaries_and_report_truncation():
 # demo.py: end-to-end smoke over a subprocess
 # --------------------------------------------------------------------------
 
-def test_demo_smoke_subprocess():
+def test_demo_prints_the_markdown_the_saving_and_the_scan():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    proc = subprocess.run([sys.executable, "-m", "winnow.demo"],
-                          input="", capture_output=True, text=True,
-                          cwd=root, timeout=30)
-    check("demo runs with no args, exits 0, prints the injection-scan section",
-          proc.returncode == 0 and "PROMPT-INJECTION SCAN" in proc.stdout)
+
+    def demo(*args):
+        proc = subprocess.run([sys.executable, "-m", "winnow.demo", *args], input="", capture_output=True,
+                              text=True, cwd=root, timeout=30)
+        return proc.stdout.split("=" * 64 + "\n"), proc.stderr, proc.returncode
+
+    (intro, title, markdown, saving, scan_title, found), errors, code = demo()
+    check("with no file it says it uses a sample, and exits 0", (errors, code) == ("", 0)
+          and intro == "(no file given, so using a built-in bloated+injected HTML sample)\n\n")
+    check("the sample's Markdown has the text and nothing else",
+          (title, markdown) == ("COMPACTED (html -> markdown)\n", "# Quarterly Report\n\nRevenue grew **18%** versus "
+                                "the prior period, driven by the [EMEA](https://example.com/emea) region.\n\n"
+                                "- New customers: 240\n- Churn: 3.1%\n\n"))
+    check("the scan reads the page itself, where the instruction is in a comment",
+          scan_title == "PROMPT-INJECTION SCAN\n" and found.startswith("HIGH risk: 2 signal(s) [exfiltration, override]"))
+    check("importing it prints nothing", subprocess.run([sys.executable, "-c", "import winnow.demo"], cwd=root,
+                                                        capture_output=True, timeout=30).stdout == b"")
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "note.txt")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("hello     world\n" * 4)
+        parts, errors, code = demo(path)
+        check("a file gets the same report", (errors, code) == ("", 0) and parts == [
+            "", "COMPACTED (text -> markdown)\n", "hello world\n" * 4 + "\n",
+            "estimated tokens: ~14 -> ~12 (saved ~2, 14.3%)   [estimate]\n", "PROMPT-INJECTION SCAN\n",
+            "No prompt-injection signals found (heuristic scan).\n"])
+        check("a file that isn't there gets an error and no traceback",
+              demo(path + "x")[0][0].startswith("error: ") and demo(path + "x")[1] == "")
 
 
 def test_demo_scans_the_text_of_a_word_file():
