@@ -64,6 +64,7 @@ if how == "drips":          # far more lines than there's time to read
         print()
 if how == "children":       # some in their own session, as some servers start a browser
     start("stay", False)
+    wait_for(2)             # on Windows, a line is lost when two write at once
     start("nests", True)
     wait_for(4)
 if how == "leaves":         # it ends when its input closes, and the one it started doesn't
