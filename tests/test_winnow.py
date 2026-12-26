@@ -4666,12 +4666,12 @@ def test_live_shows_a_command_without_the_values_in_it():
 def test_live_checks_each_server_in_a_config():
     secret = "s3cret-value-0123"
     with tempfile.TemporaryDirectory() as d:
-        d = os.path.realpath(d)         # on a Mac it's behind a link, which a relative path can't go through
+        shutil.copy(_FIXTURE_SERVER, d)
         config, folder, saved = (os.path.join(d, name) for name in ("config.json", "pins", "saved"))
         started = os.path.join(d, "started")
         entry = {"command": sys.executable, "args": [_FIXTURE_SERVER, "plain"]}
         servers = {"notes": entry, "../Odd Name": {**entry, "env": {"FIXTURE_TOKEN": secret}, "cwd": d,
-                                                   "args": [os.path.relpath(_FIXTURE_SERVER, d), "plain"]},
+                                                   "args": ["fixture_server.py", "plain"]},
                    "web": {"url": "https://mcp.example"}, "sse": {**entry, "type": "sse"},
                    "filled": {**entry, "env": {"TOKEN": "${TOKEN}"}}, "bad": {"command": "x", "args": "y"},
                    "off": {**entry, "args": [_FIXTURE_SERVER, "plain", started], "disabled": True}}
@@ -4691,7 +4691,7 @@ def test_live_checks_each_server_in_a_config():
         commands = re.findall(r"python -m winnow\.pins (approve .*)", out)
         check("each one's command approves its own tools",
               [_approve(command) for command in commands] == [0, 0]
-              and len(os.listdir(folder)) == 2 and sorted(os.listdir(d)) == ["config.json", "pins", "saved"])
+              and len(os.listdir(folder)) == 2 and sorted(os.listdir(d)) == ["config.json", "fixture_server.py", "pins", "saved"])
         code, out = check_all({"off": servers["off"]}, "--yes")
         check("a config whose servers are all turned off has nothing to check", code == 0 and "SKIPPED off" in out)
         both = {name: servers[name] for name in ("notes", "../Odd Name", "off")}
