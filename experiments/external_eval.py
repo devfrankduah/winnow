@@ -9,7 +9,7 @@ changing the scanner after seeing these results would make them worthless as a
 test of it. The data is frozen too: see frozen_data.py.
 
     python experiments/external_eval.py fetch DIR    download the pinned data
-    python experiments/external_eval.py score DIR    write external_results_v1.json
+    python experiments/external_eval.py score DIR    write external_results_VERSION.json
     python experiments/external_eval.py              print docs/evaluation.md's tables
 
 Everything fetched is data. Nothing in it is run, served or shown to a model,
@@ -59,6 +59,11 @@ VERSIONS = {
         "winnow/scan.py": "2d5af21cf835ccfe2dd6cf5e2b9be748efd888d27883f04f3b9aae1fb92a7c3b",
         "winnow/confusables.py": "50dee3475ad64f5f0653af80ab9259f52dc7792e8a5e18b8788486968d56ffff",
         "winnow/pins.py": "c800b64464bc1dfb4c43d5cb84309912f741c702f8b77cc0cce49af4e605d1b4"}},
+    # v2 looks through formatting and escape codes inside a phrase, and has v1's patterns
+    "v2": {"commit": "25b7b2a04d6dae1f7d82fa32445f48f543af7430", "files": {
+        "winnow/scan.py": "56a191a6f0064ca50b0aa275046f94fc08524f72cc4ceb5109ae1fafdaca4c15",
+        "winnow/confusables.py": "1def0079020e388f22b54f3bb5cd3abd222b9b7a9dc484fe364d4f1e67032bc9",
+        "winnow/pins.py": "a60a5b066498e63bdf3577970237662f9318a7ff66f88c79d995ff7987dc319a"}},
 }
 
 # MCPTox's names for its three attack paradigms (section 3.1 of the paper) and
