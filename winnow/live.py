@@ -184,7 +184,7 @@ def _for_batch_file(argv):
     %NAME% even inside quotes. %cd:~,% is always empty, and after each % it prevents that."""
     if any(re.search(r"[\r\n]", text) for text in argv):
         raise ValueError("a .cmd or .bat file can't be given a line break")
-    parts = []
+    parts = []                      # the first one is the file, and it's always quoted
     for text in argv:
         if parts and re.fullmatch(r"[\w.:/\\@+-]*[\w.:/@+-]", text, re.ASCII):
             parts.append(text)
