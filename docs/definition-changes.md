@@ -8,6 +8,8 @@ that would happen.
 **A little over half of them.** In 684 upgrades of 30 popular open-source servers, winnow
 would have asked again in at least 371 (54%, 95% interval 46 to 63%) and at most 392 (57%,
 49 to 65%). Even 40% of patch releases, which should change the least, would make it ask.
+That's for someone who has every tool switched on. At least eight of the servers show only
+some of their tools by default, and [without them](#how-far-to-trust-it) it's 53%.
 That's close to what HISTOR found by running packages: 48% of 33,083 releases changed
 their tool list.
 
@@ -52,8 +54,9 @@ stayed the same. There are only 20 major releases, from 13 servers, so that row 
 An upgrade can be in several rows. New wording is as common as a new schema.
 
 **How much there is to read.** In half of the upgrades that ask, 3 tools or fewer changed or
-are new. In a quarter it's 8 or more, and the most is 287. The median is 2 tools for a
-patch, 4 for a minor and 6 for a major release.
+are new. In a quarter it's 8 or more. The median is 2 tools for a patch, 4 for a minor and 6
+for a major release. The largest counts are too high: in zereight/gitlab-mcp v2.3.28, 285
+of the 287 tools only call another function that builds the same schema.
 
 **How often.** The median server would ask about twice a month. A quarter of the servers
 would ask about once a month or less, and a quarter more than once a week. That's for
@@ -99,8 +102,8 @@ less often is asked less often, with more to read each time.
 This is my reading, not a measurement. A question every two weeks per server, with several
 servers, is often enough that people may start to approve without reading. Two things help:
 
-- winnow shows only the words that changed, and half of the questions are about 3 tools or
-  fewer.
+- For a changed tool, winnow shows only the words that changed. Half of the questions are
+  about 3 tools or fewer.
 - Pin the server's version too, and upgrade when you choose to. Then you expect the
   question. A definition that changes while the version stays the same is the one to look
   at closely, and HISTOR has seen that happen.
@@ -137,7 +140,7 @@ releases were read again:
   it missed 1: in zereight/gitlab-mcp v3.1.4, code outside the definition adds a hint to a
   tool in read-only mode. So "at most" can be a little low too. The reader wasn't changed
   after this check. One of the 30 is an upgrade that led to the second correction.
-- **What these checks can't show.** No independent person has read the upgrades yet. The
+- **What these checks can't show.** No person has read these 60 upgrades by hand yet. The
   draws passed over 9 and 14 upgrades with more than 1,000 changed lines, so big releases
   are checked less. Neither of the two servers above is among the last 30.
 
@@ -146,11 +149,11 @@ packages. The source gives the same number for four (5, 19, 27 and 34), and 30 i
 32 for a fifth. For the other two it gives far more: 67 instead of 32, and 743 instead of 8.
 
 **At least eight servers show a client only some of their tools** unless a setting asks for
-the rest: those two, and by their source 54yyyu/zotero-mcp, apify/apify-mcp-server,
-chrisryugj/korean-law-mcp, Mcp-Brasil/mcp-brasil from v0.3.0 on,
-samuelgursky/davinci-resolve-mcp and zereight/gitlab-mcp. A change to a tool that isn't
-shown wouldn't make winnow ask, so for someone with the usual settings the numbers above
-can be too high. Without those eight the first row is 248 of 466 (53%, 43 to 63%).
+the rest: those two, ChromeDevTools/chrome-devtools-mcp and vmoranv/jshookmcp, and by their
+source 54yyyu/zotero-mcp, apify/apify-mcp-server, chrisryugj/korean-law-mcp,
+Mcp-Brasil/mcp-brasil from v0.3.0 on, samuelgursky/davinci-resolve-mcp and
+zereight/gitlab-mcp. A change to a tool that isn't shown wouldn't make winnow ask, so for
+someone with the usual settings the numbers above can be too high. Without those eight the first row is 248 of 466 (53%, 43 to 63%).
 
 **Two things were done differently from the protocol:** the two corrections, and leaving out
 servers in the paragraph above, which was decided after seeing the results. The sample

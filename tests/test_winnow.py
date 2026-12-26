@@ -3285,8 +3285,9 @@ def test_definition_changes_doc_matches_the_data():
               f"| third, used above | {least['k']} ({least['share']:.0%}, {interval(least)}) "
               f"| {most['k']} ({most['share']:.0%}, {interval(most)}) |",
               f"servers gives {interval(least, 'linearized')} for the first row", f"own rates is {least['mean']:.0%}",
-              f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more, "
-              f"and the most is {max(asking['all'])}", "The median is {:.0f} tools for a patch, {:.0f} for a minor and "
+              f"{quarters[1]:.0f} tools or fewer changed or are new. In a quarter it's {quarters[2]:.0f} or more.",
+              f"of the {max(asking['all'])} tools only call", f"by default, and [without them](#how-far-to-trust-it) it's {shown['share']:.0%}",
+              "The median is {:.0f} tools for a patch, {:.0f} for a minor and "
               "{:.0f} for a major release".format(*(statistics.median(asking[level]) for level in ("patch", "minor", "major"))),
               "only {} major releases, from {} servers".format(
                   sum(u["level"] == "major" for u in upgrades), sum(any(u["level"] == "major" for u in s["upgrades"]) for s in servers)),
