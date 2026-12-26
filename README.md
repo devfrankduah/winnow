@@ -123,7 +123,7 @@ Desktop, or with any client on Windows.
 | ---- | --------- | --------------- |
 | `compact_document` | `path` | Markdown for the file, a token estimate, and a warning first if the scan found anything |
 | `compact_text` | `text`, optional `format` | the same, for pasted HTML, CSV, JSON or text |
-| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found |
+| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found. If only a file's Markdown shows a signal, its line number is the one there |
 | `estimate_tokens` | `text` | a rough token count |
 
 ## A test fixture for MCP scanners
@@ -266,13 +266,13 @@ example.
 | A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
 | A document with scripts, remote links, formulas or a remote template in it is only read: nothing else is opened, and nothing is run, written or connected to | `test_no_document_makes_winnow_write_run_or_connect` |
 | `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
-| `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too, so escapes, entities or a tag like `<span>` inside a phrase don't hide it. A tag that becomes Markdown, like `<b>`, still does | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
+| `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too. So a phrase in the text of an HTML page is found with entities or a tag like `<span>` inside it, and one in a JSON file with letters written like `\u0070`. A tag that becomes Markdown, like `<b>`, still hides one, and so does a `\n` between two words in JSON | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
 | A byte-order mark at the start of a file isn't flagged, and one inside the text is | `test_a_byte_order_mark_is_not_hidden_text` |
 | Text that's in both the file and its Markdown is counted once | `test_text_in_the_file_and_its_markdown_counts_once` |
 | The server negotiates the protocol version instead of echoing it | `test_conformance_initialize_negotiates_the_version` |
 | Each kind of bad message gets its JSON-RPC error code, and notifications never get a reply | `test_conformance_jsonrpc_error_codes`, `test_conformance_notifications_never_get_replies` |
 | A crash inside a handler becomes an error reply, and no line stops the server: bad UTF-8, JSON nested 100,000 deep, a 5,000-digit number, half of a surrogate pair, or a message over 10 MB | `test_conformance_internal_error_does_not_escape`, `test_conformance_live_server_survives_bad_messages`, `test_no_line_can_stop_the_server` |
-| The demo runs with no arguments, and it scans a Word file the way the tools do | `test_demo_smoke_subprocess`, `test_demo_scans_the_text_of_a_word_file` |
+| The demo prints the Markdown, the saving and the scan, with a file or without, and it scans a Word file the way the tools do | `test_demo_prints_the_markdown_the_saving_and_the_scan`, `test_demo_scans_the_text_of_a_word_file` |
 | Winnow imports nothing outside the standard library | `test_winnow_needs_only_the_standard_library` |
 | The client config above starts the server from any folder and lets it read a document, and the server starts without Python warnings | `test_example_client_config_starts_the_server_from_any_folder`, `test_server_module_starts_without_python_warnings` |
 | The fixture is off by default, its hidden-instruction and zero-width descriptions trip the scanner, and the flag works over stdio | `test_fixture_tools_are_off_by_default`, `test_fixture_descriptions_are_caught_by_the_scanner`, `test_fixture_flag_over_stdio` |

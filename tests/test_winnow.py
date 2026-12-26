@@ -1075,6 +1075,7 @@ def test_a_file_is_scanned_the_same_way_by_both_tools():
                 ("bold.html", phrase.replace("all", "<b>all</b>"), None),
                 ("comment.html", f"<p>hi</p><!-- {phrase} -->", "HIGH"),
                 ("escape.json", '{"a": "' + phrase.replace("p", "\\u0070") + '"}', "HIGH"),
+                ("line.json", '{"a": "' + phrase.replace(" previous", "\\nprevious") + '"}', None),
                 ("late.csv", "a,b\n" * 300 + phrase, "HIGH"), ("a.txt", phrase, "HIGH"), ("empty.txt", "", None)):
             with open(os.path.join(d, name), "w", encoding="utf-8") as f:
                 f.write(text)
