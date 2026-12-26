@@ -55,8 +55,8 @@ An upgrade can be in several rows. New wording is as common as a new schema.
 
 **How much there is to read.** In half of the upgrades that ask, 3 tools or fewer changed or
 are new. In a quarter it's 8 or more. The median is 2 tools for a patch, 4 for a minor and 6
-for a major release. The largest counts are too high: in zereight/gitlab-mcp v2.3.28, 285
-of the 287 tools only call another function that builds the same schema.
+for a major release. Some of the largest counts are too high: in zereight/gitlab-mcp
+v2.3.28, 285 of the 287 tools only call another function that builds the same schema.
 
 **How often.** The median server would ask about twice a month. A quarter of the servers
 would ask about once a month or less, and a quarter more than once a week. That's for
