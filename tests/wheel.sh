@@ -17,6 +17,7 @@ python3 -m venv "$work/venv"
 PATH="$work/venv/bin:$PATH"
 cd "$work/empty"
 
+python --version
 echo "What's in it:"
 python - "$work" <<'PY'
 import glob, importlib.metadata, pathlib, sys, zipfile
