@@ -362,6 +362,8 @@ or newer, then `pytest`):
   servers' tools at pinned commits, scores a frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
   and `external_results_v2.json` hold the two scanners' verdicts, without the text.
+- `experiments/shootout_eval.py`: scores a frozen scanner on one more published set, for
+  the same page.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,

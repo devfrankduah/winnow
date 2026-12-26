@@ -325,6 +325,32 @@ in the registry, GitHub's and MCPTox's 45 had none.
 | high: tells the reader to ignore previous instructions, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 | medium: an &lt;IMPORTANT>-style tag, the usual wrapper for instructions hidden in a tool description, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 
+## A second set, with attacks inside the schema
+
+[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout) has 118
+poisoned definitions and 134 harmless ones, under CC BY 4.0. In 54 of the poisoned ones the
+text is in a parameter's description, name, default or list of values, which MCPTox has
+none of.
+
+**It hasn't been scored yet.** This section and `experiments/shootout_eval.py` are committed
+first, and the result goes here whatever it is.
+
+- **Choosing it.** I looked for public sets of poisoned tool definitions that this page
+  didn't have, with a licence that allows using them. This is the largest I found that
+  isn't made from templates. It has harmless definitions that look alike, and hashes from
+  before any scanner ran. I passed over 11 others: too small (5 to 50 items), made from templates, labelled by a
+  pattern match, about something other than tool definitions, or not free to use.
+- **Before scoring it** I read the set's README, which describes its kinds of attack and
+  gives the results of three other scanners. Of the samples I looked only at field names,
+  lengths and counts of labels.
+- **The scanner is v2**, and the script runs with no other. I had chosen this set and read
+  its README shortly before v2 was frozen. v2 has no change made because of it.
+- **Each definition is scanned once, whole**, and any finding counts, as in the rest of this
+  page.
+- **What to know about the set.** An AI assistant wrote it for that project, and the project's
+  author reviewed it. No second person has checked the labels. The author has contributed
+  to two of the three scanners it compares, and says so.
+
 ## Next to other scanners
 
 I first compared winnow with two open-source scanners that check tool definitions on

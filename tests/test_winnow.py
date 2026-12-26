@@ -2676,6 +2676,30 @@ def test_external_eval_reads_its_sources_and_refuses_another_scanner():
     check("scoring refuses a scanner that isn't one of the frozen ones", refused)
 
 
+def test_shootout_eval_refuses_changed_data_and_another_scanner():
+    from experiments import external_eval as ext, shootout_eval as shootout
+    if not shutil.which("git"):
+        print("skip  git isn't installed")
+        return
+
+    def refused(call):
+        try:
+            call()
+        except SystemExit as e:
+            return str(e)
+    with tempfile.TemporaryDirectory() as d:
+        for command in (["init", "-q"], ["-c", "user.name=t", "-c", "user.email=t@t.example", "commit", "-q", "--allow-empty", "-m", "x"]):
+            subprocess.run(["git", "-C", d, *command], check=True)
+        check("another commit is refused", "isn't a clean copy" in refused(lambda: shootout.load(d)))
+        head = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        with open(os.path.join(d, "extra.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        with mock.patch.object(shootout, "COMMIT", head):
+            check("so is a folder with another file in it", "isn't a clean copy" in refused(lambda: shootout.load(d)))
+    with mock.patch.object(ext, "scanner_version", lambda: "v1"):
+        check("and any scanner but v2", "isn't v2" in refused(lambda: shootout.score("no such folder")))
+
+
 def test_each_scored_scanner_is_the_one_at_its_commit():
     from experiments import external_eval as ext
     if not shutil.which("git"):
