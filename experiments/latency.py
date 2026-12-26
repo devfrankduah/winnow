@@ -5,9 +5,8 @@
 
 Each of the 1,267 real tools' definitions in external_eval.py is sent through
 scan_for_injection and compact_text, one call at a time. A call's time runs from
-writing the request to reading the whole answer. Two 10 MB pages follow: of the 50
-kinds of input I tried, the slowest and the one that took the most memory before
-convert.py stopped handing Python's parser a tag's every attribute.
+writing the request to reading the whole answer. Three 10 MB pages follow: one
+of the slowest and hungriest I found, and two that used to be.
 Only times come out, never what a scan found.
 Peak memory is what the system says the server process used, so this needs macOS
 or Linux.
@@ -103,12 +102,15 @@ def rows(texts, starts=STARTS, passes=PASSES):
 
 
 def biggest(size=MAX_MESSAGE_BYTES - 200):
-    """(what, value) for the slowest and the hungriest input found, of this many bytes."""
+    """(what, value) for three of the slowest and hungriest inputs found, of this many bytes."""
+    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+        readme = f.read()
     found = []
-    for name, piece in (("tags and words that mix alphabets", "<i>\u0430a "),
+    for name, piece in (("this repository's README, repeated", readme),
+                        ("tags and words that mix alphabets", "<i>\u0430a "),
                         ("tags that never close", "<a b ")):
         server = Server()
-        page = piece * (size // len(piece.encode()))
+        page = piece * max(1, size // (len(json.dumps(piece, ensure_ascii=False).encode()) - 2))
         seconds = server.call("compact_text", text=page, format="html")
         found += [(f"one 10 MB page of {name}", f"{seconds:.1f} s"),
                   ("peak memory for that page", f"{server.stop():,.0f} MB")]

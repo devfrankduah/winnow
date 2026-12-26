@@ -230,10 +230,10 @@ file one row, so a file with one in its first 200 rows isn't cut.
 
 ## How fast it is
 
-On an Apple M5, a scan of a real tool's definition takes 0.07 ms at the median
-and 0.67 ms at the 95th percentile. winnow starts in 41 ms and used 35 MB of
-memory at most over 7,602 calls. That was the second of two runs, and the first
-took up to 50% longer. [docs/performance.md](docs/performance.md) has the rest, and
+On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
+and 0.44 ms at the 95th percentile. winnow starts in 36 ms and used 35 MB of
+memory at most over 7,602 calls. That was the last of four runs, and the slowest
+took up to 80% longer. [docs/performance.md](docs/performance.md) has the rest, and
 how to measure it on your own computer.
 
 ## What the tests check
@@ -442,9 +442,8 @@ or newer, then `pytest`):
   100,000 tokens, and says how much is missing.
 - **On Windows, nothing stops a slow call.** Elsewhere a call ends after 30
   seconds. The signal that does it doesn't exist on Windows, so there only the
-  size limits apply. The slowest 10 MB inputs we found took 16 to 22 seconds of
-  processor time, and up to 25 seconds in all on a busy computer. Another used 1.4 GB
-  of memory ([measured](docs/performance.md)).
+  size limits apply. The slowest 10 MB inputs we found took 14 to 18 seconds
+  and about 600 MB of memory ([measured](docs/performance.md)).
 - **It can't filter uploads, or anything else in a chat.** An MCP server only runs when
   the model calls it, so it can't sit on a chat app's upload button, and it doesn't see
   what your other tools send the model.
