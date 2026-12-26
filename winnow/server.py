@@ -123,17 +123,13 @@ def _tool_scan_for_injection(args, root):
     path = args.get("path", "")
     if path:
         try:
-            data = files.read_confined(path, root)
-            if path.lower().endswith(".docx"):
-                markdown, kind, xml = convert.convert_bytes(data, path)
-                return _ok(scan.format_report(scan_file(xml, markdown, kind)))
-            text = convert.decode_text(data, path)
+            markdown, kind, raw = convert.convert_bytes(files.read_confined(path, root), path)
         except ValueError as e:
             return _err(str(e))
+        return _ok(scan.format_report(scan_file(raw, markdown, kind)))
     if not text:
         return _err("provide 'text' or a 'path' to scan")
-    result = scan.scan_text(text)
-    return _ok(scan.format_report(result))
+    return _ok(scan.format_report(scan.scan_text(text)))
 
 
 def _tool_estimate_tokens(args, root):
