@@ -454,8 +454,8 @@ or newer, then `pytest`):
   `docs/scanner-rates.md`: the scanner's detection and false-positive rates on
   our own attacks. `docs/evaluation.md`: the same on other people's.
   `docs/scoreboard.md`: winnow and 13 other scanners on those.
-  `docs/performance.md`: speed and memory. `docs/releasing.md`: what's ready for
-  a first release, and what's left.
+  `docs/performance.md`: speed and memory. `docs/releasing.md`: the
+  checklist for a release.
 - `tests/test_winnow.py`: every test the claims table names, and more; runs
   with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs this README's commands as a newcomer would, and
