@@ -9,11 +9,13 @@ server's code: it clones the history without a checkout and reads files as text.
         applies the automatic rules, and clones what's left into DIR
     python experiments/definition_changes.py collect DIR
         reads the sample's releases and writes definition_changes.json
+    python experiments/definition_changes.py audit DIR
+        writes the diffs of random upgrades to DIR/audit, for someone to read
     python experiments/definition_changes.py report
         prints the tables in docs/definition-changes.md
 
-candidates and screen need the gh command, signed in. screen and collect need git
-and what tool_reader.py needs. report needs only Python.
+candidates and screen need the gh command, signed in. The ones that take DIR need
+git and what tool_reader.py needs. report needs only Python.
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ SERVERS = 30
 FEWEST_VERSIONS = 5
 NEWEST_VERSIONS = 30        # of one server
 READ_SHARE = 0.8            # of the tools the source registers
+AUDITED, LONGEST_DIFF = 30, 1000    # upgrades, and changed lines
 SEED = 20261226
 RESAMPLES = 10_000
 LICENSES = {"0BSD", "AGPL-3.0", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "EPL-2.0", "GPL-2.0", "GPL-3.0",
@@ -224,6 +227,34 @@ def _code(definitions):
     return {tuple(definition["code"]) for definition in definitions}
 
 
+def audit(folder):
+    """Numbered diffs of random upgrades, without what the reader made of them. One that's too
+    long to read is passed over for the next."""
+    from experiments import tool_reader
+    servers = json.loads(RESULTS.read_text(encoding="utf-8"))["servers"]
+    upgrades = [(s["repo"], old["tag"], new["tag"]) for s in servers for old, new in zip(s["releases"], s["releases"][1:])
+                if old["readable"] and new["readable"]]
+    random.Random(SEED).shuffle(upgrades)
+    out = pathlib.Path(folder) / "audit"
+    out.mkdir()
+    kept, passed_over = [], 0
+    for repo, old, new in upgrades:
+        ends = [f"refs/tags/{old}", f"refs/tags/{new}"]
+        clone = _clone(repo, folder)
+        changed = [line.split("\t") for line in _git(clone, "diff", "--no-renames", "--numstat", *ends).splitlines()]
+        sources = {path: int(added) + int(taken) for added, taken, path in changed
+                   if added != "-" and tool_reader.SOURCE.search(path) and not re.search(r"(?:^|/|_|\.)tests?[_./]", path)}
+        if sum(sources.values()) > LONGEST_DIFF:
+            passed_over += 1
+            continue
+        diff = _git(clone, "diff", "--no-renames", "--unified=5", *ends, "--", *sources) if sources else ""
+        (out / f"{len(kept) + 1:02}.diff").write_text(diff, encoding="utf-8")
+        kept.append([repo, old, new])
+        if len(kept) == AUDITED:
+            break
+    _write(out / "key.json", {"passed_over": passed_over, "upgrades": kept})
+
+
 # the numbers
 
 def asks_again(upgrade):
@@ -269,6 +300,44 @@ def _wilson(k, n):
     return middle - half, middle + half
 
 
+def asks_in_a_month(server):
+    """How often the server's releases would ask, over the time that they span."""
+    days = [datetime.date.fromisoformat(release["date"]) for release in server["releases"]]
+    return sum(map(asks_again, server["upgrades"])) / max(1, (max(days) - min(days)).days) * 365.25 / 12
+
+
+def tables():
+    """{title: Markdown}, as in docs/definition-changes.md."""
+    servers = json.loads(RESULTS.read_text(encoding="utf-8"))["servers"]
+    upgrades = [server["upgrades"] for server in servers]
+
+    def row(name, happened, counts=lambda upgrade: True):
+        found = rate(upgrades, happened, counts)
+        (low, high), (narrow, wide) = found["by_server"], found["independent"]
+        return (f"| {name} | {found['k']} of {found['n']} | {found['share']:.0%} | {low:.0%} to {high:.0%} "
+                f"| {narrow:.0%} to {wide:.0%} |")
+
+    def level(name):
+        return row(name, asks_again, lambda upgrade: upgrade["level"] == name)
+
+    def part(field):
+        return row(field, lambda upgrade: upgrade[field] > 0)
+    head = "| {} | Upgrades | Share | 95% interval, by server | if every upgrade were independent |\n" + "| --- " * 5 + "|"
+    each = sorted(servers, key=lambda s: -statistics.mean(map(asks_again, s["upgrades"])))
+    return {
+        "main": "\n".join([head.format("What winnow would do"), row("ask again, at least", asks_again),
+                            row("ask again, at most", may_ask_again)]),
+        "levels": "\n".join([head.format("Release"), *map(level, ("patch", "minor", "major"))]),
+        "parts": "\n".join([head.format("What changed"), row("a tool is new", lambda u: u["new"] > 0),
+                             row("a tool changed", lambda u: u["changed"] > 0), part("description"), part("schema"),
+                             part("other"), row("a tool is gone", lambda u: u["removed"] > 0),
+                             row("only a library's version", lambda u: u["library"] and not may_ask_again(u))]),
+        "servers": "\n".join(["| Server | Releases | Asks again | Times a month | Tools, first and last |", "| --- " * 5 + "|", *(
+            f"| {s['repo']} | {s['releases'][0]['tag']} to {s['releases'][-1]['tag']} | {sum(map(asks_again, s['upgrades']))} of "
+            f"{len(s['upgrades'])} | {asks_in_a_month(s):.1f} | {s['releases'][0]['tools']}, {s['releases'][-1]['tools']} |"
+            for s in each)])}
+
+
 # small helpers
 
 def _run(*command):
@@ -281,7 +350,10 @@ def _git(clone, *command):
 
 
 def _write(path, value):
-    path.write_text(json.dumps(value, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    """JSON with each release, upgrade or candidate on a line of its own."""
+    text = json.dumps(value, indent=1, ensure_ascii=False)
+    text = re.sub(r"\{\n[^{}\[\]]*\}", lambda m: re.sub(r"\n\s*", " ", m[0]), text)
+    path.write_text(text + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
@@ -292,5 +364,9 @@ if __name__ == "__main__":
             screen(directory)
         case ["collect", directory]:
             collect(directory)
+        case ["audit", directory]:
+            audit(directory)
+        case ["report"]:
+            print("\n\n".join(tables().values()))
         case _:
             sys.exit(__doc__)
