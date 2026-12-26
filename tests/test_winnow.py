@@ -1562,6 +1562,8 @@ def test_resolved_script_sets_match_tr39_table_1a():
           [confusables.script(ch) for ch in "\x00AZ\u0378"] == ["Zyyy", "Latn", "Latn", "Zzzz"])
     check("and so are those of a range several scripts share",
           [confusables.resolved_script_set(ch) for ch in "\u0485\u0486"] == [{"Cyrl", "Latn", "Hntl"}] * 2)
+    check("the character after one isn't: a cedilla follows the middle dot, and any script can use it",
+          len(confusables.resolved_script_set("\u00b7")) > 1 and confusables.resolved_script_set("\u00b8") is None)
     check("a word is found where it starts, after other words in the same run of letters",
           confusables.mixed_script_words("an ok_p\u0430y") == [("p\u0430y", 6)])
 
@@ -1637,8 +1639,8 @@ def test_ascii_lookalikes_reads_lookalikes_as_latin():
     check("lookalikes of m and I are read as m and I, and of l, 1 and | as themselves",
           confusables.ascii_lookalikes("\u0406gnore \uff53\uff59\uff53\uff54\uff45\uff4d " + bold)
           == "Ignore system IGNORM"
-          and confusables.ascii_lookalikes("\u0399 \u04c0 \u2113 \u05d5 \U0001d7cf \u0661 \uff5c \u217f \u2160")
-          == "I I l l 1 1 | m I")
+          and confusables.ascii_lookalikes("\u0399 \u04c0 \u2113 \u05d5 \U0001d7cf \u0661 \uff5c \u217f \u2160 \u217c")
+          == "I I l l 1 1 | m I l")
 
 
 def test_scan_flags_lookalike_letters_and_reads_through_them():
