@@ -41,8 +41,8 @@ jobs:
       - name: Run tests
         if: matrix.python-version != '3.14'
         run: python -m pytest tests/ -q
-      # Which lines no test reaches, for whoever wants to know. One version is enough, and
-      # before 3.14 it more than doubles the time.
+      # Which lines no test reaches, for whoever wants to know. One version is enough:
+      # it slows the tests down, by about a sixth on 3.13.
       - name: Run tests, under coverage
         if: matrix.python-version == '3.14'
         run: |
