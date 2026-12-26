@@ -6,7 +6,7 @@
 ![Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-blue)
 
 Winnow is a small MCP server, written with only the Python standard library,
-that does two things before a document reaches a chat model:
+that does two things with a document when a chat model calls it:
 
 1. **It converts the document to compact Markdown.** A Word file is zipped XML
    and an HTML page is mostly tags. The text inside is usually much smaller than
@@ -22,8 +22,8 @@ that does two things before a document reaches a chat model:
    ([docs/evaluation.md](docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
 
-**If you set winnow up before 2026-12-25**, your client's config and any pins you saved
-need a change: see [Updating from an older copy](#updating-from-an-older-copy).
+**If you set winnow up on or before 2026-12-25**, your client's config and any pins you
+saved may need a change: see [Updating from an older copy](#updating-from-an-older-copy).
 
 If MCP is new to you, [docs/concepts/mcp.md](docs/concepts/mcp.md) explains it
 from scratch using this server as the example.
@@ -109,8 +109,8 @@ Desktop, or with any client on Windows.
 
 - **`--root` is new, and without it winnow reads no files.** Add `"--root"` and the
   folder your documents are in to `args` in your client's config, as above, and
-  restart the client. Until you do, `compact_document` answers that reading files is
-  off. Pasted text works as before.
+  restart the client. Until you do, any tool you give a path answers that reading files
+  is off. Pasted text works as before.
 - **`--pins` names a folder now, and used to name one file.** The old file can't be
   read, and `winnow.pins` says so. Run `check` with the name of a new folder first. It
   shows every definition as new and records nothing, so read them there, and then run

@@ -19,7 +19,8 @@ These would be vulnerabilities:
 - a message or a file that stops the server, or keeps it busy past the 30-second
   limit (Windows has no such limit)
 - a file that makes winnow run code, open a network connection or write to disk
-- a tool definition that changed and still passes `winnow.pins check`
+- a definition in the listing you check that differs from the approved one and still
+  passes `winnow.pins check`
 - a tool whose text can pass for winnow's own words in what `check` prints, or
   whose name makes `approve` write outside the folder
 
