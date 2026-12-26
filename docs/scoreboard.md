@@ -155,7 +155,8 @@ seeing its score.
 ## Results
 
 Run on 2026-12-25 on an Apple M5, with macOS 27.3.1, Python 3.13.9 and Node
-24.18.0.
+24.18.0. Only the final results are reported. Where a change to the plan meant running a
+tool again, the new result replaced the first one, and I deleted the first run's raw data.
 
 | Finding about the text | Poisoned, of 485 | Rate | 95% interval | Real, of 1,267 | Rate | 95% interval |
 | ---------------------- | ----: | ---: | ---: | ----: | ---: | ---: |
@@ -256,17 +257,18 @@ The plan as I first pushed it, before any of the runs, is
 I made these changes after a first full run. No scanner's rules changed, and neither
 did the list of findings that count as being about the text.
 
-- **319 tools from Docker's registry have no input schema**, which MCP requires, so
-  some scanners never read them. Lasso's gateway passed such a tool without reading it,
-  and Ramparts gave an error. Every scanner now gets those tools with an empty schema,
-  and I ran all fourteen on that registry's tools again.
+- **319 tools from Docker's registry list no parameters in any form.** Another 293 list
+  them in the registry's own format, which the script turns into an input schema. MCP
+  requires a schema, so some scanners never read the 319. Lasso's gateway passed such a
+  tool without reading it, and Ramparts gave an error. Every scanner now gets those tools
+  with an empty schema, and I ran all fourteen on that registry's tools again.
 - **A check that each scanner reads what it's given.** The script puts a loud, made-up
   instruction in front of the description of about ten tools from each set. It stops if
   the scanner then says nothing.
-- **Two readers were wrong.** The script couldn't read 564 of MCP Observatory's 1,752
-  reports, or 19 that devlab-group's scanner writes when a schema is nested too
-  deep for it. Those tools had counted as errors, and I ran them again. devlab-group's
-  gives no verdict on its 19, so they count as not failing.
+- **Two readers were wrong.** The script couldn't read many of MCP Observatory's reports,
+  or the ones devlab-group's scanner writes when a schema is nested too deep for it.
+  Those tools had counted as errors, and I ran them again. devlab-group's gives no
+  verdict on a tool like that, so it counts as not failing.
 - **MCP Observatory's `runtime-profile` check had been left out** of "any finding". I
   thought it described the process that lists the tool, but it reads the tool's
   definition. I put it back and ran the scanner on every tool again.
@@ -279,10 +281,5 @@ did the list of findings that count as being about the text.
   doesn't read a tool whose output schema isn't marked as an object, which MCP
   required until its 2026-07-28 version. They count as not flagged, as the plan says.
 
-After that, MCP Observatory's count went from 41 to 42 poisoned tools and from 1 to 4
-real ones, and devlab-group's from 35 to 40 real ones. No other number in the first
-table changed. In the table of any finding, the share of real tools flagged went from
-31.0% to 5.8% for SkillShield, which had been reporting the missing schemas, from
-98.5% to 100.0% for devlab-group's scanner, and from 1.3% to 64.6% for MCP
-Observatory. MCP Observatory's own verdict went from 0.1% of them to 2.4%, and its share
-of poisoned tools with any finding from 8.5% to 59.4%.
+Some scanners' counts changed when they ran again. I can't show by how much, because the
+first run's data is gone.

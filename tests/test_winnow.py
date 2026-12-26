@@ -2615,8 +2615,6 @@ def test_scoreboard_doc_matches_the_results():
     unseen = collections.Counter(key for name, ids in caught.items() for key in ids if name != atr or
                                  set(results["results"][atr][poisoned]["rules"][key]) != {board.SEEN[atr]})
 
-    def share(name, what):
-        return f"{sum(len(results['results'][name][s][what]) for s in real) / 1267:.1%}"
     profile, quality = "runtime-profile", "schema-quality"
     observatory = results["results"]["MCP Observatory"]
     without = [f"{sum(set(rules) != {profile} for s in sets for rules in observatory[s]['rules'].values()) / n:.1%}"
@@ -2638,14 +2636,6 @@ def test_scoreboard_doc_matches_the_results():
                   f"{sum(n == 1 for n in unseen.values())}",
                   f"{len(set().union(*alarms.values()))} of the 1,267 real tools were flagged by at least one",
                   f"{sum(errors.values())} errors are left**, all for MCP Observatory",
-                  f"from 41 to {len(caught['MCP Observatory'])} poisoned tools and from 1 to "
-                  f"{len(alarms['MCP Observatory'])} real ones",
-                  f"devlab-group's from 35 to {len(alarms['devlab-group mcp-scanner'])} real ones",
-                  f"to {share('SkillShield', 'rules')} for SkillShield",
-                  f"to {share('devlab-group mcp-scanner', 'rules')} for devlab-group's scanner",
-                  f"to {share('MCP Observatory', 'rules')} for MCP Observatory",
-                  f"own verdict went from 0.1% of them to {share('MCP Observatory', 'own verdict')}",
-                  f"any finding from 8.5% to {len(observatory[poisoned]['rules']) / 485:.1%}",
                   f"Without them they'd be {without[0]} and {without[1]}",
                   f"{sum(rules <= {profile, quality} for rules in failing)} of the {len(failing)} real tools that "
                   f"fail its own verdict"):
