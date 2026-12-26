@@ -155,6 +155,8 @@ def list_tools(server: Server, seconds: float = SECONDS) -> list:
     argv = list(server.argv)
     if sys.platform == "win32":         # finds npx.cmd for npx, as a client does
         argv[0] = shutil.which(argv[0], path=env.get("PATH")) or argv[0]
+        if argv[0].rstrip(". ").lower().endswith((".cmd", ".bat")):     # Windows drops dots and spaces at the end
+            argv = _for_batch_file(argv)
     lines, outgoing = queue.SimpleQueue(), queue.SimpleQueue()
     with _ending.held(lines):
         try:
@@ -168,6 +170,21 @@ def list_tools(server: Server, seconds: float = SECONDS) -> list:
             return _Conversation(process, lines, outgoing, server.env, seconds).tools()
         finally:
             _stop(process, outgoing)
+
+
+def _for_batch_file(argv):
+    """The command line for a .cmd or .bat file, which Windows gives to cmd.exe to run. That
+    takes an & outside quotes for the start of another command, and fills in %NAME% anywhere.
+    So everything is quoted, and an empty piece of the current folder's name splits each %."""
+    if any(re.search(r"[\r\n]", text) for text in argv):
+        raise ValueError("a .cmd or .bat file can't be given a line break")
+    quoted = []
+    for text in argv:
+        text = re.sub(r'(\\*)"', r'\1\1""', text)
+        text = re.sub(r"(\\+)\Z", r"\1\1", text)
+        quoted.append('"' + text.replace("%", "%%cd:~,%") + '"')
+    program = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "cmd.exe")
+    return f'"{program}" /d /e:on /v:off /c "{" ".join(quoted)}"'
 
 
 class _Ending:

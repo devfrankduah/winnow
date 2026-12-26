@@ -1,9 +1,10 @@
 """An MCP server that behaves in one of several ways, for the tests of winnow.live.
 
-    python tests/fixture_server.py HOW [FILE]
+    python tests/fixture_server.py HOW [FILE [ARGUMENT ...]]
 
 With FILE, it writes its process id there, one line for each process it starts. One that
-ends in the way it chooses to writes how into FILE.ended.
+ends in the way it chooses to writes how into FILE.ended. It writes the arguments after
+FILE into FILE.arguments.
 """
 
 import json
@@ -43,6 +44,8 @@ def on_sigterm(what):
 
 
 note(os.getpid())
+if sys.argv[3:]:
+    note(json.dumps(sys.argv[3:]), ".arguments")
 if how == "stay":           # a process that doesn't end when it's told to
     on_sigterm(signal.SIG_IGN)
     time.sleep(120)
