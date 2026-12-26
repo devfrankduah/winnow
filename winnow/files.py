@@ -22,6 +22,8 @@ def read_confined(path: str, root: str | None) -> bytes:
     if root is None:
         raise ValueError("reading files is off. To allow one folder, start winnow with "
                          "--root and that folder's path")
+    if "\0" in path:            # Python 3.11.0 to 3.11.4 read the path up to there
+        raise ValueError(path + " has a null byte in it")
     folder = os.path.abspath(root)
     real_folder = os.path.realpath(folder)
     asked = os.path.abspath(os.path.join(folder, path))
