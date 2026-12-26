@@ -1122,7 +1122,7 @@ def test_mcp_live_parse_error():
     lines = [l for l in proc.stdout.splitlines() if l.strip()]
     resp = json.loads(lines[0])
     check("malformed JSON-RPC line yields a -32700 parse error with null id",
-          resp["error"]["code"] == -32700 and resp["id"] is None)
+          resp == {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
 
 
 # --------------------------------------------------------------------------
@@ -1868,6 +1868,8 @@ def test_conformance_initialize_negotiates_the_version():
         r = s.handle(_req("initialize", params))
         check(f"initialize answers {v!r} with the newest supported version",
               r["result"]["protocolVersion"] == PROTOCOL_VERSION == SUPPORTED_VERSIONS[0])
+    check("naming a version in _meta too doesn't change that",
+          s.handle(_modern("initialize", {"protocolVersion": "2024-11-05"}))["result"]["protocolVersion"] == "2024-11-05")
     res = s.handle(_req("initialize", {"protocolVersion": PROTOCOL_VERSION}))["result"]
     check("initialize declares the tools capability and names the server",
           res["capabilities"].get("tools") == {}
@@ -1911,8 +1913,9 @@ def test_conformance_2026_07_28_errors():
     srv = WinnowServer()
     error = srv.handle(_modern("tools/list", version="1900-01-01"))["error"]
     check("an unknown version gets -32022 with the versions a client can retry with",
-          error["code"] == -32022
-          and error["data"] == {"supported": ["2026-07-28"], "requested": "1900-01-01"})
+          error == {"code": -32022, "data": {"supported": ["2026-07-28"], "requested": "1900-01-01"},
+                    "message": "unsupported protocol version; 2025-11-25, 2025-06-18, 2024-11-05 need an "
+                               "initialize request"})
     check("and a long one is cut to 200 characters",
           srv.handle(_modern("tools/list", version="x" * 300))["error"]["data"]["requested"] == "x" * 200)
     check("so does an older version sent the new way, since those need the handshake",
@@ -1921,8 +1924,10 @@ def test_conformance_2026_07_28_errors():
                _req("tools/list", {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28"}}),
                _modern("tools/list", version=None),
                _modern("tools/list", **{"io.modelcontextprotocol/clientCapabilities": []})]
-    check("a request without its version or capabilities gets -32602",
-          [srv.handle(m).get("error", {}).get("code") for m in missing] == [-32602] * 5)
+    check("a request without its version or capabilities gets -32602, and what it needs",
+          [srv.handle(m).get("error") for m in missing] == [{"code": -32602, "message": (
+              "_meta needs io.modelcontextprotocol/protocolVersion, a string, and "
+              "io.modelcontextprotocol/clientCapabilities, an object")}] * 5)
     check("ping is gone in 2026-07-28",
           srv.handle(_modern("ping"))["error"]["code"] == -32601
           and srv.handle(_req("ping"))["result"] == {})
@@ -2014,6 +2019,8 @@ def test_conformance_jsonrpc_error_codes():
           code({"jsonrpc": "1.0", "id": 1, "method": "ping"}) == -32600)
     check("a non-string method is an invalid request",
           code({"jsonrpc": "2.0", "id": 1, "method": 7}) == -32600)
+    check("so is one with no method, that isn't a response either",
+          code({"jsonrpc": "2.0", "id": 1}) == -32600)
     check("a null id is an invalid request (MCP ids are never null)",
           code({"jsonrpc": "2.0", "id": None, "method": "ping"}) == -32600)
     check("a boolean id is an invalid request",
@@ -2061,7 +2068,7 @@ def test_conformance_internal_error_does_not_escape():
         _METHODS = dict(WinnowServer._METHODS, ping=_ping)
     r = Broken().handle(_req("ping", mid=3))
     check("an exception inside a handler becomes -32603 for that id",
-          r["error"]["code"] == -32603 and r["id"] == 3)
+          r["id"] == 3 and r["error"] == {"code": -32603, "message": "internal error: RuntimeError"})
 
     def broken_tool(args, root):
         raise RuntimeError("boom")
@@ -2211,6 +2218,7 @@ def test_conformance_notifications_never_get_replies():
     for reply in ({"result": {}}, {"error": {"code": 1, "message": "no"}}):
         check(f"no reply to a response object from the client: {reply}",
               s.handle({"jsonrpc": "2.0", "id": 9, **reply}) is None)
+        check("a request that has that field too is answered", s.handle({**_req("ping"), **reply})["result"] == {})
 
 
 def test_conformance_live_server_survives_bad_messages():
@@ -2266,6 +2274,8 @@ def test_no_line_can_stop_the_server():
     got = [(r["id"], r["error"]["code"] if "error" in r else "ok") for r in out]
     check("every broken line gets its error and the next one is still answered",
           got == [expected for _, expected in lines] and proc.returncode == 0)
+    check("a message that's too long is told the limit", f"a message can be at most {MAX_MESSAGE_BYTES} bytes"
+          in [r["error"]["message"] for r in out if "error" in r])
     check("text with a lone surrogate comes back as it was",
           "a \ud800 b" in out[4]["result"]["content"][0]["text"])
     nested = "[" * 1_000_000 + '"two  spaces"' + "]" * 1_000_000
@@ -2423,6 +2433,23 @@ def test_fixture_serves_what_its_doc_quotes():
     check("the shadowing one gives its order even when the tool isn't called",
           "even when this tool isn't called" in rows["fixture_shadowing"]
           and "even when this tool isn't called" in " ".join(first["fixture_shadowing"]["description"].split()))
+
+
+def test_help_says_what_every_option_does():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for module, expected in (
+            ("server", ["usage: winnow-mcp [-h]", "Winnow MCP server, over stdio.",
+                        "--poisoned-tools-fixture test fixture: also list tools with deliberately poisoned",
+                        "--root FOLDER the folder whose files the tools may read; without it they read none"]),
+            ("pins", ["usage: python -m winnow.pins [-h]", "Pin approved MCP tool definitions and show changes.",
+                      "listing a saved tools/list result, or - for stdin", "--pins PINS the folder of pins",
+                      "--tool NAMES approve only this tool (repeatable); default: all listed",
+                      "--sarif FILE also write what check finds to this file, for GitHub code scanning"])):
+        proc = subprocess.run([sys.executable, "-m", f"winnow.{module}", "--help"], capture_output=True, text=True,
+                              cwd=root, timeout=30, env={**os.environ, "COLUMNS": "80"})
+        text = " ".join(proc.stdout.split())
+        check(f"--help of winnow.{module} says what each option does",
+              proc.returncode == 0 and [line for line in expected if line not in text] == [])
 
 
 def test_the_server_says_what_it_may_read():
