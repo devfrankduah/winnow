@@ -4321,11 +4321,14 @@ def _is_running(pid):
 
 def _all_end(pids):
     """Whether none of these processes run, or do for a moment only: a killed one is there
-    until its parent has seen it."""
+    until its parent has seen it. One that has ended isn't looked for again, since another
+    program can get its number. On Windows, that can be the program that looks."""
     deadline = time.monotonic() + 5
-    while any(map(_is_running, pids)) and time.monotonic() < deadline:
+    while pids := [pid for pid in pids if _is_running(pid)]:
+        if time.monotonic() > deadline:
+            return False
         time.sleep(0.05)
-    return not any(map(_is_running, pids))
+    return True
 
 
 def _at_once(work, *cases):
