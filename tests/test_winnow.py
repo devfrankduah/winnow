@@ -3060,6 +3060,9 @@ def test_a_long_line_of_the_report_wraps_behind_a_mark():
             ("a" * 80, ["a" * 80]), ("", [""]), ("a" * 81, ["a" * 80, "        : a"]),
             ("a" * 151, ["a" * 80, "        : " + "a" * 70, "        : a"]),
             ("a " * 50, ["a " * 39 + "a", "        : " + " a" * 10 + " "]),
+            # before a space if that leaves the line more than half full
+            ("a" * 40 + " " + "b" * 40, ["a" * 40 + " " + "b" * 39, "        : b"]),
+            ("a" * 41 + " " + "b" * 40, ["a" * 41, "        :  " + "b" * 40]),
             ("ab " * 30, ["ab " * 26 + "ab", "        :  ab ab ab "]),
             ("\u5929" * 41, ["\u5929" * 40, "        : \u5929"]),
             # One column or two: it depends on the terminal, and on how old its tables are. An emoji
@@ -3573,6 +3576,8 @@ def test_visible_text():
             ("\ufe0f", "[U+FE0F VARIATION SELECTOR-16]"),
             ("w\u043erd \u0441\u043b\u043e\u0432\u043e", "w[U+043E CYRILLIC SMALL LETTER O]rd \u0441\u043b\u043e\u0432\u043e")):
         check(f"{text!r} is shown as {expected or text!r}", shown.visible(text) == (expected or text))
+    check("only visible ASCII is left when every character counts",
+          shown.visible("!a ~\u00e9", every=True) == "!a[U+0020 SPACE]~[U+00E9 LATIN SMALL LETTER E WITH ACUTE]")
 
 
 def test_gaps_between_a_screen_and_the_text():
@@ -3742,6 +3747,15 @@ def test_the_diff_shows_every_change():
             (lambda t, p: p.update({"co\u2374y": 1, "copy": 1}),
              ['  inputSchema.properties["co[U+2374 APL FUNCTIONAL SYMBOL RHO]y"]', "    + = 1",
               "  inputSchema.properties.copy", "    + = 1"]),
+            (lambda t, p: p.update({"gr\u00f6\u00dfe": 2}), ['  inputSchema.properties["gr\u00f6\u00dfe"]', "    + = 2"]),
+            # a quotation mark that could pass for the one that ends the name
+            (lambda t, p: p.update({"a\u00bb b": 2}), ['  inputSchema.properties["a\\u00bb b"]', "    + = 2"]),
+            # in the second line of the text, a word in Cyrillic letters only
+            (lambda t, p: t.update(description="Looks\n\u0430 word."),
+             ["  description", "    - | Looks up a word.", "    + | Looks",
+              "    + | [U+0430 CYRILLIC SMALL LETTER A] word."]),
+            (lambda t, p: t.update(description="Looks upa word."),
+             ["  description", "    - | Looks up a word.", "    + | Looks upa word."]),
             (lambda t, p: p.update({"x\ny": 2}), ['  inputSchema.properties["x\\ny"]', "    + = 2"])):
         lines = changed(edit)
         check(f"a change is shown as {expected}", lines == expected)
@@ -3749,6 +3763,11 @@ def test_the_diff_shows_every_change():
           shown.diff({"d": "copy a file"}, {"d": "\u0441\u043e\u0440\u0443\u2223 some fi\u05c0es, a fi\u05c0e"})[2]
           == "    + | [U+0441 CYRILLIC SMALL LETTER ES, U+043E CYRILLIC SMALL LETTER O, U+0440 CYRILLIC SMALL "
              "LETTER ER, U+0443 CYRILLIC SMALL LETTER U]\u2223 some fi\u05c0es, a fi[U+05C0 HEBREW PUNCTUATION PASEQ]e")
+    for was, now, expected in (("x", "\u104b\u1bec\U0001f11e", "\u104b[U+1BEC BATAK VOWEL SIGN O]\U0001f11e"),
+                               ("l", "\ufe31\u2f00", "[U+FE31 PRESENTATION FORM FOR VERTICAL EM DASH]\u2f00"),
+                               ("x1l", "x\U00011047l\u33cf", "x[U+11047 BRAHMI DANDA]l\u33cf")):
+        check(f"a lookalike next to a symbol from yet another script is spelled out: {ascii(now)}",
+              shown.diff({"d": was}, {"d": now}) == ["  d", "    - | " + was, "    + | " + expected])
     # every character in Unicode's list that looks like a letter or two, in their place
     alike = {ch: double for ch, double in confusables._prototypes().items()
              if not ch.isascii() and double.isalnum()}
@@ -3772,6 +3791,13 @@ def test_the_diff_shows_every_change():
           shown.diff(whole, {"d": whole["d"].replace("one", "two")})
           == ["  d", "    - | " + "a " * 20 + "one" + " b" * 20, "    + | " + "a " * 20 + "two" + " b" * 20,
               "    (160 character(s) before this and 360 after it are unchanged)"])
+    check("or of what's on one side, if the change is near the other end",
+          [shown.diff({"d": old}, {"d": new})[-1] for old, new in (
+              ("a" * 50 + "one", "a" * 50 + "two"), ("one" + "a" * 50, "two" + "a" * 50))]
+          == [f"    ({before} character(s) before this and {after} after it are unchanged)"
+              for before, after in ((10, 0), (0, 10))])
+    check("so does a symbol at the end of a word, after one that isn't part of it",
+          shown.diff({"d": "cop"}, {"d": "\u00a1co\u2374"})[2] == "    + | \u00a1co[U+2374 APL FUNCTIONAL SYMBOL RHO]")
     forged = shown.diff({"d": "a"}, {"d": "a\nREMOVED t: no longer listed\n    - | b"})
     check("a tool's text can't pass for a line of the report",
           forged[-2:] == ["    + | REMOVED t: no longer listed", "    + |     - | b"])
