@@ -152,6 +152,8 @@ inside them got the same result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12. [docs/scoreboard.md](docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
+On another published set, the later version caught 28 of 118 poisoned tools (23.7%), 19
+of them with hidden or disguised text, and flagged 3 of 134 harmless ones.
 
 ## Pin tool definitions and check them for changes
 
@@ -363,7 +365,7 @@ or newer, then `pytest`):
   prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
   and `external_results_v2.json` hold the two scanners' verdicts, without the text.
 - `experiments/shootout_eval.py`: scores a frozen scanner on one more published set, for
-  the same page.
+  the same page. `experiments/shootout_results.json` holds the verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,

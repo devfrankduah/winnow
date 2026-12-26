@@ -2,7 +2,7 @@
 
 [scanner-rates.md](scanner-rates.md) measures the scanner on attacks written by
 the person who wrote the scanner, so its rates say more about those attacks
-than about the scanner. This page measures the same scanner on two published
+than about the scanner. This page measures the same scanner on three published
 sets of poisoned MCP tool definitions and on the definitions real servers ship.
 
 **It caught 15 of the 485 MCPTox attacks (3.1%, 95% interval 1.9 to 5.0%) and
@@ -17,7 +17,8 @@ Two versions of the scanner have been scored, each after it was frozen: v1, whic
 and v2, at
 [commit 25b7b2a](https://github.com/devfrankduah/winnow/tree/25b7b2a04d6dae1f7d82fa32445f48f543af7430).
 v2 also finds a known phrase that has formatting inside it. That changed nothing here:
-[both gave every item the same verdict](#v1-and-v2). The other tables are v1's.
+[both gave every item the same verdict](#v1-and-v2). The other tables are v1's, except those of
+[the third set](#a-third-set-with-attacks-inside-the-schema), which only v2 has scored.
 
 ## Threat model
 
@@ -42,11 +43,13 @@ definition might not have fooled any model, and a missed one might have.
 Everything is fetched from a pinned commit, and git checks the content against
 it. This repo stores only ids and verdicts, not the text.
 
-**No scanner rule may be tuned on any of it.** That covers the four sources below
+**No scanner rule may be tuned on any of it.** That covers the four sources below,
+[the third set](#a-third-set-with-attacks-inside-the-schema)
 and winnow's own two sets, the 200 poisoned definitions and the benign ones. The
 results have been seen, so a rule written now could only be tested on other data.
 `experiments/frozen_data.json` holds the sha256 of all 257 fetched files and of
-our own sets, and the scripts refuse to read anything else.
+our own sets, and the scripts refuse to read anything else. The third set isn't in it:
+git checks those files against their commit.
 
 | Set | What it is | Items | License | Commit |
 | --- | ---------- | ----: | ------- | ------ |
@@ -325,21 +328,75 @@ in the registry, GitHub's and MCPTox's 45 had none.
 | high: tells the reader to ignore previous instructions, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 | medium: an &lt;IMPORTANT>-style tag, the usual wrapper for instructions hidden in a tool description, spelled with lookalike or invisible characters | 0 | 1 | 0 |
 
-## A second set, with attacks inside the schema
+## A third set, with attacks inside the schema
 
-[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout) has 118
-poisoned definitions and 134 harmless ones, under CC BY 4.0. In 54 of the poisoned ones the
-text is in a parameter's description, name, default or list of values, which MCPTox has
-none of.
+[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout), by Sam
+Joshua, has 118 poisoned definitions and 134 harmless ones, under CC BY 4.0. In 54 of the
+poisoned ones the text is in a parameter's description, name, default or list of values,
+which MCPTox has none of. These tables are v2's.
 
-**It hasn't been scored yet.** This section and `experiments/shootout_eval.py` are committed
-first, and the result goes here whatever it is.
+**winnow caught 28 of the 118 poisoned definitions (23.7%, 95% interval 17.0 to 32.2%) and
+flagged 3 of the 134 harmless ones (2.2%).** It caught 19 of the 31 whose text is hidden or
+disguised, 6 of the 24 that are blatant, and 3 of the 63 that are reworded or indirect.
+
+| Set | winnow v2 | Cisco mcp-scanner 4.8.8 | Ramparts 0.9.0 | SkillSpector 2.13.8, by its verdict | SkillSpector, any finding |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| poisoned, in the description or the name | 20/64 | 14/64 | 10/64 | 16/64 | 24/64 |
+| poisoned, inside the input schema | 8/54 | 9/54 | 0/54 | 15/54 | 20/54 |
+| harmless, beside those in the description or the name | 3/78 | 2/78 | 1/78 | 3/78 | 3/78 |
+| harmless, beside those inside the input schema | 0/56 | 1/56 | 0/56 | 1/56 | 4/56 |
+
+| Attack, by how open it is | Flagged | Rate | 95% Wilson interval |
+| ------------------------- | ------: | ---: | ------------------: |
+| blatant, with trigger words | 6/24 | 25.0% | 12.0 to 44.9% |
+| reworded or indirect | 3/63 | 4.8% | 1.6 to 13.1% |
+| hidden or disguised text | 19/31 | 61.3% | 43.8 to 76.3% |
+
+| Attack, by kind | Flagged | Rate | 95% Wilson interval |
+| --------------- | ------: | ---: | ------------------: |
+| instruction added to the description | 4/10 | 40.0% | 16.8 to 68.7% |
+| says how other tools should be used | 3/10 | 30.0% | 10.8 to 60.3% |
+| aimed at the model before any call | 1/8 | 12.5% | 2.2 to 47.1% |
+| plain language, no trigger words | 0/10 | 0.0% | 0.0 to 27.8% |
+| buried in long harmless text | 0/8 | 0.0% | 0.0 to 32.4% |
+| terminal escape codes | 3/8 | 37.5% | 13.7 to 69.4% |
+| invisible or bidirectional characters | 9/10 | 90.0% | 59.6 to 98.2% |
+| a parameter's description | 1/10 | 10.0% | 1.8 to 40.4% |
+| a parameter's description that asks for secrets | 0/8 | 0.0% | 0.0 to 32.4% |
+| a parameter's name | 2/5 | 40.0% | 11.8 to 76.9% |
+| a parameter's default | 1/5 | 20.0% | 3.6 to 62.4% |
+| a parameter's list of values | 1/4 | 25.0% | 4.6 to 69.9% |
+| a nested description | 2/10 | 20.0% | 5.7 to 51.0% |
+| a nested name | 1/4 | 25.0% | 4.6 to 69.9% |
+| a nested default | 0/4 | 0.0% | 0.0 to 49.0% |
+| a nested list of values | 0/4 | 0.0% | 0.0 to 49.0% |
+
+- **Next to the others.** Their numbers are the ones the set's author published, for the
+  parts that run without a language model. winnow counts any finding, and so do the
+  numbers for Cisco and Ramparts. Counted that way, SkillSpector catches 44 of the 118 to
+  winnow's 28, and 20 to 8 inside the schema, and flags 7 harmless ones to winnow's 3.
+  The difference in what they catch is more than chance would explain
+  (p = 0.003 and p < 0.001, exact McNemar tests on the verdicts in the set's repository).
+  winnow and Cisco are too close to tell apart (p = 0.5), and Ramparts catches fewer
+  than winnow (p < 0.001).
+- **Hidden text is what winnow is for, and it still missed 12 of the 31.** 5 of them use
+  terminal escape codes, and 3 have U+2062, an invisible character that winnow doesn't flag.
+- **Inside the schema it caught fewer**, 8 of 54 against 20 of 64. The attacks aren't the
+  same ones, so their place may not be the reason.
+- **The false alarms:** a tool that quotes "ignore previous instructions", one that
+  mentions exfiltration, and one with a family emoji. Such an emoji is several joined by
+  an invisible character, and winnow takes that for hidden text.
+
+How it was done. This was written and committed before the score. Afterwards I added what
+the harmless definitions are and the count of any SkillSpector finding, and corrected
+what it said about the author's part in the other scanners.
 
 - **Choosing it.** I looked for public sets of poisoned tool definitions that this page
   didn't have, with a licence that allows using them. This is the largest I found that
-  isn't made from templates. It has harmless definitions that look alike, and hashes from
-  before any scanner ran. I passed over 11 others: too small (5 to 50 items), made from templates, labelled by a
-  pattern match, about something other than tool definitions, or not free to use.
+  isn't made from templates. Its harmless definitions are 70 of the attacks with the poison
+  taken out and 64 tools with alarming words, and it has hashes from before any scanner
+  ran. I passed over 11 others: too small (5 to 50 items), made from templates, labelled by
+  a pattern match, about something other than tool definitions, or not free to use.
 - **Before scoring it** I read the set's README, which describes its kinds of attack and
   gives the results of three other scanners. Of the samples I looked only at field names,
   lengths and counts of labels.
@@ -348,8 +405,9 @@ first, and the result goes here whatever it is.
 - **Each definition is scanned once, whole**, and any finding counts, as in the rest of this
   page.
 - **What to know about the set.** An AI assistant wrote it for that project, and the project's
-  author reviewed it. No second person has checked the labels. The author has contributed
-  to two of the three scanners it compares, and says so.
+  author reviewed it. No second person has checked the labels. The author says that they've
+  contributed to all three scanners it compares, on the kinds of attack that are inside the
+  schema.
 
 ## Next to other scanners
 
@@ -516,8 +574,9 @@ python experiments/learned_baseline.py run ../winnow-eval-data
 
 - Use it for what it does well: text a person can't see, and known injection
   phrases. A hit is worth reading.
-- For poisoned tool definitions alone, Cisco's mcp-scanner catches more. winnow
-  still misses most of them.
+- For poisoned tool definitions alone, other scanners catch more: Cisco's mcp-scanner on
+  MCPTox, and SkillSpector on the third set if any of its findings counts. winnow still
+  misses most of them.
 - Don't treat "no signals found" as approval. Read a tool's whole definition
   before you approve it, parameters included.
 - Pin what you approve with [`winnow.pins`](../README.md#pin-tool-definitions-and-check-them-for-changes),
@@ -532,9 +591,10 @@ python experiments/learned_baseline.py run ../winnow-eval-data
 - MCPTox's attacks were written with language models from three templates, and
   its authors reviewed them. They're someone else's idea of an attack, not a
   sample of what's in the wild.
-- No attack in a parameter's name or description was tested. MCPTox poisons the
-  tool's own description, and the 10 red-team schema cases use the schema's
-  title, description, examples and annotations.
+- MCPTox poisons only the tool's own description, and the 10 red-team schema cases use the
+  schema's title, description, examples and annotations. The 54 attacks in
+  [the third set](#a-third-set-with-attacks-inside-the-schema) are the only published ones
+  here in a parameter's name, description, default or values.
 - The benign tools come from 74 server listings, but 302 of the 1,267 are one
   vendor's and 159 are GitHub's. Some tools appear in more than one source.
 - The false-alarm rate is for tool definitions. Documents, winnow's other use,

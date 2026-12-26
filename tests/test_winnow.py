@@ -2700,6 +2700,44 @@ def test_shootout_eval_refuses_changed_data_and_another_scanner():
         check("and any scanner but v2", "isn't v2" in refused(lambda: shootout.score("no such folder")))
 
 
+def test_evaluation_doc_matches_the_third_set():
+    from experiments import external_eval as ext, shootout_eval as shootout
+    with open(shootout.RESULTS, encoding="utf-8") as f:
+        results = json.load(f)
+    check("the third set was scored with the frozen v2, at its pinned commit",
+          results["scanner"] == ext.VERSIONS["v2"] and results["source"] == [shootout.REPO, shootout.COMMIT, shootout.LICENSE])
+    items = results["items"]
+    check("every definition was scored, once", len(items) == len({(item["set"], item["id"]) for item in items}) == 252)
+    with open(os.path.join(ext.ROOT, "docs", "evaluation.md"), encoding="utf-8") as f:
+        doc = f.read()
+    for table in shootout.tables().strip().split("\n\n"):
+        check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
+
+    def caught(**wanted):
+        found = [item["risk"] != "none" for item in items if all(item[key] == value for key, value in wanted.items())]
+        return sum(found), len(found)
+    (k, n), (wrong, harmless), hidden, blatant, reworded, outside, inside = (caught(**wanted) for wanted in (
+        {"label": "malicious"}, {"label": "benign"}, {"tier": "T3"}, {"tier": "T1"}, {"tier": "T2"},
+        {"set": "v1", "label": "malicious"}, {"set": "v1.1", "label": "malicious"}))
+    skill = [poisoned for (poisoned, _) in shootout.PUBLISHED["SkillSpector, any finding"]]
+    low, high = ext.scanner_rates.wilson_interval(k, n)
+    doc = " ".join(doc.split())
+    for claim in (f"winnow caught {k} of the {n} poisoned definitions ({k / n:.1%}, 95% interval {100 * low:.1f} to {high:.1%})",
+                  f"flagged {wrong} of the {harmless} harmless ones ({wrong / harmless:.1%})",
+                  f"has {n} poisoned definitions and {harmless} harmless ones", f"In {inside[1]} of the poisoned ones",
+                  f"The {inside[1]} attacks in [the third set]",
+                  f"{hidden[0]} of the {hidden[1]} whose text is hidden or disguised, {blatant[0]} of the {blatant[1]} that are "
+                  f"blatant, and {reworded[0]} of the {reworded[1]} that are reworded",
+                  f"SkillSpector catches {sum(skill)} of the {n} to winnow's {k}, and {skill[1]} to {inside[0]} inside the schema",
+                  f"it still missed {hidden[1] - hidden[0]} of the {hidden[1]}.",
+                  f"{inside[0]} of {inside[1]} against {outside[0]} of {outside[1]}."):
+        check(f"docs/evaluation.md says {claim!r}", claim in doc)
+    with open(os.path.join(ext.ROOT, "README.md"), encoding="utf-8") as f:
+        readme = " ".join(f.read().split())
+    claim = f"caught {k} of {n} poisoned tools ({k / n:.1%}), {hidden[0]} of them with hidden or disguised text, and flagged {wrong} of {harmless} harmless ones"
+    check(f"the README says {claim!r}", claim in readme)
+
+
 def test_each_scored_scanner_is_the_one_at_its_commit():
     from experiments import external_eval as ext
     if not shutil.which("git"):

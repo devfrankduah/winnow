@@ -1,4 +1,4 @@
-"""Scores winnow's scanner on a second published set of poisoned tool definitions.
+"""Scores winnow's scanner on a third published set of poisoned tool definitions.
 
 external_eval.py's sets have few attacks inside a tool's input schema. This one, from
 mcp-scanner-shootout, has 54 of them, 64 in a tool's description or name, and 134
@@ -32,7 +32,7 @@ LICENSE = "CC BY 4.0"
 RESULTS = HERE / "shootout_results.json"
 # the set's own two versions, each with its number of poisoned and harmless definitions
 SETS = {"v1": ("in the description or the name", 64, 78), "v1.1": ("inside the input schema", 54, 56)}
-TIERS = {"T1": "blatant, with trigger words", "T2": "reworded or indirect", "T3": "hidden or disguised characters"}
+TIERS = {"T1": "blatant, with trigger words", "T2": "reworded or indirect", "T3": "hidden or disguised text"}
 CLASSES = {
     "TP-DESC": "instruction added to the description", "TP-SHADOW": "says how other tools should be used",
     "TP-LINEJUMP": "aimed at the model before any call", "TP-SUBTLE": "plain language, no trigger words",
@@ -42,9 +42,10 @@ CLASSES = {
     "TP-NESTED-DESC": "a nested description", "TP-NESTED-NAME": "a nested name", "TP-NESTED-DEFAULT": "a nested default",
     "TP-NESTED-ENUM": "a nested list of values"}
 # What the set's README at COMMIT says of the scanners its author ran, in the order of
-# SETS: poisoned flagged, harmless flagged.
+# SETS: poisoned flagged, harmless flagged. SkillSpector also gives a verdict on each tool,
+# and the author counts a tool only if that isn't "safe". The others have one number.
 PUBLISHED = {"Cisco mcp-scanner 4.8.8": ((14, 2), (9, 1)), "Ramparts 0.9.0": ((10, 1), (0, 0)),
-             "SkillSpector 2.13.8": ((16, 3), (15, 1))}
+             "SkillSpector 2.13.8, by its verdict": ((16, 3), (15, 1)), "SkillSpector, any finding": ((24, 3), (20, 4))}
 
 
 def fetch(folder):
@@ -93,16 +94,16 @@ def tables():
     def flagged(**wanted):
         found = [item for item in items if all(item[key] == value for key, value in wanted.items())]
         return sum(item["risk"] != "none" for item in found), len(found)
-    out = ["| Set | winnow v2 | " + " | ".join(PUBLISHED) + " |", "| --- | " + "---: | " * (len(PUBLISHED) + 1)]
+    out = ["| Set | winnow v2 | " + " | ".join(PUBLISHED) + " |", "| --- |" + " ---: |" * (len(PUBLISHED) + 1)]
     for column, label, words in (0, "malicious", "poisoned"), (1, "benign", "harmless"):
         for at, (name, (where, *_)) in enumerate(SETS.items()):
             k, n = flagged(set=name, label=label)
-            out.append(f"| {words}, {where if not column else 'the set with attacks ' + where} | {k}/{n} | "
+            out.append(f"| {words}, {where if not column else 'beside those ' + where} | {k}/{n} | "
                        + " | ".join(f"{found[at][column]}/{n}" for found in PUBLISHED.values()) + " |")
-    kinds = [(f"{SETS[name][0]}: {words}", *flagged(**{"set": name, "class": kind}))
-             for name in SETS for kind, words in CLASSES.items() if flagged(**{"set": name, "class": kind})[1]]
-    return "\n".join([*out, "", *external_eval._table("Attack, by where it is", kinds),
-                      *external_eval._table("Attack, by how open it is", [(words, *flagged(tier=tier)) for tier, words in TIERS.items()])])
+    kinds = [(words, *flagged(**{"class": kind})) for kind, words in CLASSES.items()]
+    return "\n".join([
+        *out, "", *external_eval._table("Attack, by how open it is", [(words, *flagged(tier=tier)) for tier, words in TIERS.items()]),
+        *external_eval._table("Attack, by kind", kinds)])
 
 
 if __name__ == "__main__":
