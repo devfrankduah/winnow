@@ -175,18 +175,25 @@ def list_tools(server: Server, seconds: float = SECONDS) -> list:
 
 
 def _for_batch_file(argv):
-    """The command line for a .cmd or .bat file, which Windows gives to cmd.exe to run. That
-    takes an & outside quotes for the start of another command, and fills in %NAME% anywhere.
-    So everything is quoted, and an empty piece of the current folder's name splits each %."""
+    """The command line for a .cmd or .bat file, which is run by cmd.exe.
+
+    Outside quotes, cmd.exe reads an & as the start of another command, so an argument with
+    anything but plain characters is quoted. A plain one isn't, since some files compare it
+    with a word. A quote inside is doubled, because cmd.exe doesn't know \\", and so are the
+    backslashes before a quote, for the program that reads them in the end. cmd.exe fills in
+    %NAME% even inside quotes. %cd:~,% is always empty, and after each % it prevents that."""
     if any(re.search(r"[\r\n]", text) for text in argv):
         raise ValueError("a .cmd or .bat file can't be given a line break")
-    quoted = []
+    parts = []
     for text in argv:
+        if parts and re.fullmatch(r"[\w.:/\\@+-]*[\w.:/@+-]", text, re.ASCII):
+            parts.append(text)
+            continue
         text = re.sub(r'(\\*)"', r'\1\1""', text)
         text = re.sub(r"(\\+)\Z", r"\1\1", text)
-        quoted.append('"' + text.replace("%", "%%cd:~,%") + '"')
+        parts.append('"' + text.replace("%", "%%cd:~,%") + '"')
     program = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "cmd.exe")
-    return f'"{program}" /d /e:on /v:off /c "{" ".join(quoted)}"'
+    return f'"{program}" /d /e:on /v:off /c "{" ".join(parts)}"'
 
 
 class _Ending:

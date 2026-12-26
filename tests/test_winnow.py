@@ -4430,12 +4430,16 @@ def test_live_starts_a_server_by_its_short_name():
     arguments = ["one two", "https://a.example/?b=1&c=2", "%PATH%", "%20", '{"d": "e&f"}', '"&g', "^h^", "i\\", "j k\\",
                  '\\"l', "!PATH!", "$HOME", "<m>|n", "(o)", ""]
     with tempfile.TemporaryDirectory() as d:
-        script, text = (("server.cmd", f'@"{sys.executable}" "{_FIXTURE_SERVER}" %*\n') if sys.platform == "win32" else
+        folder = os.path.join(d, "100% a&b")
+        os.mkdir(folder)
+        # some .cmd files compare an argument with a word, and quotes around it would be part of it
+        script, text = (("server.cmd", f'@if not [%1]==[children] exit /b 1\n@"{sys.executable}" "{_FIXTURE_SERVER}" %*\n')
+                        if sys.platform == "win32" else
                         ("server", f'#!/bin/sh\nexec "{sys.executable}" "{_FIXTURE_SERVER}" "$@"\n'))
-        with open(os.path.join(d, script), "w", encoding="utf-8") as f:
+        with open(os.path.join(folder, script), "w", encoding="utf-8") as f:
             f.write(text)
-        os.chmod(os.path.join(d, script), 0o755)
-        started, path = os.path.join(d, "one&two"), {"PATH": d + os.pathsep + os.environ["PATH"]}
+        os.chmod(os.path.join(folder, script), 0o755)
+        started, path = os.path.join(d, "one&two"), {"PATH": folder + os.pathsep + os.environ["PATH"]}
         code, out = _live("--pins", d, "--yes", "--", "server", "children", started, *arguments, env=path)
         check("a server is found by its short name, and listed", code == 1 and "NEW lookup" in out)
         with open(started + ".arguments", encoding="utf-8") as f:
@@ -4444,7 +4448,7 @@ def test_live_starts_a_server_by_its_short_name():
             pids = [int(line) for line in f]
         check(f"all {len(pids)} of its processes are gone", len(pids) == 4 and _all_end(pids))
         if sys.platform == "win32":
-            code, out = _live("--pins", d, "--yes", "--", "server", "plain", os.path.join(d, "not started"), "a\nb", env=path)
+            code, out = _live("--pins", d, "--yes", "--", "server", "children", os.path.join(d, "not started"), "a\nb", env=path)
             check("a line break, which cmd.exe would end the command at, is refused",
                   code == 2 and "can't be given a line break" in out and "not started" not in os.listdir(d))
 
