@@ -1189,7 +1189,9 @@ def test_html_to_markdown_ordered_lists_tables_pre_br_emphasis_code():
             ("a<ol><li>b</ol>c", "a\n\n1. b\n\nc\n"),
             ("<ol><li></ol>a", "1.\n\na\n"),
             ("<ol><li><ul>a</ul></ol>", "1.\na\n"),
-            ("<h1><li>a", "# - a\n"),
+            ("<ul><li><ol>a</ol></ul>", "-\na\n"),
+            ("<h1><li>", "# -\n"),
+            ("<h1></table><h1>", "#\n\n#\n"),
             ("<span>ab</span>cd", "abcd\n"),
             # cells without the row, or the table, they belong in
             ("<table><td>a<table><td>b</table></table>", "| a\n | b\n"),
