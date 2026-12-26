@@ -4286,21 +4286,23 @@ def test_latency_script_times_a_real_server():
 _FIXTURE_SERVER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixture_server.py")
 
 
-def _live(*args, answers="", env=None):
+def _live(*args, answers="", env=None, folder=None):
     """winnow.live's exit code and what it printed, unwrapped."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     done = subprocess.run([sys.executable, "-m", "winnow.live", *args], input=answers, capture_output=True,
-                          text=True, encoding="utf-8", cwd=root, timeout=60, env={**os.environ, **(env or {})})
+                          text=True, encoding="utf-8", cwd=folder or root, timeout=60,
+                          env={**os.environ, "PYTHONPATH": root, **(env or {})})
     return done.returncode, re.sub(r"\n {8}: ", "", done.stdout + done.stderr)
 
 
-def _approve(command):
+def _approve(command, folder=None):
     """Run the approve command that winnow.live printed."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     arguments = [sys.executable, "-m", "winnow.pins"]
     command = (subprocess.list2cmdline(arguments) + " " + command if sys.platform == "win32"
                else arguments + shlex.split(command))
-    return subprocess.run(command, cwd=root, capture_output=True, timeout=60).returncode
+    return subprocess.run(command, cwd=folder or root, capture_output=True, timeout=60,
+                          env={**os.environ, "PYTHONPATH": root}).returncode
 
 
 def _is_running(pid):
@@ -4343,6 +4345,9 @@ def test_live_checks_a_server_against_its_pins():
         approve = re.search(r"python -m winnow\.pins (approve .*)", out)[1]
         check("the command it gives approves what was shown",
               _approve(approve) == 0 and os.listdir(folder) != [])
+        code, out = _live("--pins=-pins", "--save=-.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
+        approve = re.search(r"python -m winnow\.pins (approve .*)", out)[1]
+        check("also when the names begin with a dash", _approve(approve, d) == 0 and os.listdir(os.path.join(d, "-pins")) != [])
         code, out = check_it("plain")
         check("an approved tool passes", code == 0 and "1 unchanged, 0 changed, 0 new" in out)
         code, out = check_it("changed")

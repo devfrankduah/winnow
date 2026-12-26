@@ -439,6 +439,8 @@ def _check(server, opts) -> int:
     if not result["needs_approval"]:
         return 0
     if saved:       # not wrapped, so that it can be copied
+        # a path that begins with a dash would be read as an option
+        saved, folder = (os.path.join(".", path) if path.startswith("-") else path for path in (saved, folder))
         print("To approve what's shown above:\n  python -m winnow.pins approve "
               + shown.visible(_joined([saved, "--pins", folder])), flush=True)
     else:
