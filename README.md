@@ -179,7 +179,7 @@ can't catch:
 - a tool that was already malicious when you approved it. For a new tool, `check` and
   `approve` print the whole definition and what the scanner finds in it, but the scanner
   misses most attacks.
-- a change made after the last check, until you save the listing and check again.
+- a change made after the last check, until you check a new listing.
 - a server that sends your client something other than the listing you saved.
 - a tool that starts doing something else and keeps its definition.
 
@@ -210,6 +210,48 @@ the same on both sides, if the JSON has the characters themselves and not their
 [docs/rug-pulls.md](docs/rug-pulls.md) has the numbers and what it can't do, and how to
 run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
+
+### Get the listing from the server
+
+`winnow.live` starts a server, asks it for its tools, compares them with the pins and
+stops it. It works for servers that run on your computer and speak over stdio. Put the
+server's command after `--`:
+
+```text
+python -m winnow.live --pins pins --save tools.json -- npx -y some-server
+```
+
+Or give it a client's config file, and it does that for each server in `mcpServers`:
+
+```text
+python -m winnow.live --pins pins --save listings --config path/to/config.json
+```
+
+- **Starting a server runs its code.** winnow shows each command and starts it only when
+  you answer `y`. `--yes` starts them all without asking.
+- `--save` keeps what the server listed, so that you approve the listing you read. When
+  something needs approval, winnow prints the command for it. With `--config`, each
+  server gets a folder of its own inside `pins`.
+- A server gets `PATH`, `HOME` and a few more variables like them, and those its config
+  names. For a command, name others with `--env`. winnow prints the names of those and
+  leaves their values out. Where one is part of the command, winnow says so and tells you to
+  look at it, since what's left out could be what runs. If a server puts one in its
+  listing, winnow won't show or save that. A value under 8 characters could be anywhere by
+  chance, so it's only left out where it stands alone in the command. A secret that's only a
+  plain argument does get printed.
+- It has 30 seconds to answer (`--timeout` changes that). Then winnow stops it and the
+  processes it started, except a container, which belongs to Docker, and one that was cut
+  loose: put in a session of its own by a process that ended before winnow looked. A server
+  can do that on purpose or by crashing. On Windows, any process whose parent has ended
+  isn't found.
+- It exits with 0 if nothing changed, 1 if a tool needs approval, and 2 if a server
+  couldn't be checked. A server reached at a URL can't be, and neither can one whose
+  config has a `${...}` for the client to fill in.
+
+**It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
+tool an hour later isn't caught until you run it again. Neither is one that gives your
+client another listing than it gives winnow, which it can: winnow says its own name when
+it connects.
 
 ## How much it saves
 
@@ -296,6 +338,12 @@ example.
 | `check --sarif` writes an alert for each tool that needs approval, on the tool's line, and a new one if the tool changes again | `test_pins_write_sarif_for_code_scanning` |
 | The GitHub Action passes on what was approved and fails on a change. Files in the checked-out repository can't stand in for its code, and GitHub ignores commands in a tool's text | `test_the_github_action_checks_the_listing_and_nothing_else_talks` |
 | A listing that isn't a list of tools with names, one with a key like `Tools`, a name or a key that's there twice, a number with more digits than Python keeps, hand-edited pin files, a file of pins from an older copy and unknown tool names are refused, and pin files are written atomically | `test_pins_reject_malformed_listings_and_pin_files`, `test_pins_command_line` |
+| `winnow.live` checks a server's tools against the pins, page by page, with or without a handshake | `test_live_checks_a_server_against_its_pins` |
+| It starts nothing without a yes, and shows the command first. A part that's left out because it's a variable's value is named, with a line that says to look at it | `test_live_starts_nothing_without_a_yes`, `test_live_shows_a_command_without_the_values_in_it` |
+| It leaves no process of the server's behind, also when the server hangs, ignores being told to end or starts others in their own session, and when winnow itself is told to stop, once or several times | `test_live_leaves_no_process_behind`, `test_live_finds_every_process_that_a_server_started`, `test_live_stops_the_server_when_winnow_is_told_to_end` |
+| It doesn't print the values of the variables that the config or `--env` names, if they have 8 characters or more, and a server gets only those and a few that programs need | `test_live_never_prints_a_variables_value` |
+| With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
+| A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
 | `<IMPORTANT>`-style tags are flagged, and ordinary usage notes and instructions to a reader ("Include citations in your answers") aren't | `test_scan_flags_emphasis_tags_but_not_instructions_to_a_reader` |
@@ -347,6 +395,8 @@ or newer, then `pytest`):
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools in a listing saved later, with a
   small command line.
+- `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
+  and stops it.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two
   definitions field by field, and names the places where a screen shows less
   than is there.

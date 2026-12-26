@@ -51,5 +51,8 @@ sed 's/Markdown/markdown/' tools.json > changed.json
 status=0; winnow-pins check changed.json --pins pins > changed.txt || status=$?
 test "$status" = 1 && grep '^CHANGED' changed.txt
 
+echo "They can be checked straight from the server, too:"
+winnow-live --pins pins --yes -- winnow-mcp | grep '4 unchanged, 0 changed, 0 new'
+
 echo "The demo runs:"
 python -m winnow.demo | grep 'HIGH risk'
