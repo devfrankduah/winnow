@@ -179,9 +179,9 @@ def test_csv_under_the_limit_comes_back_as_it_was(rows):
     assert convert.convert_text(text, "csv") == text
 
 
-@given(st.data())
-def test_a_text_that_matches_a_pattern_has_one_of_its_words(data):
-    pattern = data.draw(st.sampled_from(scan._COMPILED))
+@pytest.mark.parametrize("pattern", scan._COMPILED, ids=lambda pattern: pattern[3])
+@given(data=st.data())
+def test_a_text_that_matches_a_pattern_has_one_of_its_words(pattern, data):
     text = data.draw(st.from_regex(pattern[0]))
     # what IGNORECASE reads as i, s and k besides the capitals
     for letter, others in ("i", "\u0130\u0131"), ("s", "\u017f"), ("k", "\u212a"):

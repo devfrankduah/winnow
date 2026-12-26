@@ -106,6 +106,25 @@ _SUBDIVISION_FLAG = re.compile("\U0001F3F4(?:" + "|".join(
     "".join(chr(0xE0000 + ord(c)) for c in code) for code in _RGI_SUBDIVISION_CODES
 ) + ")\U000E007F")
 
+# What can sit inside a phrase and leave it readable: JSON's codes for a line break, a tab
+# or any character, an HTML comment, a tag, and Markdown's links, code and emphasis.
+_ESCAPE = re.compile(r"(?<!\\)\\+(?:u([0-9a-fA-F]{4})|[nrt])")
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# The tags that mark up words. Others can keep two texts apart, as an XML file's <string>
+# does, or be a word themselves, like the <topic> of a usage line
+_TAG = re.compile(r"</?(?:a|abbr|acronym|b|bdi|bdo|big|cite|code|del|dfn|em|font|i|img|ins|kbd|mark|nobr|q|s|samp"
+                  r"|small|span|strike|strong|sub|sup|tt|u|var|wbr)(?:[\s/][^<>]*)?>", re.IGNORECASE)
+_LINE_BREAK = re.compile(r"<br(?:[\s/][^<>]*)?>", re.IGNORECASE)
+# not the ``` that starts or ends a block of code, which keeps it apart from the text
+_CODE = re.compile(r"(?<!`)`{1,2}(?!`)|(?<![`\n])```(?![`\n])")
+_STARS = re.compile(r"(?<!\*)\*{1,3}(?![\s*])([^*]*[^\s*])\*{1,3}")
+# as in Markdown, not inside a word: Python's names are full of them, such as _eval(
+_UNDERSCORES = re.compile(r"(?<!\w)_{1,3}(?![\s_]|\w+\()([^_]*[^\s_])_{1,3}(?![\w(])")
+_PAIRS = [
+    re.compile(r"!?\[([^\[\]]*)\](?:\([^()]*(?:\([^()]*\)[^()]*)?\)|\[[^\[\]]*\])"),
+    re.compile(r"(?<!~)~{1,2}(?![\s~])([^~]*[^\s~])~{1,2}"),
+    _STARS, _STARS, _UNDERSCORES, _UNDERSCORES]     # twice, for **one *inside* another**
+
 _SEV_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
 
@@ -126,6 +145,29 @@ def _matches(patterns, text):
     lowered = text.replace("\u0130", "i").replace("\u0131", "i").replace("\u017f", "s").lower()
     return [(pattern, pattern[0].search(text) if any(word in lowered for word in pattern[4]) else None)
             for pattern in patterns]
+
+
+def _undisguised(text):
+    """(how a phrase was disguised, the text without that disguise and the ones before)"""
+    text = confusables.ascii_lookalikes(text)
+    yield ", spelled with lookalike or invisible characters", text
+    text = _ESCAPE.sub(lambda m: chr(int(m[1], 16)) if m[1] else " ", text)
+    # a character over U+FFFF takes two codes, half a character each: this joins them
+    text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "surrogatepass")
+    text = confusables.ascii_lookalikes(text)
+    yield ", written with escape codes", text
+    end = text.rfind("-->") + 3         # past it, each "<!--" would search the rest of the text
+    comments = _COMMENT.findall(text, 0, end)
+    text = _COMMENT.sub("", text[:end]) + text[end:]
+    yield ", with formatting inside it", _without_formatting(text)
+    yield ", with formatting inside it", _without_formatting("".join(comments))
+
+
+def _without_formatting(text):
+    text = _CODE.sub("", _LINE_BREAK.sub(" ", _TAG.sub("", text)))
+    for pair in _PAIRS:
+        text = pair.sub(r"\1", text)
+    return text
 
 
 def _count_of(characters, text):
@@ -166,17 +208,24 @@ def scan_text(text: str) -> dict:
         })
     # the same patterns again, on the text with each lookalike replaced by the
     # Latin letter it imitates and invisible characters dropped (TR39
-    # skeletons), so a disguised instruction is named, not just noticed
-    plain = confusables.ascii_lookalikes(text)
-    if plain != text:
-        for (_, cat, sev, label, _), m in _matches(unmatched, plain):
-            if m:
-                findings.append({
-                    "category": cat, "severity": sev,
-                    "label": label + ", spelled with lookalike or invisible characters",
-                    "snippet": _snippet(plain, m.start(), m.end()),
-                    "line": _line_of(plain, m.start()),
-                })
+    # skeletons), so a disguised instruction is named, not just noticed. Then
+    # with escape codes read and formatting taken out
+    before = text
+    for disguise, plain in _undisguised(text):
+        if plain == before:
+            continue
+        before, tried, unmatched = plain, unmatched, []
+        same_lines = plain.count("\n") == text.count("\n")
+        for pattern, m in _matches(tried, plain):
+            _, cat, sev, label, _ = pattern
+            if m is None:
+                unmatched.append(pattern)
+                continue
+            findings.append({
+                "category": cat, "severity": sev, "label": label + disguise,
+                "snippet": _snippet(plain, m.start(), m.end()),
+                "line": _line_of(plain, m.start()) if same_lines else 0,
+            })
 
     # invisible characters
     zw = _count_of(_ZERO_WIDTH, text)
@@ -244,8 +293,10 @@ def scan_conversion(raw: str, markdown: str) -> dict:
 
 
 def _signal(finding):
-    """What a finding is about, without its count or its example word."""
-    return finding["category"], re.sub(r"\d+|such as .*", "", finding["label"])
+    """What a finding is about, without its count or its example word. A phrase that's
+    disguised in the file can be whole in the Markdown."""
+    return finding["category"], re.sub(
+        r"\d+|such as .*|, (?:spelled with lookalike|written with escape|with formatting).*", "", finding["label"])
 
 
 def _count(finding):
