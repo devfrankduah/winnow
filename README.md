@@ -244,8 +244,8 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
 
 - **Starting a server runs its code.** winnow shows each command and starts it only when
   you answer `y`. `--yes` starts them all without asking.
-- `--save` keeps what the server listed, so that you approve the listing you read. When
-  something needs approval, winnow prints the command for it. With `--config`, each
+- `--save` keeps what the server listed, so that you approve the listing you read. With it,
+  winnow prints the command for that when something needs approval. With `--config`, each
   server gets a folder of its own inside `pins`.
 - A server gets `PATH`, `HOME` and a few more variables like them, and those its config
   names. For a command, name others with `--env`. winnow prints the names of those and
@@ -259,9 +259,10 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
   loose: put in a session of its own by a process that ended before winnow looked. A server
   can do that on purpose or by crashing. On Windows, any process whose parent has ended
   isn't found.
-- It exits with 0 if nothing changed, 1 if a tool needs approval, and 2 if a server
-  couldn't be checked. A server reached at a URL can't be, and neither can one whose
-  config has a `${...}` for the client to fill in.
+- It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
+  checked. A server reached at a URL can't be, and neither can one whose config has a
+  `${...}` for the client to fill in. A tool that's gone is reported and needs no
+  approval. A server that the config turns off is skipped, and that isn't an error.
 
 **It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
 tool an hour later isn't caught until you run it again. Neither is one that gives your
