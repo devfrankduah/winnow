@@ -3832,6 +3832,7 @@ def test_the_readmes_links_work_on_pypi():
         link.startswith(("https://", "#")) for link in links))
     files = [re.split("[?#]", m[1])[0] for link in links if (m := re.match(
         "https://(?:github.com/devfrankduah/winnow/blob|raw.githubusercontent.com/devfrankduah/winnow)/main/(.+)", link))]
+    # a link to another page than a file on main has to be added here
     elsewhere = {f"https://github.com/devfrankduah/{name}" for name in (
         "cleave", "forge", "glassbox", "winnow/actions/workflows/ci.yml", "winnow/actions/workflows/ci.yml/badge.svg")}
     ours = [link for link in links if re.match("https://[^/]*github[^/]*/devfrankduah/", link) and link not in elsewhere]
