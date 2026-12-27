@@ -144,7 +144,7 @@ Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
 | ---- | --------- | --------------- |
 | `compact_document` | `path` | Markdown for the file, a token estimate, and a warning first if the scan found anything |
 | `compact_text` | `text`, optional `format` | the same, for pasted HTML, CSV, JSON or text |
-| `scan_for_injection` | `text` or `path` | a risk level (none, low, medium or high) and up to 12 of the signals it found. For a file, a line number can be the one in its Markdown |
+| `scan_for_injection` | `text` or `path` | a risk level (low, medium or high) and up to 12 of the signals it found, or a line that says it found none. For a file, a line number can be the one in its Markdown |
 | `estimate_tokens` | `text` | a rough token count |
 
 ## A test fixture for MCP scanners
@@ -357,7 +357,7 @@ example.
 | Tag characters are flagged, but England's, Scotland's and Wales's flags pass | `test_scan_flags_tag_characters_outside_flags`, `test_scan_lets_subdivision_flags_through` |
 | Files are read only inside `--root`: `..`, absolute paths and symlinks that lead outside are refused, and without `--root` so is everything | `test_files_are_read_only_inside_the_root`, `test_root_must_be_a_folder` |
 | A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
-| A 10 MB page made of very long HTML tags converts in under 100 MB of memory | `test_a_page_of_one_huge_tag_needs_little_memory` |
+| Converting a 10 MB page made of very long HTML tags takes under 100 MB of memory, before the scan | `test_a_page_of_one_huge_tag_needs_little_memory` |
 | A document with scripts, remote links, formulas or a remote template in it is only read: nothing else is opened, and nothing is run, written or connected to | `test_no_document_makes_winnow_write_run_or_connect` |
 | `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations aren't scanned, so they raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
 | `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too. So a phrase in the text of an HTML page is found with entities inside it | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
@@ -420,7 +420,7 @@ or newer, then `pytest`):
 | Rule | Test |
 | ---- | ---- |
 | Any sequence of lines gets the answers JSON-RPC asks for, and the next request still works | `test_every_line_gets_the_answer_json_rpc_asks_for` |
-| Any text converts and scans without an error, and never grows to more than four times its length plus 20 characters | `test_any_text_converts_and_scans` |
+| Any text converts and scans without an error, and never grows to more than four times its length plus 20 characters. (`compact_text` and `scan_for_injection` ask for text that isn't empty.) | `test_any_text_converts_and_scans` |
 | Text files, and the paragraphs of a Word file, keep every word | `test_text_keeps_every_word`, `test_a_word_file_keeps_every_word` |
 | HTML keeps the words a reader would see, in order, and drops scripts, styles, titles and comments, however the tags are nested or left open. A script, style or title that's never closed takes the rest of the page with it | `test_html_keeps_the_words_a_reader_sees_and_no_others`, `test_html_keeps_every_word` |
 | In a well-formed page, words come out on the lines a reader sees them on, even next to empty cells and list items, except that a link's text stays on one line | `test_html_puts_words_on_the_lines_a_reader_sees` |
