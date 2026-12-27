@@ -12,8 +12,8 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 PICTURE = HERE / "change-demo.svg"
 SECONDS = (6, 4, 8)         # for each of the demo's three commands
-COLUMNS, ROWS, CHARACTER, ROW, EDGE = 84, 14, 7.85, 19, 20
-_STYLES = (("$ ", "command"), ("CHANGED ", "changed"), ("    + ", "added"), ("    - ", "taken"))
+COLUMNS, ROWS, CHARACTER, ROW, EDGE = 84, 15, 7.85, 19, 20
+_STYLES = (("$ ", "command"), ("CHANGED ", "changed"), ("    + ", "added"), ("    new  ", "added"), ("    - ", "taken"))
 
 
 def scenes():

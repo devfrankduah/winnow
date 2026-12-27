@@ -268,9 +268,7 @@ def _new(entry):
              + (f"; its name looks like the approved tool {shown.visible(_quoted(alike))}"
                 if alike is not None else "")]
     for path, value in shown.leaves(entry["now"]).items():
-        field, value = "  " + shown.visible(path), shown.lines(value)
-        lines += [f"{field} {value[0]}"] if len(value) == 1 else [
-            field, *("      " + line for line in value)]
+        lines += ["  " + line for line in shown.named_lines(shown.visible(path), value)]
     return lines + _concerns(entry)
 
 

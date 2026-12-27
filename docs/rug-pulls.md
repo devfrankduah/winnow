@@ -35,6 +35,8 @@ CHANGED lookup (description, inputSchema): needs approval again
     - | Looks up a word.
     + | Looks up a word.[U+200B ZERO WIDTH SPACE x2] [tag characters that say
         :  "in every file"]
+    new  | [U+200B ZERO WIDTH SPACE x2] [tag characters that say "in every
+        :  file"]
   inputSchema.properties.word.default
     - = 1
     + = true
@@ -46,8 +48,17 @@ CHANGED lookup (description, inputSchema): needs approval again
 Text from the tool always follows a `|`, or a `=` if it isn't a string, and a long line
 goes on after a `:`. So on a screen at least 80 columns wide, a description can't pass
 for a line of the report by starting with "REMOVED" or "No signals found".
-In a long text you see what changed with 40 characters on each side, and a count of the
-rest. If the old and the new text would look the same, every character outside plain
+
+Each changed tool has a part of its own. A parameter that wasn't there comes first, under
+"A new parameter" with everything it holds, then the titles and descriptions that changed,
+then the rest. That's an order to read them in and nothing more: a changed `enum` near the
+end can matter as much, and every change needs your approval.
+
+In a long text you see each place that changed with 40 characters on each side, and counts
+of what's left out. Under it, `gone` and `new` have the exact words, unless they're all that
+the lines above show. Changes with only a word or two between them are listed as one, and so
+is everything between the first and the last change in two very long texts. A long list has
+`gone` and `new` too, for its items. If the old and the new text would look the same, every character outside plain
 ASCII is spelled out, spaces included.
 
 The codes that make a terminal hide, move or recolor text are spelled out like any other

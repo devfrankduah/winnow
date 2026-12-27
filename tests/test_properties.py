@@ -323,7 +323,12 @@ def _shown(definition):
             for path, value in shown.leaves(definition).items()]
 
 
-@given(st.dictionaries(ODD_TEXT, DEFINITION, max_size=3), st.dictionaries(ODD_TEXT, DEFINITION, max_size=3))
+# a definition with odd names all over it, or a tool with odd names for its parameters
+TOOL = st.dictionaries(ODD_TEXT, DEFINITION, max_size=3)
+TOOL |= st.builds(lambda text, inner: {"description": text, "inputSchema": {"properties": inner}}, ODD_TEXT, TOOL)
+
+
+@given(TOOL, TOOL)
 @example({"a": {"b": 1}}, {"a.b": 1})
 @example({"a": {}}, {"a": []})
 @example({"a": "1"}, {"a": 1})
@@ -334,7 +339,7 @@ def test_every_difference_shows_and_reads_differently(old, new):
     # every line is winnow's own, or has the tool's text after a mark
     for line in changes:
         assert "\n" not in line and shown._unseen_positions(line) == []
-        assert line.startswith(("  ", "    ("))
+        assert re.match(r"  (?! )|    (?:[-+] |gone |new  )(?:.*?[|=]|\S)|    \(\d+ unchanged ", line)
     # the two sides of one change never look alike
     sides, blocks = {}, []
     for line in changes:

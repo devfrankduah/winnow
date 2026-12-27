@@ -31,6 +31,8 @@ from .scan import _SUBDIVISION_FLAG
 SCREEN_LINES, SCREEN_COLUMNS = 24, 80
 _GOES_ON = " " * 8 + ": "
 CONTEXT = 40    # unchanged characters shown on each side of a change
+LEAST_BETWEEN = 12              # columns of unchanged words that keep two changes apart
+MOST_COMPARED = 5_000           # words in either text, from the first that changed to the last. Over that, one change
 CHANGES_PLACES = "letters written from right to left beside others, which a screen can draw in another order"
 
 # Blank by design, though Unicode files them under symbols and letters
@@ -365,40 +367,190 @@ def document(text: str) -> str:
 
 
 def diff(old: dict, new: dict) -> list:
-    """What changed between two definitions, as lines of text: each field that
-    differs, with its old value on "-" lines and its new one on "+" lines."""
+    """What changed between two definitions, as lines of text: each field that differs, with its
+    old value on "-" lines and its new one on "+" lines, and in a text the words that are gone or
+    new. New parameters come first, then what's said to the model, then the rest."""
     before, after = leaves(old), leaves(new)
+    added = dict(_new_parameters(old.get("inputSchema", {}), new.get("inputSchema", {}), "inputSchema"))
     # a field renamed to its double would show as one name twice
-    drawn = {path: confusables.skeleton("".join(_word_patterns()[0].findall(path))) for path in before.keys() | after.keys()}
+    drawn = {path: confusables.skeleton("".join(_word_patterns()[0].findall(path)))
+             for path in {*before, *after, *added}}
     names = collections.Counter(drawn.values())
-    out = []
+
+    def name(path, inside=""):
+        return visible(path.removeprefix(inside).removeprefix("."), every=names[drawn[path]] > 1)
+
+    parameters, wording, rest = [], [], []
+    for parameter, schema in added.items():
+        parameters.append(f"  A new parameter: {name(parameter)}")
+        for path in leaves(schema, parameter):
+            parameters += [f"    + {line}" for line in named_lines(name(path, parameter), after.pop(path))]
     for path in [*before, *(p for p in after if p not in before)]:
         was, now = before.get(path, ...), after.get(path, ...)
         if type(was) is type(now) and json.dumps(was) == json.dumps(now):
             continue
-        same_start = same_end = 0
-        doubles = _doubles(was, now)
-        if isinstance(was, str) and isinstance(now, str):
-            was, now, same_start, same_end = _around_the_change(was, now)
-        shown = [[] if side is ... else lines(side, doubles=doubles) for side in (was, now)]
-        if _look_alike(*shown):
-            shown = [lines(side, every=True) for side in (was, now)]
-        out.append("  " + (visible(path, every=names[drawn[path]] > 1) or "(the definition)"))
-        out += ["    - " + line for line in shown[0]] + ["    + " + line for line in shown[1]]
-        if same_start or same_end:
-            out.append(f"    ({same_start} character(s) before this and {same_end} after it "
-                       f"are unchanged)")
-    return out
+        (wording if path.rpartition(".")[2] in ("title", "description") else rest).extend(
+            ["  " + (name(path) or "(the definition)"), *_changed(was, now)])
+    return parameters + wording + rest
 
 
-def _around_the_change(was, now):
-    """The two strings without what they share at the start and the end, but for a
-    little context, and how many characters that leaves out."""
-    limit = min(len(was), len(now))
-    start = next((i for i in range(limit) if was[i] != now[i]), limit)
-    end = next((i for i in range(limit - start) if was[-1 - i] != now[-1 - i]), limit - start)
-    start, end = max(0, start - CONTEXT), max(0, end - CONTEXT)
-    return was[start:len(was) - end], now[start:len(now) - end], start, end
+def named_lines(name, value) -> list:
+    """A field that's new, with its value beside its name, or under it if that takes several lines."""
+    value = lines(value)
+    if not name:
+        return value
+    return [f"{name} {value[0]}"] if len(value) == 1 else [name, *("    " + line for line in value)]
+
+
+def _new_parameters(old, new, path, are_names=False):
+    """(path, schema) for each parameter that wasn't in the old schema, those inside others included.
+    What a new one holds isn't listed again."""
+    if isinstance(old, list) and isinstance(new, list):
+        for i, (was, now) in enumerate(zip(old, new)):
+            yield from _new_parameters(was, now, f"{path}[{i}]")
+    if not (isinstance(old, dict) and isinstance(new, dict)):
+        return
+    for key, item in new.items():
+        if key in old or key == "properties" and not are_names:
+            yield from _new_parameters(old.get(key, {}), item, _join(path, key), key == "properties" and not are_names)
+        elif are_names:
+            yield _join(path, key), item
+
+
+def _changed(was, now):
+    """The lines for a field's two values, either of which can be ... for none."""
+    doubles = _doubles(was, now)
+    if isinstance(was, str) and isinstance(now, str):
+        return _changed_text(was, now, doubles)
+    sides, _ = _sides(was, now, doubles)
+    if isinstance(was, list) and isinstance(now, list) and max(map(len, sides)) > SCREEN_COLUMNS:
+        for what, here, there in ("gone", was, now), ("new ", now, was):
+            there = set(map(json.dumps, there))
+            alone = [item for item in here if json.dumps(item) not in there]
+            sides += [f"    {what} {line}" for line in lines(alone, doubles=doubles)] if alone else []
+    return sides
+
+
+def _sides(was, now, doubles):
+    """The old value on "-" lines and the new one on "+" lines, and whether every character had to be
+    spelled out because the two would look the same."""
+    shown = [[] if side is ... else lines(side, doubles=doubles) for side in (was, now)]
+    alike = _look_alike(*shown)
+    if alike:
+        shown = [lines(side, every=True) for side in (was, now)]
+    return ["    - " + line for line in shown[0]] + ["    + " + line for line in shown[1]], alike
+
+
+def _changed_text(was, now, doubles):
+    """Each place where a text changed, with a little of what's around it, and the exact words."""
+    places = []
+    for edit in _edits(was, now):
+        if places and edit[0] - places[-1][-1][1] <= 2 * CONTEXT:
+            places[-1].append(edit)
+        else:
+            places.append([edit])
+    out, at = [], 0
+    for place, after in zip(places, [*(later[0][0] for later in places[1:]), len(was)]):
+        (start, _, new_start, _), (_, end, _, new_end) = place[0], place[-1]
+        before, after = min(CONTEXT, start - at), min(CONTEXT, after - end)
+        out += _unchanged(start - before - at)
+        sides = was[start - before:end + after], now[new_start - before:new_end + after]
+        shown, alike = _sides(*sides, doubles)
+        out += shown
+        for gone, new in ((was[a:b], now[c:d]) for a, b, c, d in place):
+            if (gone, new) == sides:        # there's nothing around them to tell them from
+                continue
+            every = alike or _look_alike([visible(gone)], [visible(new)])
+            out += [f"    {what} {line}" for what, words in (("gone", gone), ("new ", new)) if words
+                    for line in lines(words if every else words.strip() or words, every, doubles)]
+        at = end + after
+    return out + _unchanged(len(was) - at)
+
+
+def _unchanged(count):
+    return [f"    ({count} unchanged character(s))"] if count else []
+
+
+_IN_A_WORD = re.compile(r"[^\s.,;:!?]{2}")
+# Chinese and Japanese have no spaces between words, so there each character is compared by itself.
+_CJK = r"\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff\uf900-\ufaff\U00020000-\U0003ffff"
+_PIECE = re.compile(rf"""
+    (?: [{_CJK}] [\u3099\u309a\ufe00-\ufe0f\U000e0100-\U000e01ef]*      # with the marks that belong to it
+      | [.,;:!?] (?=\s|\Z)                                             # what comes after a word
+      | (?: (?![.,;:!?] (?:\s|\Z)) [^\s{_CJK}] )+ ) \s*                # a word
+    | \s+""", re.VERBOSE)
+
+
+def _edits(was, now):
+    """Where the words of two texts differ: [(start, end, start in now, end in now)]."""
+    start, end, new_start, new_end = _narrowed(was, now, 0, len(was), 0, len(now))
+    pieces = [_PIECE.findall(text) for text in (was[start:end], now[new_start:new_end])]
+    ends = [list(itertools.accumulate(map(len, side), initial=at)) for side, at in zip(pieces, (start, new_start))]
+    edits, i, j = [], 0, 0
+    for a, b in [*_in_both(*pieces), tuple(map(len, pieces))]:
+        if a > i or b > j:
+            edit = ends[0][i], ends[0][a], ends[1][j], ends[1][b]
+            # a word or two that stayed, between others that didn't, tell a reader nothing
+            if edits and sum(map(_columns, was[edits[-1][1]:edit[0]].strip())) < LEAST_BETWEEN:
+                last = edits.pop()
+                edit = last[0], edit[1], last[2], edit[3]
+            edits.append(edit)
+        i, j = a + 1, b + 1
+    return [_narrowed(was, now, *edit) for edit in edits]
+
+
+def _narrowed(was, now, start, end, new_start, new_end):
+    """The same change without the words that both sides begin or end with."""
+    one, other = was[start:end], now[new_start:new_end]
+    ahead = _alike_in_whole_words(one, other)
+    behind = _alike_in_whole_words(one[ahead:][::-1], other[ahead:][::-1])
+    return start + ahead, end - behind, new_start + ahead, new_end - behind
+
+
+def _alike_in_whole_words(one, other):
+    """How many characters two texts begin with alike. It's up to the last whole word, unless
+    that's far back, as in a text without spaces."""
+    alike = _alike_at_the_start(one, other)
+    return next((n for n in range(alike, max(alike - CONTEXT, 0) - 1, -1)
+                 if _between_words(one, n) and _between_words(other, n)), alike)
+
+
+def _between_words(text, i):
+    return i in (0, len(text)) or not _IN_A_WORD.match(text, i - 1)
+
+
+def _alike_at_the_start(one, other):
+    return next((i for i, (a, b) in enumerate(zip(one, other)) if a != b), min(len(one), len(other)))
+
+
+def _in_both(was, now):
+    """The places (i, j) of the items that are in both lists in the same order, as many as there can be.
+
+    It's the usual table for a longest common subsequence, with a bit for each column. So a row
+    takes a few operations on one long number (Hyyrö's method), and two long texts take no time. A bit
+    is 0 where the best count goes up by one."""
+    if max(len(was), len(now)) > MOST_COMPARED:
+        return []
+    columns = {}
+    for j, item in enumerate(now):
+        columns[item] = columns.get(item, 0) | 1 << j
+    row = full = (1 << len(now)) - 1
+    rows = [row]
+    for item in was:
+        hits = row & columns.get(item, 0)
+        row = ((row + hits) | (row - hits)) & full
+        rows.append(row)
+    found, i, j = [], len(was), len(now)
+    while i and j:
+        bit = 1 << (j - 1)
+        if rows[i] & bit:
+            j -= 1
+        elif rows[i - 1] & bit:
+            found.append((i - 1, j - 1))
+            i, j = i - 1, j - 1
+        else:
+            i -= 1
+    return found[::-1]
 
 
 def _words(text):
