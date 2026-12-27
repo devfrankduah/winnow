@@ -7,6 +7,7 @@ nothing installed; this needs pytest and hypothesis:
     pytest tests/test_properties.py
 """
 
+import collections
 import html.parser
 import io
 import json
@@ -323,9 +324,14 @@ def _shown(definition):
             for path, value in shown.leaves(definition).items()]
 
 
-# a definition with odd names all over it, or a tool with odd names for its parameters
+# a definition with odd names all over it, a tool with odd names for its parameters, or one with
+# schemas in schemas
 TOOL = st.dictionaries(ODD_TEXT, DEFINITION, max_size=3)
 TOOL |= st.builds(lambda text, inner: {"description": text, "inputSchema": {"properties": inner}}, ODD_TEXT, TOOL)
+_NAMED = st.sampled_from(["a", "b", "properties"])
+TOOL |= st.builds(lambda schema: {"inputSchema": schema}, st.recursive(LEAF, lambda inner: st.fixed_dictionaries(
+    {}, optional={"properties": st.dictionaries(_NAMED, inner, max_size=3), "$defs": st.dictionaries(_NAMED, inner, max_size=2),
+                  "anyOf": st.lists(inner, max_size=2), "items": inner, "default": inner, "title": ODD_TEXT}), max_leaves=8))
 
 
 @given(TOOL, TOOL)
@@ -336,19 +342,44 @@ def test_every_difference_shows_and_reads_differently(old, new):
     changes = shown.diff(old, new)
     assert (changes == []) == (pins.definition_hash(old) == pins.definition_hash(new))
     assert (sorted(_shown(old)) == sorted(_shown(new))) == (changes == [])
-    # every line is winnow's own, or has the tool's text after a mark
+    parts = {}
     for line in changes:
         assert "\n" not in line and shown._unseen_positions(line) == []
-        assert re.match(r"  (?! )|    (?:[-+] |gone |new  )(?:.*?[|=]|\S)|    \(\d+ unchanged ", line)
+        if line.startswith("    "):
+            parts[heading].append(line)
+        else:
+            heading = line
+            assert heading not in parts
+            parts[heading] = []
+    # each field that differs is told once: under its own name, or in the new parameter that it's part of
+    before, after = shown.leaves(old), shown.leaves(new)
+    told = collections.Counter()
+    for path in {**before, **after}:
+        if path in before and path in after and repr(before[path]) == repr(after[path]):
+            continue
+        own = {"  " + (name or "(the definition)") for name in _names(path)} & parts.keys()
+        if own:
+            told.update(own)
+            for line in parts[own.pop()]:
+                assert re.match(r"    (?:[-+]|gone|new ) [|=] |    \(\d+ unchanged character\(s\)\)\Z", line)
+            continue
+        found = [(heading, lines) for end in range(1, len(path) + 1) for name in _names(path[:end])
+                 for rest in _names(path[end:].removeprefix(".")) for value in [shown.lines(after[path])]
+                 for lines in [[f"    + {rest} {value[0]}"] if rest and len(value) == 1 else
+                               [f"    + {rest}", *(f"    +     {line}" for line in value)] if rest else
+                               [f"    + {line}" for line in value]]
+                 for heading in [f"  A new parameter: {name}"] if "\n".join(lines) in "\n".join(parts.get(heading, []))]
+        assert found
+        told[found[0][0]] += len(found[0][1])
+    assert told == {heading: len(lines) if heading.startswith("  A new parameter: ") else 1 for heading, lines in parts.items()}
     # the two sides of one change never look alike
-    sides, blocks = {}, []
-    for line in changes:
-        if not line.startswith("    "):
-            sides = {"-": [], "+": []}
-            blocks.append(sides)
-        elif line[4] in sides:
-            sides[line[4]].append(line[6:])
-    assert all(block["-"] != block["+"] for block in blocks)
+    for lines in parts.values():
+        sides = [[line[6:] for line in lines if line[4] == side] for side in "-+"]
+        assert sides[0] != sides[1]
+
+
+def _names(path):
+    return {shown.visible(path), shown.visible(path, every=True)}
 
 
 def _on_the_screen(ch):
