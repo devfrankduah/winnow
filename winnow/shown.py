@@ -102,7 +102,7 @@ def _piled_marks(text):
         return set()
     piled, row, base = set(), "", ""
     for i, ch in enumerate(text):
-        if ch.isascii() or unicodedata.category(ch) not in ("Mn", "Me") or confusables._is_default_ignorable(ch):
+        if not _is_drawn_over(ch):
             if ch not in "\ufe0e\ufe0f":       # an emoji's style isn't between it and its mark
                 row, base = "", ch
             continue
@@ -111,6 +111,12 @@ def _piled_marks(text):
             piled.add(i)
         row += ch
     return piled
+
+
+def _is_drawn_over(ch):
+    """True for a mark that goes on the character before it and takes no room of its own."""
+    return (not ch.isascii() and unicodedata.category(ch) in ("Mn", "Me")
+            and not confusables._is_default_ignorable(ch))
 
 
 def _joins_an_emoji(text, i):
@@ -173,6 +179,10 @@ def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
         odd_words += [m.span() for m in _words(text) if m[0] in doubles] if doubles else []
         marked.update(i for start, end in odd_words for i in range(start, end) if not text[i].isascii())
     marked.update(m.start() for m in _OURS.finditer(text))
+    for i in sorted(marked):        # the accents on a letter go with it, or they'd sit on the "]"
+        while _is_drawn_over(text[i + 1:i + 2]):
+            i += 1
+            marked.add(i)
     return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]
                    for odd, group in itertools.groupby(range(len(text)), marked.__contains__)
                    for run in [list(group)])
@@ -305,7 +315,7 @@ def wrapped(line: str) -> list:
         columns += _most_columns(ch)
         if ch == " ":
             space = i
-        if columns > room:
+        if columns > room and not _is_drawn_over(ch):       # it would go on the ":"
             cut = space if space - start > SCREEN_COLUMNS // 2 else i      # before a space, or in a long word
             parts.append(line[start:cut])
             start, room = cut, SCREEN_COLUMNS - len(_GOES_ON)

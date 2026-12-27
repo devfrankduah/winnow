@@ -3443,6 +3443,8 @@ def test_a_long_line_of_the_report_wraps_behind_a_mark():
             ("a" * 41 + " " + "b" * 40, ["a" * 41, "        :  " + "b" * 40]),
             ("ab " * 30, ["ab " * 26 + "ab", "        :  ab ab ab "]),
             ("\u5929" * 41, ["\u5929" * 40, "        : \u5929"]),
+            # an accent stays on its letter
+            ("a" * 80 + "\u0301\u0302" + "b" * 71, ["a" * 80 + "\u0301\u0302", "        : " + "b" * 70, "        : b"]),
             # One column or two: it depends on the terminal, and on how old its tables are. An emoji
             # new in Unicode 16, a trigram and a counting rod made wide there, a circled 1, a Cyrillic es.
             *((ch * 41, [ch * 40, "        : " + ch]) for ch in "\U0001fae9\u2630\U0001d360\u2460\u0441")):
@@ -4004,6 +4006,10 @@ def test_visible_text():
             ("a\u0301\u0301b", "a\u0301[U+0301 COMBINING ACUTE ACCENT]b"),
             ("a\u0301\u0302\u0303\u0304\u0305b", "a\u0301\u0302\u0303\u0304[U+0305 COMBINING OVERLINE]b"),
             *((f"{before}\u0338b", f"{before}[U+0338 COMBINING LONG SOLIDUS OVERLAY]b") for before in ("", "a ", '"')),
+            # and on a letter that's spelled out itself
+            ("w\u043e\u0301\u0302rd", "w[U+043E CYRILLIC SMALL LETTER O, U+0301 COMBINING ACUTE ACCENT, "
+                                      "U+0302 COMBINING CIRCUMFLEX ACCENT]rd"),
+            ("a\u200b\u0301b", "a[U+200B ZERO WIDTH SPACE, U+0301 COMBINING ACUTE ACCENT]b"),
             # a step in GitHub Actions would take it for a command and leave out the line
             ("Safe. ##[add-mask]Evil.", "Safe. #[U+0023 NUMBER SIGN][add-mask]Evil."), ("# [x] ## a #[1]", None),
             ("w\u043erd \u0441\u043b\u043e\u0432\u043e", "w[U+043E CYRILLIC SMALL LETTER O]rd \u0441\u043b\u043e\u0432\u043e")):
