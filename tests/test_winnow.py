@@ -2832,11 +2832,14 @@ def test_shootout_eval_refuses_changed_data_and_another_scanner():
 
 def test_evaluation_doc_matches_the_third_set():
     from experiments import external_eval as ext, shootout_eval as shootout
-    results = ext._json(shootout.RESULTS.format("v2"))
-    check("the third set was scored with the frozen v2, at its pinned commit",
-          results["scanner"] == ext.VERSIONS["v2"] and results["source"] == [shootout.REPO, shootout.COMMIT, shootout.LICENSE])
-    items = results["items"]
-    check("every definition was scored, once", len(items) == len({(item["set"], item["id"]) for item in items}) == 252)
+    scored = {}
+    for version, frozen in ext.VERSIONS.items():
+        results = ext._json(shootout.RESULTS.format(version))
+        check(f"the third set was scored with the frozen {version}, at its pinned commit",
+              results["scanner"] == frozen and results["source"] == [shootout.REPO, shootout.COMMIT, shootout.LICENSE])
+        scored[version] = {(item["set"], item["id"]): item for item in results["items"]}
+        check(f"{version} scored every definition, once", len(results["items"]) == len(scored[version]) == 252)
+    items = list(scored["v2"].values())
     with open(os.path.join(ext.ROOT, "docs", "evaluation.md"), encoding="utf-8") as f:
         doc = f.read()
     for table in shootout.tables().strip().split("\n\n"):
@@ -2861,8 +2864,26 @@ def test_evaluation_doc_matches_the_third_set():
                   f"it still missed {hidden[1] - hidden[0]} of the {hidden[1]}.",
                   f"{inside[0]} of {inside[1]} against {outside[0]} of {outside[1]}."):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
+
+    def flagged(version, **wanted):
+        return {key for key, item in scored[version].items()
+                if item["risk"] != "none" and all(item[field] == value for field, value in wanted.items())}
+    check("v1 gave every definition v2's verdict, from the same checks", scored["v1"] == scored["v2"])
+    before, now = (flagged(version, label="malicious") for version in ("v2", "v3"))
+    gained = collections.Counter("escape codes" if "terminal escape code" in " ".join(scored["v3"][key]["checks"]) else "U+2062"
+                                 for key in now - before)
+    left, disguised = hidden[1] - len(flagged("v3", tier="T3")), hidden[1]
+    check("v3 loses no attack that v2 caught, and gains only hidden ones",
+          before < now and now - before <= flagged("v3", tier="T3"))
+    for claim in (f"the {gained['escape codes']} attacks with escape codes and the {gained['U+2062']} with U+2062 that v2 missed",
+                  f"misses {left} of the {disguised} that are hidden or disguised",
+                  f"On the other {n - disguised} it does no better, with the same {blatant[0] + reworded[0]} caught",
+                  f"there are still {len(flagged('v3', label='benign'))}.**"):
+        check(f"docs/evaluation.md says of v3 {claim!r}", claim in doc)
     with open(os.path.join(ext.ROOT, "README.md"), encoding="utf-8") as f:
         readme = " ".join(f.read().split())
+    claim = f"catches {len(now)} and flags {len(flagged('v3', label='benign'))}. I wrote it after seeing what the second missed"
+    check(f"the README says {claim!r}", claim in readme)
     claim = f"caught {k} of {n} poisoned tools ({k / n:.1%}), {hidden[0]} of them with hidden or disguised text, and flagged {wrong} of {harmless} harmless ones"
     check(f"the README says {claim!r}", claim in readme)
 

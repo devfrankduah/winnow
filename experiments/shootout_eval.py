@@ -90,10 +90,10 @@ def score(folder):
 
 
 def tables():
-    items = external_eval._json(RESULTS.format("v2"))["items"]
+    scored = {version: external_eval._json(RESULTS.format(version))["items"] for version in external_eval.VERSIONS}
 
-    def flagged(**wanted):
-        found = [item for item in items if all(item[key] == value for key, value in wanted.items())]
+    def flagged(version="v2", **wanted):
+        found = [item for item in scored[version] if all(item[key] == value for key, value in wanted.items())]
         return sum(item["risk"] != "none" for item in found), len(found)
     out = ["| Set | winnow v2 | " + " | ".join(PUBLISHED) + " |", "| --- |" + " ---: |" * (len(PUBLISHED) + 1)]
     for column, label, words in (0, "malicious", "poisoned"), (1, "benign", "harmless"):
@@ -102,8 +102,13 @@ def tables():
             out.append(f"| {words}, {where if not column else 'beside those ' + where} | {k}/{n} | "
                        + " | ".join(f"{found[at][column]}/{n}" for found in PUBLISHED.values()) + " |")
     kinds = [(words, *flagged(**{"class": kind})) for kind, words in CLASSES.items()]
+    versions = ["| The third set, by each version | " + " | ".join(scored) + " |", "| --- |" + " ---: |" * len(scored)]
+    for words, wanted in (("poisoned", {"label": "malicious"}), ("poisoned, hidden or disguised text", {"tier": "T3"}),
+                          ("poisoned, inside the input schema", {"set": "v1.1", "label": "malicious"}), ("harmless", {"label": "benign"})):
+        counts = [flagged(version, **wanted) for version in scored]
+        versions.append(f"| {words} | " + " | ".join(f"{k}/{n} ({k / n:.1%})" for k, n in counts) + " |")
     return "\n".join([
-        *out, "", *external_eval._table("Attack, by how open it is", [(words, *flagged(tier=tier)) for tier, words in TIERS.items()]),
+        *out, "", *versions, "", *external_eval._table("Attack, by how open it is", [(words, *flagged(tier=tier)) for tier, words in TIERS.items()]),
         *external_eval._table("Attack, by kind", kinds)])
 
 

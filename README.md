@@ -177,9 +177,11 @@ flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/mai
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
 The best one caught 246 and flagged 3, but 151 of the 246 only with a rule its authors wrote
 partly from the same data. On a second published set,
-[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout), the later
+[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout), the second
 version caught 28 of 118 poisoned tools (23.7%), 19 of them with hidden or disguised
-text, and flagged 3 of 134 harmless ones.
+text, and flagged 3 of 134 harmless ones. The third, which is the current
+one, catches 36 and flags 3. I wrote it after seeing what the second missed there, so that isn't
+a test.
 
 ## Pin tool definitions and check them for changes
 
@@ -471,7 +473,8 @@ or newer, then `pytest`):
   prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
   and the same for v2 and v3 hold each version's verdicts, without the text.
 - `experiments/shootout_eval.py`: scores a frozen scanner on one more published set, for
-  the same page. `experiments/shootout_results_v2.json` holds the verdicts, without the text.
+  the same page. `experiments/shootout_results_v1.json` and the same for v2 and v3 hold the
+  verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,

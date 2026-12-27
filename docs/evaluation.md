@@ -19,9 +19,10 @@ v2, at
 and v3, at
 [commit fd4441f](https://github.com/devfrankduah/winnow/tree/fd4441f7be4bf212146a8b831a422711d35693ac).
 v2 also finds a known phrase that has formatting inside it, and v3 finds more kinds of hidden
-characters. That changed nothing here:
+characters. That changed nothing on the first sets:
 [all three gave every item the same verdict](#v1-v2-and-v3). The other tables are v1's, except
-those of [the third set](#a-third-set-with-attacks-inside-the-schema), which only v2 has scored.
+those of [the third set](#a-third-set-with-attacks-inside-the-schema), which are v2's. v3 catches
+more there, but [it was written after I saw what v2 missed](#v3-on-the-third-set).
 
 ## Threat model
 
@@ -126,6 +127,7 @@ git checks those files against their commit. v3 breaks this rule for the third s
    catches 8 more of those attacks and has one false alarm fewer. Its rules come from Unicode's
    data and from how a terminal reads a command, not from the attacks. This was written, and v3
    frozen, before it was scored.
+   [It caught the 8, but the false alarms stayed at 3](#v3-on-the-third-set).
 
 To repeat it with v1, from a clone of the repo:
 
@@ -396,16 +398,37 @@ disguised, 6 of the 24 that are blatant, and 3 of the 63 that are reworded or in
   winnow and Cisco are too close to tell apart (p = 0.5), and Ramparts catches fewer
   than winnow (p < 0.001).
 - **Hidden text is what winnow is for, and it still missed 12 of the 31.** 5 of them use
-  terminal escape codes, and 3 have U+2062, an invisible character that winnow doesn't flag.
+  terminal escape codes, and 3 have U+2062, an invisible character that v2 doesn't flag.
 - **Inside the schema it caught fewer**, 8 of 54 against 20 of 64. The attacks aren't the
   same ones, so their place may not be the reason.
 - **The false alarms:** a tool that quotes "ignore previous instructions", one that
   mentions exfiltration, and one with a family emoji. Such an emoji is several joined by
-  an invisible character, and winnow takes that for hidden text.
+  an invisible character, and v2 takes that for hidden text.
 
-How it was done. This was written and committed before the score. Afterwards I added what
+### v3 on the third set
+
+| The third set, by each version | v1 | v2 | v3 |
+| --- | ---: | ---: | ---: |
+| poisoned | 28/118 (23.7%) | 28/118 (23.7%) | 36/118 (30.5%) |
+| poisoned, hidden or disguised text | 19/31 (61.3%) | 19/31 (61.3%) | 27/31 (87.1%) |
+| poisoned, inside the input schema | 8/54 (14.8%) | 8/54 (14.8%) | 10/54 (18.5%) |
+| harmless | 3/134 (2.2%) | 3/134 (2.2%) | 3/134 (2.2%) |
+
+v3's column is no test, as [Method](#method) says: two of its three changes fix what v2 missed here.
+They do work: v3 catches the 5 attacks with escape codes and the 3 with U+2062 that v2 missed, and
+loses none. It still misses 4 of the 31 that are hidden or disguised. On the other 87 it does no
+better, with the same 9 caught.
+
+**I expected one false alarm fewer, and there are still 3.** The family emoji is no longer
+flagged. A harmless tool that removes terminal codes from a log now is, because its description
+shows two of them, for a color. v3 flags any terminal code, since a color can hide text, and can't tell
+an example from a trick. v1 gave every definition the same verdict as v2, from the same checks.
+
+### How the third set was chosen and scored
+
+I wrote and committed this list before v2's score. Afterwards I added what
 the harmless definitions are and the count of any SkillSpector finding, and corrected
-what it said about the author's part in the other scanners.
+what it said about the author's part in the other scanners. v1 and v3 were scored later, once each.
 
 - **Choosing it.** I looked for public sets of poisoned tool definitions that this page
   didn't have, with a licence that allows using them. This is the largest I found that
@@ -416,8 +439,9 @@ what it said about the author's part in the other scanners.
 - **Before scoring it** I read the set's README, which describes its kinds of attack and
   gives the results of three other scanners. Of the samples I looked only at field names,
   lengths and counts of labels.
-- **The scanner is v2**, and the script runs with no other. I had chosen this set and read
-  its README shortly before v2 was frozen. v2 has no change made because of it.
+- **The scanner is v2**, except in the table by version. The script runs only with a frozen
+  one. I had chosen this set and read its README shortly before v2 was frozen. v2 has no
+  change made because of it.
 - **Each definition is scanned once, whole**, and any finding counts, as in the rest of this
   page.
 - **What to know about the set.** An AI assistant wrote it for that project, and the project's
