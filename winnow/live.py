@@ -205,9 +205,9 @@ class _Ending:
         self.lines, self.number = None, 0
 
     def __call__(self, number, frame):
+        self.number = self.number or number     # the first one, whatever comes while winnow ends
         if self.lines is None:
-            self._exit(number)
-        self.number = self.number or number
+            self._exit()
         self.lines.put(b"\n")           # so that nobody goes on waiting for an answer
 
     @contextlib.contextmanager
@@ -218,13 +218,12 @@ class _Ending:
         finally:
             self.lines = None
             if self.number:
-                self._exit(self.number)
+                self._exit()
 
-    @staticmethod
-    def _exit(number):
+    def _exit(self):
         for each in _ENDINGS:
             signal.signal(each, signal.SIG_IGN)     # while Python ends, one more would change the exit code
-        sys.exit(128 + number)
+        sys.exit(128 + self.number)
 
 
 _ending = _Ending()

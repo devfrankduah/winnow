@@ -4696,6 +4696,20 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
             check(f"{number.name}, {times} times, {more}: {how} is stopped, and then winnow ends",
                   gone and code == 128 + number)
 
+        # another one before winnow ignores them all
+        ending, given = live._Ending(), []
+
+        def ignore(number, handler):
+            given.append(number)
+            if len(given) == 1:
+                ending(signal.SIGTERM, None)
+        with mock.patch.object(signal, "signal", ignore):
+            try:
+                ending(signal.SIGINT, None)
+            except SystemExit as e:
+                given.append(e.code)
+        check("a signal in the middle of that doesn't change the exit code", len(given) > 4 and given[-1] == 128 + signal.SIGINT)
+
         # in the moment after the server has started
         started, real = os.path.join(d, "at once"), subprocess.Popen
 
