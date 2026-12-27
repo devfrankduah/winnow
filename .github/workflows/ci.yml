@@ -132,6 +132,19 @@ jobs:
         env:
           OUTCOME: ${{ steps.changed.outcome }}
 
+  hook:
+    # Commits to a new repository that has winnow's pre-commit hook.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Try to commit an approved tool and a changed one
+        run: bash tests/hook.sh
+        env:
+          PRE_COMMIT: pipx run pre-commit==4.7.0
+
   workflows:
     # Checks this file for the mistakes that let a pull request or a moved tag
     # run its own code here.
