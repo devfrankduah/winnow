@@ -27,6 +27,7 @@ import json
 import os
 import re
 import zipfile
+import zlib
 from html.parser import HTMLParser
 from typing import BinaryIO
 from xml.etree import ElementTree as ET
@@ -312,7 +313,8 @@ def docx_xml(file: str | BinaryIO) -> str:
                 raise ValueError("the .docx is compressed in a way Word doesn't use")
             with z.open("word/document.xml") as f:
                 xml = f.read(MAX_XML_BYTES + 1)     # the size in the header can lie
-    except zipfile.BadZipFile as e:
+    # it's damaged, encrypted or made by a newer zip than Python knows
+    except (zipfile.BadZipFile, RuntimeError, zlib.error, EOFError) as e:
         raise ValueError(f"not a valid .docx file: {type(e).__name__}: {e}") from e
     except KeyError as e:
         raise ValueError("not a valid .docx file: missing word/document.xml "
@@ -356,7 +358,10 @@ def docx_to_markdown(file: str | BinaryIO) -> str:
 
 
 def _parse(xml):
-    root = ET.fromstring(xml)
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError as e:
+        raise ValueError(f"not a valid .docx file: its text isn't XML: {e}") from e
     if _STRICT_W[1:-1] in xml:
         for element in root.iter():
             element.tag = element.tag.replace(_STRICT_W, _W)

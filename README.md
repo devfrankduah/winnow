@@ -314,6 +314,7 @@ example.
 | A page keeps its text when its head has `<meta>` or `<link>` tags, and when a link or the page itself isn't finished | `test_html_keeps_the_text_of_real_pages` |
 | DOCX is read from `word/document.xml`, with headings and list items | `test_docx_to_markdown`, `test_docx_to_markdown_list_items_and_malformed` |
 | A Word file is refused if its text unpacks to over 10 MB, it holds over 10,000 files, or it has a DOCTYPE, a namespace name of 300 characters or a compression Word doesn't use | `test_docx_limits`, `test_a_long_namespace_name_is_refused` |
+| A Word file that's damaged or encrypted is refused with a message that says why | `test_a_damaged_docx_is_refused` |
 | Text in a Word text box comes out once, and tabs and line breaks keep words apart | `test_docx_text_in_a_box_comes_out_once` |
 | Plain text keeps its indentation, and so does code in a web page, but a Word paragraph doesn't. Spaces at the end of a line go, and a run of blank lines, or of spaces inside a line, becomes one | `test_indentation_is_kept` |
 | CSV passes through unchanged, line endings included, and is cut after 200 rows | `test_csv_passes_through_unchanged`, `test_csv_passthrough_cuts_after_200_rows` |

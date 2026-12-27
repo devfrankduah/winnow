@@ -1356,6 +1356,36 @@ def _docx_result(document, others=0, compression=zipfile.ZIP_DEFLATED):
         return "refused: " + str(e)
 
 
+def test_a_damaged_docx_is_refused():
+    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>'
+           + "word " * 200 + "</w:t></w:r></w:p></w:body></w:document>")
+
+    def damaged(compression, *changes):
+        file = io.BytesIO()
+        with zipfile.ZipFile(file, "w", compression) as z:
+            z.writestr("word/document.xml", xml)
+        data = bytearray(file.getvalue())
+        listed = data.index(b"PK\1\2")          # the zip's own list of its files, after them
+        for part, at, value in changes:
+            data[at + (listed if part == "list" else 0)] = value
+        try:
+            return convert.convert_bytes(bytes(data), "x.docx")[0]
+        except ValueError as e:
+            return str(e)
+    for compression in (zipfile.ZIP_DEFLATED, zipfile.ZIP_STORED):
+        check("the file is fine before it's damaged", damaged(compression).startswith("word word"))
+        for what, *changes in (("encrypted", ("file", 6, 1), ("list", 8, 1)), ("patched", ("file", 6, 32), ("list", 8, 32)),
+                               ("strongly encrypted", ("file", 6, 64), ("list", 8, 64)), ("made by a newer zip", ("list", 6, 99)),
+                               ("damaged in its text", ("file", 47, 255)), ("damaged in its checksum", ("list", 16, 0), ("list", 17, 0))):
+            said = damaged(compression, *changes)
+            check(f"one that's {what} is refused: {said}", said.startswith("not a valid .docx file"))
+    said = damaged(zipfile.ZIP_STORED, ("list", 22, 1), ("list", 26, 1))
+    check(f"one that ends before its text does is refused: {said}", said.startswith("not a valid .docx file"))
+    for text in (xml[:-3], xml.replace("word word", "word \x01", 1), "", "word"):
+        said = _docx_result(text)
+        check(f"one whose text isn't XML is refused: {said}", said.startswith("refused: not a valid .docx file: its text isn't XML"))
+
+
 def test_docx_limits():
     def document(body, before=""):
         return (before + '<w:document xmlns:w="http://schemas.openxmlformats.org/'
