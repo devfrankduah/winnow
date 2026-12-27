@@ -4399,6 +4399,9 @@ def test_the_diff_puts_new_parameters_and_changed_wording_first():
             ({"anyOf": [{"properties": {"a": {}}}]}, {"anyOf": [{"properties": {"a": {}}}, {"properties": {"b": {}}}], "allOf": [{"properties": {"c": {}}}]},
              ["  A new parameter: inputSchema.anyOf[1].properties.b", "    + = {}",
               "  A new parameter: inputSchema.allOf[0].properties.c", "    + = {}"]),
+            # the second of two items that each have a place of their own
+            ({"prefixItems": [{"properties": {"a": {}}}, {}]}, {"prefixItems": [{"properties": {"a": {}}}, {"properties": {"a": {}}}]},
+             ["  A new parameter: inputSchema.prefixItems[1].properties.a", "    + = {}", "  inputSchema.prefixItems[1]", "    - = {}"]),
             # a title comes with what the model reads
             ({"required": ["a"], "properties": {"a": {"title": "A"}}}, {"required": [], "properties": {"a": {"title": "B"}}},
              ["  inputSchema.properties.a.title", "    - | A", "    + | B", "  inputSchema.required", '    - = ["a"]', "    + = []"]),

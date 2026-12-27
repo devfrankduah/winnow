@@ -412,7 +412,7 @@ def named_lines(name, value) -> list:
 
 def _parameters(schema, path, place="", known=None):
     """(place, path, schema) for each parameter in a schema, those inside others included. The place
-    is the path without positions in lists, so an alternative that only moved has no new ones.
+    is the path without positions among alternatives, so one that only moved has no new ones.
     With known, only the parameters at other places, and not what's inside those."""
     if not isinstance(schema, dict):
         return
@@ -420,7 +420,8 @@ def _parameters(schema, path, place="", known=None):
         inner_path, inner_place = _join(path, key), _join(place, key)
         if isinstance(item, list) and key in _SCHEMAS:
             for i, one in enumerate(item):
-                yield from _parameters(one, f"{inner_path}[{i}]", f"{inner_place}[]", known)
+                at = "" if key in ("allOf", "anyOf", "oneOf") else i
+                yield from _parameters(one, f"{inner_path}[{i}]", f"{inner_place}[{at}]", known)
         elif isinstance(item, dict) and key in _SCHEMAS_BY_NAME:
             for name, one in item.items():
                 where = _join(inner_path, name), _join(inner_place, name)
