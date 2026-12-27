@@ -4435,6 +4435,7 @@ def test_the_diff_names_the_exact_words():
             (f"cat {same}dog", f"cow {same}dot", ["gone | cat", "new  | cow", "gone | dog", "new  | dot"]),
             ("cat in a dog", "cow in a dot", []),                       # too little stayed between them
             ("cat in" + " " * 20 + "dog", "cow in" + " " * 20 + "dot", []),
+            ("one abcdefghijk two", "1 abcdefghijk 2", []), ("one abcdefghijkl two", "1 abcdefghijkl 2", ["gone | one", "new  | 1", "gone | two", "new  | 2"]),
             # each pair of words is told apart by itself
             ("cat and after that a b", "cow and after that a  b", ["gone | cat", "new  | cow", "new  | [U+0020 SPACE]"]),
             ("\u304b\u3099\u304d", "\u304b\u304d", ["gone | \u304b\u3099", "new  | \u304b"]),
