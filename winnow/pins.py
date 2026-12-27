@@ -421,6 +421,7 @@ def main(argv=None) -> int:
             print(f"approved {len(approved['tools'])} tool(s) in {shown.visible(opts.pins)}")
             return 0
         result = check(tools, pins)
+        printed = report(result)
         if opts.sarif:
             _write(opts.sarif, sarif(result, opts.listing, text))
     except RecursionError:
@@ -429,7 +430,7 @@ def main(argv=None) -> int:
     except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
         print("\n".join(shown.wrapped("error: " + shown.visible(str(e)))), file=sys.stderr)
         return 2
-    print(report(result))
+    print(printed)
     return 1 if result["needs_approval"] else 0
 
 

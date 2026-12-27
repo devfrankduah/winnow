@@ -466,6 +466,7 @@ def _check(server, opts) -> int:
             raise ValueError("you didn't say yes")
         tools = list_tools(server, opts.timeout)
         result = pins.check(tools, pins.load_pins(folder))
+        report = pins.report(result)
         if saved:
             os.makedirs(os.path.dirname(saved) or ".", exist_ok=True)
             pins._write(saved, {"tools": tools})
@@ -475,7 +476,7 @@ def _check(server, opts) -> int:
     except (OSError, ValueError) as e:
         _say(f"NOT CHECKED {who}: {_masked(str(e), server.env)}")
         return 2
-    print(pins.report(result), flush=True)
+    print(report, flush=True)
     if not result["needs_approval"]:
         return 0
     if saved:       # not wrapped, so that it can be copied

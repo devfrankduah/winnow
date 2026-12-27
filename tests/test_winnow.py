@@ -4076,6 +4076,14 @@ def test_nothing_winnow_prints_can_hide_or_move_text():
                   code == wanted and seen in printed and _moves_nothing(printed.replace("\t", " ")))
             check("nor anything that GitHub's log would, unless it's the demo, which prints a document as it is",
                   "##[" not in printed and (command[0] == "winnow.demo" or not re.search(r"^\s*::", printed, re.MULTILINE)))
+        for module, *command in (("pins", "check", "new.json", "--pins", "pins"),
+                                 ("live", "--pins", "live", "--yes", "--", sys.executable, "server.py")):
+            done = subprocess.run([sys.executable, "-c", "import sys\nfrom winnow import live, pins\n"
+                                   "def report(result):\n    raise RecursionError\npins.report = report\n"
+                                   f"sys.exit({module}.main(sys.argv[1:]))", *command], cwd=folder, capture_output=True, timeout=60,
+                                  env={**os.environ, "PYTHONPATH": root})
+            check(f"{module}: a definition that's nested too deeply to be shown has a message, and no traceback",
+                  done.returncode == 2 and b"nested too deeply" in done.stdout + done.stderr)
         long = {"mcpServers": {"a": {"command": "no-such-program", "args": ["x" * 3000]}}}
         printed = run("winnow.live", "--config", save("long.json", long), "--pins", "live")[1]
         check("a command that's longer than a screen is followed by a warning",
