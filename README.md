@@ -175,7 +175,8 @@ result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
-The best one caught 246 and flagged 3. On a second published set,
+The best one caught 246 and flagged 3, but 151 of the 246 only with a rule its authors wrote
+partly from the same data. On a second published set,
 [mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout), the later
 version caught 28 of 118 poisoned tools (23.7%), 19 of them with hidden or disguised
 text, and flagged 3 of 134 harmless ones.
