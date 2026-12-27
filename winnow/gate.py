@@ -214,7 +214,10 @@ class Gate:
 
     def _is_allowed(self, message):
         params = message.get("params")
-        name = params.get("name") if isinstance(params, dict) else None
+        if not isinstance(params, dict) or isinstance(params, _Unclear) or any(
+                key != "name" and key.casefold() == "name" for key in params):
+            return False        # a server could take it for a call to another tool
+        name = params.get("name")
         return isinstance(name, str) and name in self.allowed
 
     def _list(self):

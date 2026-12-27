@@ -139,6 +139,10 @@ def test_guard_holds_back_what_isnt_approved():
             == [(True, [7])] * 2)
         check("a call to the approved one goes on", talk.call("lookup") == [_bytes(
             {"id": 1, "method": "tools/call", "params": {"name": "lookup", "arguments": {}}})])
+        for params in ('{"name": "send", "name": "lookup"}', '{"name": "lookup", "Name": "send"}', '["lookup"]'):
+            talk.client(b'{"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": %s}\n' % params.encode())
+            check(f"a call that a server could read as another one is refused: {params}",
+                  _refused(talk.lists(_LOOKUP, _WORSE, new)) == [9])
         check("the same note isn't given twice", len(talk.notes) == 2)
         talk.approve(_WORSE)
         talk.call("send", 8)
