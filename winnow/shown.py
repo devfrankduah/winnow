@@ -107,9 +107,9 @@ def _piled_marks(text):
                 row, base = "", ch
             continue
         keycap = ch == "\u20e3" and base in tuple("#*")
-        if ch == row[-1:] or len(row) >= 4 or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
+        if len(row) >= 4 or ch == row[-1:] or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
             piled.add(i)
-        row += ch
+        row = (row + ch)[:4]
     return piled
 
 
@@ -180,7 +180,7 @@ def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
         marked.update(i for start, end in odd_words for i in range(start, end) if not text[i].isascii())
     marked.update(m.start() for m in _OURS.finditer(text))
     for i in sorted(marked):        # the accents on a letter go with it, or they'd sit on the "]"
-        while _is_drawn_over(text[i + 1:i + 2]):
+        while i + 1 not in marked and _is_drawn_over(text[i + 1:i + 2]):
             i += 1
             marked.add(i)
     return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]

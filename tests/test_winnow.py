@@ -4127,8 +4127,10 @@ def test_gaps_between_a_screen_and_the_text():
           == ["title", "inputSchema.properties (a name in it)", 'inputSchema.properties["p\u200b"].description',
               "inputSchema.properties.q.enum[1]"])
     start = time.perf_counter()
-    for piece in ("<!-- a -->", "<?", "<!a", "[a]: b \"\n", "[\n", "[a]:\n", " " * 40 + "\n", "\n" * 10 + "x", "\u200b\u26a0\ufe0f", "a\u0430 "):
-        shown.gaps({"name": "t", "description": piece * (300_000 // len(piece))})
+    for piece in ("<!-- a -->", "<?", "<!a", "[a]: b \"\n", "[\n", "[a]:\n", " " * 40 + "\n", "\n" * 10 + "x", "\u200b\u26a0\ufe0f", "a\u0430 ", "\u0301"):
+        long = piece * (300_000 // len(piece))
+        shown.gaps({"name": "t", "description": long})
+        shown.visible(long)
     check("300,000 characters of any of these take a few seconds at most",
           time.perf_counter() - start < 30)
 
