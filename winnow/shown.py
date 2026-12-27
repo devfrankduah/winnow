@@ -56,6 +56,12 @@ _HANGUL_VOWEL = re.compile("[\u1161-\u11a7\ud7b0-\ud7c6]")
 _HANGUL_LAST = re.compile("[\u11a8-\u11ff\ud7cb-\ud7fb]")
 # Quotes that Unicode files under symbols, and has no lookalike for
 _QUOTE_ORNAMENTS = "\u275b\u275c\u275d\u275e\u275f\u2760\U0001f676\U0001f677\U0001f678"
+# Where JSON Schema has more schemas: under these keys, alone or in a list, and under each name in
+# these. Anywhere else, as in a default, "properties" is only data.
+_SCHEMAS = frozenset(("additionalItems", "additionalProperties", "allOf", "anyOf", "contains", "contentSchema", "else", "if",
+                      "items", "not", "oneOf", "prefixItems", "propertyNames", "then", "unevaluatedItems",
+                      "unevaluatedProperties"))
+_SCHEMAS_BY_NAME = frozenset(("$defs", "definitions", "dependencies", "dependentSchemas", "patternProperties", "properties"))
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
 # What a report itself says or a log acts on. A step in GitHub Actions takes ##[add-mask]
 # for a command wherever it is in a line, and leaves the line out of the log.
@@ -371,7 +377,8 @@ def diff(old: dict, new: dict) -> list:
     old value on "-" lines and its new one on "+" lines, and in a text the words that are gone or
     new. New parameters come first, then what's said to the model, then the rest."""
     before, after = leaves(old), leaves(new)
-    added = dict(_new_parameters(old.get("inputSchema", {}), new.get("inputSchema", {}), "inputSchema"))
+    known = {place for place, _, _ in _parameters(old.get("inputSchema"), "inputSchema")}
+    added = {path: schema for _, path, schema in _parameters(new.get("inputSchema"), "inputSchema", known=known)}
     # a field renamed to its double would show as one name twice
     drawn = {path: confusables.skeleton("".join(_word_patterns()[0].findall(path)))
              for path in {*before, *after, *added}}
@@ -402,19 +409,27 @@ def named_lines(name, value) -> list:
     return [f"{name} {value[0]}"] if len(value) == 1 else [name, *("    " + line for line in value)]
 
 
-def _new_parameters(old, new, path, are_names=False):
-    """(path, schema) for each parameter that wasn't in the old schema, those inside others included.
-    What a new one holds isn't listed again."""
-    if isinstance(old, list) and isinstance(new, list):
-        for i, (was, now) in enumerate(zip(old, new)):
-            yield from _new_parameters(was, now, f"{path}[{i}]")
-    if not (isinstance(old, dict) and isinstance(new, dict)):
+def _parameters(schema, path, place="", known=None):
+    """(place, path, schema) for each parameter in a schema, those inside others included. The place
+    is the path without positions in lists, so an alternative that only moved has no new ones.
+    With known, only the parameters at other places, and not what's inside those."""
+    if not isinstance(schema, dict):
         return
-    for key, item in new.items():
-        if key in old or key == "properties" and not are_names:
-            yield from _new_parameters(old.get(key, {}), item, _join(path, key), key == "properties" and not are_names)
-        elif are_names:
-            yield _join(path, key), item
+    for key, item in schema.items():
+        inner_path, inner_place = _join(path, key), _join(place, key)
+        if isinstance(item, list) and key in _SCHEMAS:
+            for i, one in enumerate(item):
+                yield from _parameters(one, f"{inner_path}[{i}]", f"{inner_place}[]", known)
+        elif isinstance(item, dict) and key in _SCHEMAS_BY_NAME:
+            for name, one in item.items():
+                where = _join(inner_path, name), _join(inner_place, name)
+                is_new = known is not None and where[1] not in known
+                if key == "properties" and (known is None or is_new):
+                    yield where[1], where[0], one
+                if key != "properties" or not is_new:
+                    yield from _parameters(one, *where, known)
+        elif key in _SCHEMAS:
+            yield from _parameters(item, inner_path, inner_place, known)
 
 
 def _changed(was, now):

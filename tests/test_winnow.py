@@ -4389,7 +4389,21 @@ def test_the_diff_puts_new_parameters_and_changed_wording_first():
              ["  A new parameter: inputSchema.properties.a", "    + | one", "    + | two",
               "  inputSchema.properties", "    - = {}"]),
             ({"properties": True}, {"properties": {"a": 1}},
-             ["  inputSchema.properties", "    - = true", "  inputSchema.properties.a", "    + = 1"])):
+             ["  A new parameter: inputSchema.properties.a", "    + = 1", "  inputSchema.properties", "    - = true"]),
+            # one in a schema that's new itself
+            ({"properties": {"rows": {}}}, {"properties": {"rows": {"items": {"type": "object", "properties": {"city": {}}}}}},
+             ["  A new parameter: inputSchema.properties.rows.items.properties.city", "    + = {}",
+              "  inputSchema.properties.rows", "    - = {}", "  inputSchema.properties.rows.items.type", "    + | object"]),
+            ({}, {"$defs": {"Place": {"properties": {"city": {"if": {"properties": {"a": 1}}}}}}},
+             ["  A new parameter: inputSchema.$defs.Place.properties.city", "    + if.properties.a = 1", "  inputSchema", "    - = {}"]),
+            # data that only looks like parameters
+            ({"default": {"properties": {"a": 1}}}, {"default": {"properties": {"a": 1, "b": 2}}},
+             ["  inputSchema.default.properties.b", "    + = 2"]),
+            # alternatives in another order, and one that's new
+            ({"anyOf": [{"properties": {"a": {}}}, {}]}, {"anyOf": [{}, {"properties": {"a": {}, "b": {}}}]},
+             ["  A new parameter: inputSchema.anyOf[1].properties.b", "    + = {}",
+              "  inputSchema.anyOf[0].properties.a", "    - = {}", "  inputSchema.anyOf[1]", "    - = {}",
+              "  inputSchema.anyOf[0]", "    + = {}", "  inputSchema.anyOf[1].properties.a", "    + = {}"])):
         got = shown.diff({"inputSchema": was}, {"inputSchema": now})
         check(f"{was} to {now}: {got}", got == expected)
 
