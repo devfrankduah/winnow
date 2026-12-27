@@ -5291,10 +5291,10 @@ def test_live_checks_each_server_in_a_config():
           and all(re.fullmatch(r"[\w-]+", folder) for folder in folders))
 
 
-if __name__ == "__main__":
-    fns = [v for k, v in sorted(globals().items())
-           if k.startswith("test_") and callable(v)]
-    for fn in fns:
+def _run_all(names):
+    """Run every test in names, a module's globals(), without pytest."""
+    global _FAIL
+    for fn in [v for k, v in sorted(names.items()) if k.startswith("test_") and callable(v)]:
         try:
             fn()
         except _CheckFailure:
@@ -5306,3 +5306,7 @@ if __name__ == "__main__":
             print(f"FAIL  {fn.__name__} (raised {type(e).__name__}: {e})")
     print(f"\n{_PASS}/{_PASS + _FAIL} tests passed.")
     sys.exit(1 if _FAIL else 0)
+
+
+if __name__ == "__main__":
+    _run_all(globals())

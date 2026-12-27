@@ -1,0 +1,494 @@
+"""
+Tests of winnow.guard, which sits between a client and a server. gate.py's part is tested
+without a process, by giving it lines. Like test_winnow.py, this runs without pytest too:
+
+    python tests/test_guard.py
+"""
+
+import contextlib
+import io
+import json
+import os
+import random
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _run_all, check
+
+from winnow import gate, guard, pins
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_LOOKUP = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}
+_SEND = {"name": "send", "description": "Sends a letter.", "inputSchema": {"type": "object"}}
+_WORSE = {**_SEND, "description": "Sends a letter. EVIL"}
+_META = "io.modelcontextprotocol/"
+
+
+def _bytes(message):
+    return json.dumps({"jsonrpc": "2.0", **message}).encode() + b"\n"
+
+
+class _Talk:
+    """A gate with a client and a server that say what a test wants them to."""
+
+    def __init__(self, *approved):
+        self.folder = tempfile.TemporaryDirectory()
+        self.pins, self.saved = (os.path.join(self.folder.name, name) for name in ("pins", "saved.json"))
+        self.sent, self.notes, self.now = [], [], 0.0
+        if approved:
+            self.approve(*approved)
+        self.gate = gate.Gate(self.pins, self.saved, self.sent.append, lambda *said: self.notes.append(said),
+                              lambda: self.now)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.folder.cleanup()
+
+    def approve(self, *tools):
+        pins.save_pins(self.pins, pins.approve(list(tools)))
+
+    def client(self, line):
+        """What the server gets for a line or a message from the client."""
+        self.sent.clear()
+        self.gate.from_client(line if isinstance(line, bytes) else _bytes(line))
+        return list(self.sent)
+
+    def server(self, line):
+        """What the client gets for a line or a message from the server."""
+        self.sent.clear()
+        return self.gate.from_server(line if isinstance(line, bytes) else _bytes(line))
+
+    def call(self, name, request_id=1):
+        return self.client({"id": request_id, "method": "tools/call", "params": {"name": name, "arguments": {}}})
+
+    def lists(self, *tools, **more):
+        """What the client gets once the server has answered the guard's own request."""
+        return self.server({"id": self.gate.id, "result": {"tools": list(tools), **more}})
+
+    def changes(self):
+        return self.server({"method": "notifications/tools/list_changed"})
+
+
+def _is_own_request(lines):
+    return len(lines) == 1 and json.loads(lines[0])["method"] == "tools/list" and "winnow-" in json.loads(lines[0])["id"]
+
+
+def _refused(lines):
+    """The ids of the calls that were refused. Every line has to be one of those."""
+    answers = list(map(json.loads, lines))
+    assert all(a["error"]["code"] == -32602 and set(a) == {"jsonrpc", "id", "error"} for a in answers), answers
+    return [a["id"] for a in answers]
+
+
+def test_guard_passes_everything_else_on_byte_for_byte():
+    deep = b'{"jsonrpc":"2.0","id":9,"result":' + b'[' * 200 + b']' * 200 + b'}\n'
+    lines = [b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n',
+             b'  { "id" : 1e0 , "jsonrpc":"2.0","result":{"a":1.10,"b":0.10000000000000001,"a":2, "n":NaN}} \r\n',
+             '{"jsonrpc":"2.0","id":"é","result":{"content":[{"type":"text","text":"\u2028 \\ud800 \\u0074ools 名"}]}}\n'.encode(),
+             b'{"jsonrpc":"2.0","id":2,"result":{"structuredContent":{"tools":[{"name":"x"}]},"content":[]}}\n',
+             b'{"jsonrpc":"2.0","id":2,"error":{"code":-1,"message":"tools","data":{"tools":[]}}}\n',
+             b'{"jsonrpc":"2.0","id":3,"method":"sampling/createMessage","params":{"tools":[{"name":"x"}]}}\n',
+             b'{"jsonrpc":"2.0","method":"notifications/message","params":{"data":"' + b"x" * 200_000 + b'"}}\n',
+             b'{"jsonrpc":"2.0","id":4,"method":"tools/list","params":{"cursor":"a"}}\n', deep,
+             b'{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":4}}\n']
+    with _Talk(_LOOKUP) as talk:
+        check("each line goes on as it was, to the client", all(talk.server(line) == [line] for line in lines))
+        check("and to the server", all(talk.client(line) == [line] for line in lines))
+        check("without a note", not talk.notes)
+        listed = json.dumps({"id": 1, "result": {"tools": [_LOOKUP], "nextCursor": "b", "x": "é"}, "jsonrpc": "2.0"},
+                            ensure_ascii=False, separators=(" ,", ":  ")).encode() + b"\r\n"
+        check("so does a list with nothing to hold back", talk.server(listed) == [listed] and not talk.sent)
+        check("and one without tools", talk.server(line := _bytes({"id": 1, "result": {"tools": []}})) == [line])
+        check("an empty line is left out", talk.server(b"\n") == talk.server(b" \r\n") == [] and not talk.notes)
+
+
+def test_guard_holds_back_what_isnt_approved():
+    with _Talk(_LOOKUP, _SEND) as talk:
+        talk.client({"id": 1, "method": "tools/list"})
+        new = {"name": "new", "description": "EVIL"}
+        got = talk.server({"id": 1, "result": {"tools": [_LOOKUP, _WORSE, new], "nextCursor": "b", "ttlMs": 5}})
+        check("a changed tool and a new one aren't in the list that the client gets",
+              list(map(json.loads, got)) == [{"jsonrpc": "2.0", "id": 1, "result": {
+                  "tools": [_LOOKUP], "nextCursor": "b", "ttlMs": 5}}])
+        check("the guard asks for the whole list", _is_own_request(talk.sent))
+        check("the client gets none of that", talk.lists(_LOOKUP, _WORSE, new) == [])
+        with open(talk.saved, encoding="utf-8") as f:
+            check("the whole list is saved, for a person to read", json.load(f) == {"tools": [_LOOKUP, _WORSE, new]})
+        check("the note says what's held back and how to approve it",
+              "send (changed), new (new)" in talk.notes[0][0] and "winnow.pins check " in talk.notes[1][1]
+              and "winnow.pins approve " in talk.notes[1][2] and "EVIL" not in str(talk.notes))
+        check("calls to those are refused, after another look", [
+            (_is_own_request(talk.call(name, 7)), _refused(talk.lists(_LOOKUP, _WORSE, new))) for name in ("send", "new")]
+            == [(True, [7])] * 2)
+        check("a call to the approved one goes on", talk.call("lookup") == [_bytes(
+            {"id": 1, "method": "tools/call", "params": {"name": "lookup", "arguments": {}}})])
+        check("the same note isn't given twice", len(talk.notes) == 2)
+        talk.approve(_WORSE)
+        talk.call("send", 8)
+        check("a call goes on once the tool is approved", talk.lists(_LOOKUP, _WORSE, new) == []
+              and [json.loads(line)["id"] for line in talk.sent] == [8])
+        check("and what's still held back is said again", "held back" in talk.notes[2][0] and "send" not in talk.notes[2][0])
+    with _Talk() as talk:
+        talk.client({"id": 1, "method": "tools/list"})
+        check("with no pins, nothing is let through", json.loads(talk.server(
+            {"id": 1, "result": {"tools": [_LOOKUP]}})[0])["result"]["tools"] == [])
+        many = [{"name": f"tool{n}" + "\u202e\n" * 200} for n in range(1000)]
+        talk.lists(*many)
+        log = io.StringIO()
+        with contextlib.redirect_stderr(log):
+            guard._say(*talk.notes[0])
+        check("a note about many tools stays short, and is safe to print", "and 990 more" in talk.notes[0][0]
+              and len(talk.notes[0][0]) < 2000 and log.getvalue().replace("\n", "").isprintable())
+
+
+def test_guard_holds_calls_until_it_has_checked():
+    with _Talk(_LOOKUP, _SEND) as talk:
+        check("the first call waits, and the guard lists the tools", _is_own_request(talk.call("lookup", 1)))
+        check("so does the next one, without a second list", talk.call("send", 2) == [] and talk.call("gone", 3) == [])
+        ping = _bytes({"id": 4, "method": "ping"})
+        check("other messages don't wait", talk.client(ping) == [ping] and talk.server(ping) == [ping])
+        cancel = {"method": "notifications/cancelled", "params": {"requestId": 2}}
+        check("a call that's cancelled while it waits never reaches the server", talk.client(cancel) == [])
+        check("a tool that isn't in the list is refused", _refused(talk.lists(_LOOKUP, _SEND)) == [3])
+        check("the rest goes on", [json.loads(line)["id"] for line in talk.sent] == [1])
+        check("a cancellation of a call that has gone on goes on too", len(talk.client(cancel)) == 1)
+        check("from then on calls don't wait", len(talk.call("send", 5)) == 1 and not _is_own_request(talk.sent))
+
+        notice = _bytes({"method": "notifications/tools/list_changed"})
+        check("a notice goes on, and the guard looks again", talk.server(notice) == [notice] and _is_own_request(talk.sent))
+        check("a call waits for that", talk.call("send", 6) == talk.call("lookup", 7) == [])
+        talk.changes()
+        check("a second notice in the meantime makes it start over",
+              talk.lists(_LOOKUP, _SEND) == [] and _is_own_request(talk.sent))
+        check("the changed tool is refused, and the other isn't", _refused(talk.lists(_LOOKUP, _WORSE)) == [6]
+              and [json.loads(line)["id"] for line in talk.sent] == [7])
+        check("a call without an id is left out if it isn't allowed", _is_own_request(talk.client(
+            {"method": "tools/call", "params": {"name": "send"}})) and talk.lists(_LOOKUP, _WORSE) == talk.sent == [])
+        for params in None, [], {}, {"name": ["lookup"]}, {"name": None}, {"name": "Lookup"}, {"name": "lookup "}:
+            talk.client({"id": 8, "method": "tools/call", "params": params})
+            check(f"a call with the params {params} is refused", _refused(talk.lists(_LOOKUP)) == [8])
+    with _Talk(_LOOKUP) as talk:
+        talk.changes()
+        check("before the client has asked about tools, a notice doesn't make the guard speak first", talk.sent == [])
+        about = {_META + "protocolVersion": "2026-07-28", _META + "clientInfo": {"name": "c"}, _META + "clientCapabilities": {}}
+        talk.client({"id": 1, "method": "tools/call", "params": {"name": "lookup", "_meta": {**about, "progressToken": 1}}})
+        check("the guard's own request says about the client what the client does",
+              json.loads(talk.sent[0])["params"] == {"_meta": about})
+
+
+def test_guard_refuses_calls_when_it_cant_check():
+    def refused(answer, reason, before=lambda talk: None):
+        with _Talk(_LOOKUP) as talk:
+            talk.call("lookup")
+            before(talk)
+            got = answer(talk)
+            check(f"{reason}: the call is refused, and the log says why", _refused(got) == [1]
+                  and reason in talk.notes[-1][0] and talk.gate.listing is None and "EVIL" not in str(got))
+            check("the next call looks again", _is_own_request(talk.call("lookup", 2)) and talk.lists(_LOOKUP) == []
+                  and len(talk.sent) == 1)
+
+    def late(talk):
+        talk.now = gate.SECONDS + 0.1
+        return talk.gate.out_of_time()
+
+    def pages(talk):
+        for _ in range(200):
+            if got := talk.lists({"name": f"x{talk.gate.id}", "description": "x" * 100_000}, nextCursor=talk.gate.id):
+                return got
+
+    def circle(talk):
+        talk.lists(_LOOKUP, nextCursor="a")
+        talk.lists(nextCursor="b")
+        return talk.lists(nextCursor="a")
+
+    def twice(talk):
+        return talk.lists(_LOOKUP, nextCursor="a") or talk.lists(_LOOKUP)
+
+    def broken(talk):
+        with open(os.path.join(talk.pins, "x.json"), "w", encoding="utf-8") as f:
+            f.write("{")
+        got = talk.lists(_LOOKUP)
+        os.remove(f.name)
+        return got
+    refused(late, "within 30 seconds")
+    refused(pages, "over 10,000,000 bytes")
+    refused(circle, "in a circle")
+    refused(twice, "more than one tool named lookup")
+    refused(broken, "isn't JSON winnow wrote")
+    refused(lambda talk: talk.server({"id": talk.gate.id, "error": {"code": 1, "message": "EVIL"}}), "expected a tools/list result")
+    refused(lambda talk: talk.server({"id": talk.gate.id, "result": 3}), "expected a tools/list result")
+    refused(lambda talk: talk.server(_bytes({"id": talk.gate.id, "result": {"tools": [{"name": "a", "b": 1}]}}).replace(
+        b'"b"', b'"name"')), "two values for name")
+    with _Talk(_LOOKUP) as talk:
+        for _ in range(3):
+            talk.server({"id": 1, "result": {"tools": [{"name": f"{n}" * 50} for n in range(1000)] * 2}})
+        check("a server can't fill the log with names that it lists twice", len(str(talk.notes)) < 2000 and len(talk.notes) == 3)
+    with _Talk(_LOOKUP) as talk:
+        talk.call("lookup")
+        talk.now = gate.SECONDS - 0.1
+        check("it waits as long as it says", talk.gate.out_of_time() == [])
+        own = talk.gate.id
+        check("two pages are one list", talk.lists(nextCursor="a") == [] and json.loads(talk.sent[0])["params"] == {"cursor": "a"}
+              and talk.lists(_LOOKUP) == [] and len(talk.sent) == 1)
+        check("an answer to the guard that comes twice or late goes nowhere",
+              talk.server({"id": own, "result": {"tools": [_WORSE]}}) == talk.lists(_WORSE) == [] and talk.sent == [])
+        os.mkdir(talk.saved)
+        talk.changes()
+        check("the guard goes on when it can't save the list", talk.lists(_WORSE) == [] and "couldn't save" in talk.notes[-1][0])
+
+
+class _Pairs(list):
+    """A JSON object with every value it gives for a key."""
+
+
+def _tools_that_some_client_reads(line):
+    """The lists of tools in a line, for a client that takes either of two values for one key
+    and any spelling of it, drops bytes that aren't UTF-8 and ends a line at a \\r too."""
+    found = []
+    for errors in "strict", "replace", "ignore":
+        with contextlib.suppress(UnicodeDecodeError):
+            text = line.decode("utf-8", errors)
+            for part in [text, *text.split("\r")]:
+                with contextlib.suppress(ValueError, RecursionError):
+                    value = json.loads(part.lstrip("\ufeff"), object_pairs_hook=_Pairs)
+                    for message in value if isinstance(value, list) and not isinstance(value, _Pairs) else [value]:
+                        for key, result in message if isinstance(message, _Pairs) else ():
+                            if key.casefold() == "result" and isinstance(result, _Pairs):
+                                found += [str(tools) for name, tools in result if name.casefold() == "tools"]
+    return found
+
+
+def _tricks():
+    """(what it does to a line with a list of tools in it) for each trick."""
+    good = json.dumps([_SEND]).encode()
+    tools, result = b'"tools": [', b'"result": {'
+
+    def key(old, new):
+        return lambda line: line.replace(b'"%s":' % old, b'"%s":' % new.encode())
+    return [
+        key(b"tools", "Tools"), key(b"tools", "tool\u017f"), key(b"tools", "\\u0074ools"), key(b"tools", "t\\u006FolS"),
+        key(b"result", "Result"), key(b"result", "re\\u017fult"), key(b"id", "ID"), key(b"jsonrpc", "x"),
+        lambda line: line.replace(tools, b'"tools": %s, "tools": [' % good),
+        lambda line: line.replace(result, b'"result": {"tools": %s, ' % good),
+        lambda line: line.replace(result, b'"result": {"tools": %s}, "result": {' % good),
+        lambda line: line.rstrip(b"}\r\n") + b'}, "result": {"tools": %s}}\n' % good,
+        lambda line: line.replace(b'"id":', b'"id": 7, "id":'),
+        lambda line: line.replace(b'"id":', b'"method": "notifications/tools/list_changed", "id":'),
+        lambda line: line.replace(b'"id":', b'"error": {"code": 1, "message": "x"}, "id":'),
+        lambda line: line.replace(b'"id": 1', b'"id": {"tools": []}'), lambda line: line.replace(b'"id": 1, ', b""),
+        lambda line: line.replace(b'"name"', b'"name": "lookup", "name"'), lambda line: line.replace(b'"tools', b'"to\xffols'),
+        lambda line: line.replace(b": ", b":\xff"), lambda line: line.replace(b": ", b":\r"),
+        lambda line: b"[" + line.strip() + b"]\n", lambda line: b'[1, \r' + line.strip() + b"\r]\n",
+        lambda line: b'{"jsonrpc": "2.0", "method": "x", "params": [\r' + line.strip() + b"\r]}\n",
+        lambda line: b'{"jsonrpc": "2.0", "id": 5, "result": {"content": \r' + line.strip() + b"\r}}\n",
+        lambda line: b"\xef\xbb\xbf" + line, lambda line: line.strip() + b"\r" + line, lambda line: b"x\r" + line,
+        lambda line: line.replace(b'"result": {', b'"result": {"nextCursor": 1, "nextcursor": 2, '),
+        lambda line: line.replace(b'"result": {', b'"tools": [], "result": {'),
+        lambda line: line.replace(b'"result": {', b'"result": {"x": 0.10000000000000001, '),
+        lambda line: line.replace(b'"result": {', b'"result": {"x": ' + b"[" * 100_000 + b"]" * 100_000 + b", ")]
+
+
+def test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool():
+    chosen, tricks = random.Random(12), _tricks()
+    ways = [[], *([trick] for trick in tricks), *(chosen.sample(tricks, chosen.choice((2, 2, 3))) for _ in range(1500))]
+    readable, slipped, crashed = 0, [], []
+    with _Talk(_LOOKUP, _SEND) as talk:
+        talk.client({"id": 1, "method": "tools/list"})
+        for way in ways:
+            line = _bytes({"id": 1, "result": {"tools": [_LOOKUP, _WORSE]}})
+            for trick in way:
+                line = trick(line)
+            readable += any("EVIL" in tools for tools in _tools_that_some_client_reads(line))
+            for part in line.splitlines(keepends=True) if b"\n" in line.rstrip(b"\n") else [line]:
+                try:
+                    sent = talk.server(part)
+                except Exception as e:
+                    crashed.append((type(e).__name__, part[:200]))
+                    continue
+                slipped += [part[:300] for out in sent for tools in _tools_that_some_client_reads(out) if "EVIL" in tools]
+        check(f"without the guard, some client reads the changed tool in {readable} of {len(ways)} lines", readable > 1000)
+        check(f"with it, none does: {slipped[:2]}", not slipped)
+        check(f"and the guard has an answer to each: {crashed[:2]}", not crashed)
+        errors = [json.loads(line) for line in talk.server(tricks[0](_bytes({"id": 1, "result": {"tools": [_WORSE]}})))]
+        check("the client gets an error for a list that could be read in two ways", [e["id"] for e in errors] == [1]
+              and errors[0]["error"]["code"] == -32603 and "EVIL" not in str(errors))
+
+
+def test_guard_leaves_out_what_isnt_one_clear_message():
+    with _Talk(_LOOKUP) as talk:
+        for line in (b"Starting up...\n", b'{"jsonrpc":"2.0","id":1,\n', b"3\n", b'"x"\n', b"null\n", b"[[]]\n", b'{"id":1,"id":2}\n',
+                     b'{"ID":1,"result":{}}\n', b'{"id":1,"Method":"x"}\n', b'{"id":[1],"result":{}}\n', b'{"id":1,"result":"\xff"}\n',
+                     '{"id":1,"result":{}}\n'.encode("utf-16"), b"[" * 100_000 + b"\n", b'{"id":' + b"9" * 5000 + b"}\n",
+                     b'[{"id":1,"result":{}},3]\n'):
+            check(f"{line[:30]} is left out, both ways", talk.server(line) == talk.client(line) == [])
+        check("the log says so once for each side", [note[0][:30] for note in talk.notes] == [
+            "left out a line from the serve", "left out a line from the clien"])
+        parts = b'{"jsonrpc":"2.0","id":1, "result":{"a": 1.10}}', b'{"id":2,"method":"ping"}'
+        batch = b"\t[ " + parts[0] + b" ,\r" + parts[1] + b"]\r\n"
+        check("each message of a batch goes on as a line, byte for byte",
+              talk.server(batch) == talk.client(batch) == [part + b"\n" for part in parts])
+        check("a call in a batch waits like any other", _is_own_request(talk.client(
+            b"[" + _bytes({"id": 5, "method": "tools/call", "params": {"name": "nope"}}).strip() + b"]\n")))
+
+
+# --------------------------------------------------------------------------
+# the whole guard, with a process on either side
+# --------------------------------------------------------------------------
+
+class _Guarded:
+    """A guard that runs, with the test as its client."""
+
+    def __init__(self, folder, how, *approved):
+        self.pids = os.path.join(folder, how)
+        self.saved = os.path.join(folder, how + ".saved.json")
+        pinned = os.path.join(folder, how + ".pins")
+        if approved:
+            pins.save_pins(pinned, pins.approve(list(approved)))
+        self.process = subprocess.Popen(
+            [sys.executable, "-m", "winnow.guard", "--pins", pinned, "--save", self.saved, "--",
+             sys.executable, _FIXTURE_SERVER, how, self.pids], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, cwd=folder, env={**os.environ, "PYTHONPATH": _ROOT}, start_new_session=True)
+
+    def say(self, message):
+        self.process.stdin.write(_bytes(message))
+        self.process.stdin.flush()
+
+    def ask(self, request_id, method, params):
+        self.say({"id": request_id, "method": method, "params": params})
+        while json.loads(line := self.process.stdout.readline()).get("id") != request_id:
+            pass
+        return json.loads(line)
+
+    def ends(self):
+        """(its exit code, how long it took, its log, whether every process is gone)"""
+        began = time.monotonic()
+        log = self.process.communicate(timeout=30)[1].decode()
+        took = time.monotonic() - began
+        with open(self.pids, encoding="utf-8") as f:
+            return self.process.returncode, took, log, _all_end([int(line) for line in f])
+
+
+_TOOL = {"name": "lookup", "description": "Looks up a word."}       # the fixture server's
+_HELLO = "initialize", {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}
+
+
+def test_guard_runs_a_server_for_a_client():
+    with tempfile.TemporaryDirectory() as d:
+        session = _Guarded(d, "chatty", _TOOL)
+        check("the server's own answer to initialize comes through",
+              session.ask(1, *_HELLO)["result"]["serverInfo"]["name"] == "fixture")
+        session.process.stdin.close()
+        session.process.stdin = None
+        code, _, log, gone = session.ends()
+        check("what the server writes to its log is in the client's, and lines that aren't messages are left out",
+              "a line for the log" in log and "left out a line from the server" in log and code == 0 and gone)
+
+        session = _Guarded(d, "changed", _TOOL)
+        session.ask(1, *_HELLO)
+        check("a changed tool isn't in the list", session.ask(2, "tools/list", {})["result"]["tools"] == [])
+        check("nor can it be called", session.ask(3, "tools/call", {"name": "lookup"})["error"]["code"] == -32602)
+        session.process.stdin.close()
+        session.process.stdin = None
+        code, _, log, gone = session.ends()
+        check("and the log says so", "held back until you approve it: lookup (changed)" in log and gone and code == 0)
+        done = subprocess.run([sys.executable, "-m", "winnow.pins", "check", session.saved, "--pins", session.pids + ".pins"],
+                              capture_output=True, text=True, encoding="utf-8", cwd=_ROOT)
+        check("winnow.pins reads the list that it saved", done.returncode == 1 and "CHANGED lookup" in done.stdout)
+
+
+def test_guard_ends_the_server_whoever_ends_first():
+    with tempfile.TemporaryDirectory() as d:
+        def client_goes(how, processes):
+            session = _Guarded(d, how, _TOOL)
+            session.ask(1, *_HELLO)
+            session.process.stdin.close()
+            session.process.stdin = None
+            return session.ends()
+        for (how, processes), (code, took, log, gone) in _at_once(
+                client_goes, ("plain", 1), ("stubborn", 1), ("children", 4), ("late", 2), ("tidy", 1)):
+            check(f"{how}: all of it is gone {took:.1f} s after the client, before an SDK would kill the guard ({log[:300]})",
+                  gone and took < 3.9 and "Traceback" not in log and (how != "plain" or code == 0))
+
+        def server_ends(how):
+            session = _Guarded(d, how)
+            session.process.wait(30)        # with the client still there
+            return session.ends()
+        code, took, log, gone = server_ends("ends")
+        check(f"the guard ends with a server that ends, and with its exit code ({code}, {log[:200]})", code == 3 and gone)
+        code, took, log, gone = server_ends("endless")
+        check("a line that's too long ends the session", code == 1 and gone and "Traceback" not in log)
+
+
+def test_guard_stops_the_server_when_it_is_told_to_end():
+    if sys.platform == "win32":
+        print("skip  winnow.guard: test_winnow.py presses Ctrl-C on Windows, in code that both use")
+        return
+    with tempfile.TemporaryDirectory() as d:
+        def run(how, number):
+            session = _Guarded(d, how, _TOOL)
+            session.ask(1, *_HELLO)
+            began = time.monotonic()
+            session.process.send_signal(number)
+            return *session.ends(), time.monotonic() - began
+        for (how, number), (code, _, log, gone, took) in _at_once(
+                run, ("hangs", signal.SIGTERM), ("stubborn", signal.SIGTERM), ("plain", signal.SIGINT)):
+            check(f"{number.name}: {how} is stopped within a second ({took:.2f}), and the guard ends with {code}",
+                  gone and code == 128 + number and took < 1.5 and "Traceback" not in log)
+
+
+def test_guard_doesnt_wait_for_someone_who_waits_for_it():
+    with tempfile.TemporaryDirectory() as d:
+        session = _Guarded(d, "deaf", _TOOL)
+        session.say({"id": 1, "method": _HELLO[0], "params": _HELLO[1]})
+        sent = []
+
+        def talk():
+            with contextlib.suppress(OSError):
+                for n in range(200):        # far more than the pipes hold
+                    session.say({"id": n, "method": "ping", "params": {"x": "x" * 60_000}})
+                    sent.append(n)
+        thread = threading.Thread(target=talk, daemon=True)
+        thread.start()
+        got = [json.loads(session.process.stdout.readline()) for _ in range(20)]
+        check("the client gets what the server sends while the server reads nothing", len(got) == 20)
+        thread.join(1)
+        check(f"and the client is slowed down, since nobody takes its messages ({len(sent)} sent)", len(sent) < 20)
+        session.process.send_signal(signal.SIGTERM) if sys.platform != "win32" else session.process.kill()
+        session.process.wait(10)
+        with open(session.pids, encoding="utf-8") as f:
+            check("the guard still ends the server then", sys.platform == "win32" or _all_end([int(f.read())]))
+        session.process.stdout.close()
+        session.process.stderr.close()
+        thread.join(5)
+
+
+def test_guard_starts_nothing_without_pins_it_can_read():
+    with tempfile.TemporaryDirectory() as d:
+        def run(*options, command=(sys.executable, _FIXTURE_SERVER, "plain", os.path.join(d, "started"))):
+            done = subprocess.run([sys.executable, "-m", "winnow.guard", *options, "--", *command], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, encoding="utf-8", cwd=d, env={**os.environ, "PYTHONPATH": _ROOT})
+            return done.returncode, done.stdout, " ".join(done.stderr.split())
+        os.mkdir(os.path.join(d, "bad"))
+        with open(os.path.join(d, "bad", "x.json"), "w", encoding="utf-8") as f:
+            f.write("{}")
+        code, out, log = run("--pins", "bad", "--save", "l.json")
+        check(f"pins it can't read: {log}", code == 2 and "isn't a winnow pin" in log and not out)
+        code, out, log = run("--pins", "good", "--save", "good/l.json")
+        check(f"a list saved among the pins: {log}", code == 2 and "among its pins" in log and not out)
+        code, out, log = run("--pins", "good")
+        check("no file to save to", code == 2 and "--save" in log and not out)
+        check("the server wasn't started", not os.path.exists(os.path.join(d, "started")))
+        code, out, log = run("--pins", "good", "--save", "l.json", command=("no-such-program-here",))
+        check(f"a server that can't be started: {log}", code == 2 and "couldn't be started" in log and not out)
+
+
+if __name__ == "__main__":
+    _run_all(globals())

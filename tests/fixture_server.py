@@ -62,6 +62,9 @@ if how == "ends":
 if how == "floods":
     while True:
         print("x" * 100_000)
+if how == "endless":        # one line that never ends
+    while True:
+        print("x" * 100_000, end="")
 if how == "drips":          # far more lines than there's time to read
     for _ in range(4_900_000):
         print()
