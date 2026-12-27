@@ -54,14 +54,20 @@ It never lets a definition through because it couldn't check it.
   as `Tools`, has two tools with one name or a number that Python can't keep: the client
   gets an error in its place.
 - **A line that isn't a JSON-RPC message**, is cut off, isn't UTF-8, or gives `id`, `method`
-  or `result` twice: it's left out, since the client could read it differently.
+  or `result` twice: it's left out, since the client could read it differently. So is one that
+  Python can't read, with a number of over 4,300 digits or many thousands of brackets inside each
+  other. If it was an answer, the client goes on waiting for that.
 - **A list that never comes**: after 30 seconds the calls that wait for it are refused. So
   they are if the list comes to over 10 MB or its pages go round in a circle.
 - **Pins it can't read**: it doesn't start. If they break later, all tools are held back.
 - **A line over 10 MB**: the guard stops the server and ends.
 - **The client goes away, or the guard is told to end**: it closes the server's input, tells
-  the server to end after 1.5 seconds and kills it after 1.5 more, along with every process
+  the server to end after 1.5 seconds and kills it after 1.5 more, along with the processes
   it started. The official SDKs give a server 2 seconds for each, so the guard is done in time.
+  If a client goes while a call waits for the list of tools, the guard waits for that first, for
+  up to 30 seconds. A signal to end cuts that short, and the SDKs send one.
+- **A program that the server cut loose on purpose**, as a daemon is, can't be told from any
+  other on the computer. It keeps running.
 
 A refused call gets an error in the guard's words. Text from the server isn't in it.
 
@@ -96,6 +102,12 @@ went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
   that tool still go through.
 - **Other text from the server**: its instructions, prompts, resources, and a request that has
   the client's model use tools.
+- **A server that is itself malware.** It runs on your computer as you do, so it could change the
+  pins, and it wouldn't need to. The guard is for what a server says: a tool whose text comes from
+  a service somewhere else, or that has new words after an upgrade.
+- **A faked note.** The server writes to the same log, so it can print a command that looks like
+  the guard's and approves a file of its own. The guard's own commands have your `--save` and
+  `--pins` paths in them. Run `check` on a file before you approve it.
 - **Someone who can write to the pins folder**, which goes for an agent that has a shell. Keep
   the folder where your agent can't write.
 - **A server that isn't started by its client.** The guard is for servers on this computer that
