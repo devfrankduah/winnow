@@ -35,7 +35,8 @@ Other programs kept most of the ten cores busy. This was the last of four runs, 
 slowest of them took up to 80% longer.
 
 I tried 50 kinds of input at 1 MB and the worst at 10 MB. The first page in the table is
-now among the slowest, and took 13.5 to 18.2 seconds in those runs. It's ordinary Markdown
+now among the slowest, and took 13.5 to 18.2 seconds in those runs. (The README was 48 KB
+then. It's shorter now, so the script times another page.) It's ordinary Markdown
 sent as HTML, with thousands of marks to take out and the words of most patterns in it. A
 call is stopped after 30 seconds, so on a computer half as fast as this one, a page like
 that could be stopped before it finished.

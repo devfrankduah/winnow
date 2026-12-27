@@ -619,7 +619,7 @@ python experiments/learned_baseline.py run ../winnow-eval-data
   misses most of them.
 - Don't treat "no signals found" as approval. Read a tool's whole definition
   before you approve it, parameters included.
-- Pin what you approve with [`winnow.pins`](../README.md#pin-tool-definitions-and-check-them-for-changes),
+- Pin what you approve with [`winnow.pins`](pins.md),
   and save and check the listing again from time to time. That finds any difference
   between the listing you saved and what you approved, whatever its wording. It won't find
   a tool that was bad when you approved it.

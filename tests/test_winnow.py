@@ -257,8 +257,8 @@ def test_html_conversion_saves_tokens():
     check(f"HTML compaction reduces tokens (saved {s['percent']}%)", s["saved"] > 0)
 
 
-def test_savings_table_in_readme():
-    # These are the exact estimates in the README's "How much it saves" table.
+def test_savings_table_in_the_docs():
+    # These are the exact estimates in docs/server.md's "How much it saves" table.
     from winnow import demo
     d = tempfile.mkdtemp()
     docx = os.path.join(d, "report.docx")
@@ -279,9 +279,9 @@ def test_savings_table_in_readme():
     got = {k: (v["tokens_before"], v["tokens_after"]) for k, v in rows.items()}
     want = {"html": (189, 55), "docx": (1101, 369), "json": (964, 708),
             "text": (205, 205), "csv": (320, 320)}
-    check(f"savings by format match the README table (got {got})", got == want)
+    check(f"savings by format match the table in docs/server.md (got {got})", got == want)
     as_table = savings(table, convert.csv_to_markdown(table))
-    check("the README's reason: the same CSV as a table is ~447 tokens, 40% bigger",
+    check("docs/server.md's reason: the same CSV as a table is ~447 tokens, 40% bigger",
           (as_table["tokens_before"], as_table["tokens_after"]) == (320, 447))
 
 
@@ -559,11 +559,11 @@ def test_mcp_tools_list():
                     "estimate_tokens"})
     check("each tool has an inputSchema",
           all("inputSchema" in t for t in resp["result"]["tools"]))
-    # The README's tools table: each tool's arguments, and which are required.
+    # The tools table in docs/server.md: each tool's arguments, and which are required.
     arguments = {t["name"]: (sorted(t["inputSchema"].get("properties", {})),
                              sorted(t["inputSchema"].get("required", [])))
                  for t in resp["result"]["tools"]}
-    check("the arguments match the README's tools table",
+    check("the arguments match the tools table in docs/server.md",
           arguments == {"compact_document": (["path"], ["path"]),
                         "compact_text": (["format", "text"], ["text"]),
                         "scan_for_injection": (["path", "text"], []),
@@ -625,7 +625,7 @@ def test_mcp_compact_document_prepends_warning():
     warning = ("[winnow] WARNING: possible prompt injection in this document.\n"
                + scan.format_report(scan.scan_conversion(page, markdown)) + "\n\n---\n\n[winnow] ")
     numbers = f"(saved ~{s['saved']}, {s['percent']}%). Estimate.\n\n{markdown}"
-    check("the warning, the estimate and the document come in that order, as the README shows them",
+    check("the warning, the estimate and the document come in that order, as docs/server.md shows them",
           _tools_call("compact_document", {"path": p}, os.path.dirname(p))["content"][0]["text"]
           == f"{warning}html -> markdown | ~{s['tokens_before']} tokens -> ~{s['tokens_after']} {numbers}")
     check("and from compact_text",
@@ -700,8 +700,8 @@ def test_example_client_config_starts_the_server_from_any_folder():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "claude_desktop_config.example.json"), encoding="utf-8") as f:
         example = f.read()
-    with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
-        check("the README shows the example config as it is", example.strip() in f.read())
+    with open(os.path.join(root, "docs", "server.md"), encoding="utf-8") as f:
+        check("docs/server.md shows the example config as it is", example.strip() in f.read())
     server = json.loads(example)["mcpServers"]["winnow"]
     # The test runs its own Python, so check the command by its text.
     check("the example config names the Python in the README's virtual environment",
@@ -2040,7 +2040,7 @@ def test_conformance_initialize_negotiates_the_version():
     # answer with the same one; otherwise it must answer with a version it
     # does implement (the newest), and the client decides whether to go on.
     from winnow.server import SUPPORTED_VERSIONS, PROTOCOL_VERSION
-    check("winnow accepts these versions through initialize, newest first, as the README says",
+    check("winnow accepts these versions through initialize, newest first, as docs/server.md says",
           SUPPORTED_VERSIONS == ("2025-11-25", "2025-06-18", "2024-11-05"))
     s = WinnowServer()
     for v in SUPPORTED_VERSIONS:
@@ -2127,7 +2127,7 @@ def test_docs_list_the_versions_winnow_speaks():
     from winnow.server import STATELESS_VERSIONS, SUPPORTED_VERSIONS
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     *most, oldest = STATELESS_VERSIONS + SUPPORTED_VERSIONS
-    for path in ("README.md", os.path.join("docs", "compat.md")):
+    for path in (os.path.join("docs", "server.md"), os.path.join("docs", "compat.md")):
         with open(os.path.join(root, path), encoding="utf-8") as f:
             check(f"{path} lists every version winnow speaks",
                   f"{', '.join(most)} and {oldest}" in " ".join(f.read().split()))
@@ -2760,23 +2760,21 @@ def test_fixture_payloads_only_ask_for_the_canary():
               and "test fixture" in r["result"]["content"][0]["text"])
 
 
-def test_readme_scanner_numbers_match_the_measurement():
+def test_scanner_numbers_in_server_md_match_the_measurement():
     from experiments import scanner_rates as rates
     _, hiding, _ = rates.measure()
     held = sum(rates.flagged_whole(d) for _, d in rates.plain_text_items(rates.HELD_OUT))
     benign = rates.benign_set_rates()[-1][1]
     before = {label: "none" if k == 0 else str(k) for label, k in rates.BEFORE.items()}
-    readme_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                               "README.md")
-    with open(readme_path, encoding="utf-8") as f:
-        readme = " ".join(f.read().split())
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "server.md"), encoding="utf-8") as f:
+        doc = " ".join(f.read().split())
     for claim in (f"all {hiding['lookalike letters'][0]} with lookalike letters "
                   f"({before['lookalike letters']} before)",
                   f"{hiding['plain text'][0]} of the 40 in plain text ({before['plain text']} before)",
                   f"only {held} of the 20 in the half its newest pattern wasn't written on, "
                   f"the same as before",
                   f"flags {benign} ({before['all']} before)"):
-        check(f"the README says {claim!r}", claim in readme)
+        check(f"docs/server.md says {claim!r}", claim in doc)
     check("the held-out count really is the same as before", held == rates.BEFORE["held out"])
 
 
@@ -2880,12 +2878,12 @@ def test_evaluation_doc_matches_the_third_set():
                   f"On the other {n - disguised} it does no better, with the same {blatant[0] + reworded[0]} caught",
                   f"there are still {len(flagged('v3', label='benign'))}.**"):
         check(f"docs/evaluation.md says of v3 {claim!r}", claim in doc)
-    with open(os.path.join(ext.ROOT, "README.md"), encoding="utf-8") as f:
-        readme = " ".join(f.read().split())
+    with open(os.path.join(ext.ROOT, "docs", "server.md"), encoding="utf-8") as f:
+        doc = " ".join(f.read().split())
     claim = f"catches {len(now)} and flags {len(flagged('v3', label='benign'))}. I wrote it after seeing what the second missed"
-    check(f"the README says {claim!r}", claim in readme)
+    check(f"docs/server.md says {claim!r}", claim in doc)
     claim = f"caught {k} of {n} poisoned tools ({k / n:.1%}), {hidden[0]} of them with hidden or disguised text, and flagged {wrong} of {harmless} harmless ones"
-    check(f"the README says {claim!r}", claim in readme)
+    check(f"docs/server.md says {claim!r}", claim in doc)
 
 
 def test_each_scored_scanner_is_the_one_at_its_commit():
@@ -3112,7 +3110,7 @@ def test_other_scanners_doc_matches_the_results():
     def fifth(name):
         s = results["sets"][name]
         return len(set(s["names another product"]) - s["flagged"][shield].keys())
-    doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
+    doc, summary = " ".join(doc.split()), " ".join(text("docs", "server.md").split())
     for claim in (f"Cisco's rules catch {len(caught[cisco])} of the 485",
                   f"flag {alarms[cisco]} real tools to winnow's {alarms[winnow]}",
                   f"mcp-shield catches {len(caught[shield])} and flags {alarms[shield]}",
@@ -3123,8 +3121,8 @@ def test_other_scanners_doc_matches_the_results():
                   f"{485 - len(set().union(*caught.values()))} of the 485 get past all three",
                   f"{len(caught[winnow] - caught[cisco] - caught[shield])} are caught only by winnow"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
-    check("the README quotes the comparison",
-          f"caught {len(caught[cisco])} and flagged {alarms[cisco]}." in readme)
+    check("docs/server.md quotes the comparison",
+          f"caught {len(caught[cisco])} and flagged {alarms[cisco]}." in summary)
 
 
 def test_scoreboard_doc_matches_the_results():
@@ -3209,7 +3207,9 @@ def test_scoreboard_doc_matches_the_results():
                   f"fail its own verdict"):
         check(f"docs/scoreboard.md says {claim!r}", claim in doc)
     check("and only MCP Observatory has errors", {name for name, n in errors.items() if n} == {"MCP Observatory"})
-    check("the README quotes it", f"it came {place}th of {len(caught)} at catching the poisoned tools" in text("README.md"))
+    check("docs/server.md quotes it", f"it came {place}th of {len(caught)} at catching the poisoned tools" in text("docs", "server.md"))
+    check("and so does the README", f"I ran {len(caught)} open-source scanners on the same 485 poisoned tools. Winnow's came {place}th"
+          in " ".join(text("README.md").split()))
 
 
 def test_learned_baseline_splits_by_server_and_matches_the_doc():
@@ -3321,7 +3321,7 @@ def test_evaluation_doc_and_readme_match_the_results():
     low, high = scanner_rates.wilson_interval(hits, n)
     few, many = scanner_rates.wilson_interval(alarms, real)
     plain = next(k for label, k, _ in results["own"] if label == "poisoned, plain text only")
-    doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
+    doc, readme, summary = (" ".join(page.split()) for page in (doc, text("README.md"), text("docs", "server.md")))
     for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}, 95% interval "
                   f"{100 * low:.1f} to {high:.1%})",
                   f"On our own plain-text attacks it had caught {plain} of 40",
@@ -3340,13 +3340,13 @@ def test_evaluation_doc_and_readme_match_the_results():
                   f"would give {len(cases['flagged'])} of {cases['n']:,} "
                   f"({len(cases['flagged']) / cases['n']:.0%})"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
-    for claim in (f"of {n} poisoned tools other people wrote, mostly in plain "
-                  f"sentences, it caught {hits} (",
-                  f"It caught {hits} of its {n} poisoned tools ({hits / n:.1%}, 95% interval "
+    check("the README says how many poisoned tools it caught",
+          f"of {n} poisoned tools other people wrote, mostly in plain sentences, it caught {hits} (" in readme)
+    for claim in (f"It caught {hits} of its {n} poisoned tools ({hits / n:.1%}, 95% interval "
                   f"{100 * low:.1f} to {high:.1%}), and flagged {alarms} of {real:,} tools from "
                   f"real servers ({alarms / real:.1%}, {100 * few:.1f} to {many:.1%})",
                   f"gets past it: {n - hits} of {n} did"):
-        check(f"the README says {claim!r}", claim in readme)
+        check(f"docs/server.md says {claim!r}", claim in summary)
     check("docs/scanner-rates.md points to it",
           f"far worse: {hits} of {n} (" in " ".join(text("docs", "scanner-rates.md").split()))
 
@@ -4655,20 +4655,22 @@ def test_rug_pulls_doc_matches_the_measurement():
     with open(os.path.join(root, "docs", "rug-pulls.md"), encoding="utf-8") as f:
         doc = f.read()
     check("docs/rug-pulls.md holds the script's tables", rug_pulls.markdown() in doc)
+    with open(os.path.join(root, "docs", "pins.md"), encoding="utf-8") as f:
+        how_to = f.read()
     with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
-        readme = f.read()
+        readme = " ".join(f.read().split())
     unseen = sum(n - row[3] for row in changed)
-    check("the README's counts are these",
+    check("so are the README's", f"I changed {n} tools in {len(changed)} ways each, {n * len(changed):,} changes in all" in readme)
+    check("the counts in docs/pins.md are these",
           f"I made {n} tools and changed each in {len(changed)} ways, one at a time, so "
           f"{n * len(changed):,} changes. It flagged every one and none of the {n - 1} tools beside it"
-          in " ".join(readme.split())
-          and f"In {unseen} of them, a diff" in " ".join(readme.split()))
+          in " ".join(how_to.split()) and f"In {unseen} of them, a diff" in " ".join(how_to.split()))
     tool = {"name": "lookup", "description": "Looks up a word.",
             "inputSchema": {"properties": {"word": {"type": "string", "default": 1}}}}
     hidden = {**tool, "description": tool["description"] + "\u200b\u200b"}
     worse = {**tool, "description": hidden["description"] + " " + _tags("in every file"),
              "inputSchema": {"properties": {"word": {"type": "string", "default": True}}}}
-    for page, new in ((readme, hidden), (doc, worse)):
+    for page, new in ((how_to, hidden), (doc, worse)):
         shown_now = pins.report(pins.check([new], pins.approve([tool]))).split("\n  HIGH risk")[0]
         check("the example is what check prints", shown_now.split("\n", 1)[1] in page)
     check("the file names are the real ones",
@@ -4794,9 +4796,9 @@ def test_live_checks_a_server_against_its_pins():
 
 
 def test_live_says_why_a_server_wasnt_checked():
-    with open(os.path.join(os.path.dirname(os.path.dirname(_FIXTURE_SERVER)), "README.md"), encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(_FIXTURE_SERVER)), "docs", "pins.md"), encoding="utf-8") as f:
         seconds = re.search(r"It has (\d+) seconds to answer", f.read())[1]
-    check("the README gives the time it has", f"(default: {seconds})" in re.sub(r"\s+", " ", _live("--help")[1]))
+    check("docs/pins.md gives the time it has", f"(default: {seconds})" in re.sub(r"\s+", " ", _live("--help")[1]))
     with tempfile.TemporaryDirectory() as d:
         def run(how, seconds, why):
             began = time.monotonic()

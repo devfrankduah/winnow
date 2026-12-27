@@ -59,7 +59,7 @@ order.
       Then go back to the repository's folder, on an up-to-date `main`, because it reads
       `server.json` from there. Run `mcp-publisher login github`, which gives you a code to
       enter on GitHub, and `mcp-publisher publish`.
-- [ ] After the first release, say in the README how to install it. Its first lines say
+- [ ] After the first release, say in the README how to install it. "Use it" says
       that there's no release yet, and so does the top of this page.
 
 ## Good to know
