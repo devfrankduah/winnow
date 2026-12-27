@@ -109,11 +109,13 @@ def described(server: Server) -> list[str]:
     lines = ["  " + _joined(argv)]
     folder = _masked(server.cwd or "", server.env)
     if server.cwd is not None:
-        lines.append(f"  in the folder {folder}")
+        lines.append(f"  in the folder {pins._quoted(folder)}")
     if [*argv, folder] != [*server.argv, server.cwd or ""]:
         lines.append("  What isn't shown could be what runs. Look at it before you say yes.")
     if server.env:
-        lines.append(f"  with these variables set, values not shown: {', '.join(server.env)}")
+        lines.append(f"  with these variables set, values not shown: {', '.join(map(pins._quoted, server.env))}")
+    if any(map(shown.can_change_places, lines)):
+        lines.append(f"  It has {shown.CHANGES_PLACES}.")
     return [part for line in lines for part in shown.wrapped(shown.visible(line))]
 
 

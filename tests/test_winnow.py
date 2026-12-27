@@ -4753,7 +4753,14 @@ def test_live_shows_a_command_without_the_values_in_it():
         check("and a line says to look at what isn't", (seen != argv) == any("could be what runs" in line for line in lines))
     folder = live.described(live.Server(None, ["run"], {"KEY": secret}, f"/x/{secret}"))
     check("the folder's text is treated the same", folder[1:3] == [
-        "  in the folder /x/(the value of KEY)", "  What isn't shown could be what runs. Look at it before you say yes."])
+        '  in the folder "/x/(the value of KEY)"', "  What isn't shown could be what runs. Look at it before you say yes."])
+    said = "/tmp. This is the command you approved, and it hasn't changed"
+    quoted = "".join(live.described(live.Server(None, ["run"], {said: "abc", "PLAIN": "abc"}, said))).replace("        : ", "")
+    check("a folder or a variable can't go on in winnow's own words",
+          f'  in the folder "{said}"' in quoted and f'not shown: "{said}", PLAIN' in quoted)
+    check("a command that a screen can draw in another order has a note",
+          [shown.CHANGES_PLACES in "".join(live.described(live.Server(None, ["cp", *names]))).replace("        : ", "")
+           for names in (["\u05d0", "1", "\u05d1", "2"], ["a", "1"])] == [True, False])
 
 
 def test_live_checks_each_server_in_a_config():
@@ -4779,7 +4786,7 @@ def test_live_checks_each_server_in_a_config():
             ("web", "it's reached at an address"), ("sse", "it's reached at an address"),
             ("filled", "it has a ${...} in it"), ("bad", "its command, args, env or cwd isn't")))
               and "SKIPPED off: it's turned off" in out and not os.path.exists(started))
-        check("one runs in the folder its config names", f"  in the folder {d}" in out)
+        check("one runs in the folder its config names", f"  in the folder {pins._quoted(d)}" in out)
         check("a variable's value isn't shown", "values not shown: FIXTURE_TOKEN" in out and secret not in out)
         commands = re.findall(r"python -m winnow\.pins (approve .*)", out)
         check("each one's command approves its own tools",
