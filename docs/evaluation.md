@@ -49,7 +49,8 @@ and winnow's own two sets, the 200 poisoned definitions and the benign ones. The
 results have been seen, so a rule written now could only be tested on other data.
 `experiments/frozen_data.json` holds the sha256 of all 257 fetched files and of
 our own sets, and the scripts refuse to read anything else. The third set isn't in it:
-git checks those files against their commit.
+git checks those files against their commit. v3 breaks this rule for the third set, as
+[Method](#method) says.
 
 | Set | What it is | Items | License | Commit |
 | --- | ---------- | ----: | ------- | ------ |
@@ -78,7 +79,7 @@ git checks those files against their commit.
 ## Method
 
 1. The scanner was frozen first. `VERSIONS` in `experiments/external_eval.py`
-   holds a commit that has it and the sha256 of the three files that decide a
+   holds a commit that has it and the sha256 of the files that decide a
    verdict, and the script won't score any other scanner.
 2. The script and this section were committed before the first score, in the
    commit before the one that added the results. Until then only the structure
@@ -113,6 +114,14 @@ git checks those files against their commit.
    the same 22 phrases and has none for the attacks v1 missed. It was reviewed, frozen in
    a commit of its own and then scored once. I knew v1's results when I wrote it, so v2's
    score is a weaker test than v1's.
+8. v3 closes three gaps that these pages listed, and changes nothing else in the scanner. It counts
+   every character that Unicode says draws nothing, apart from a few that ordinary text needs,
+   where v2 knew five. It counts terminal escape codes. And it no longer takes the joiner inside
+   an emoji for hidden text. I found the first two in what v2 missed in the third set, so
+   **v3's score on that set is no test**: it only shows whether the fixes work. If they do, v3
+   catches 8 more of those attacks and has one false alarm fewer. Its rules come from Unicode's
+   data and from how a terminal reads a command, not from the attacks. This was written, and v3
+   frozen, before it was scored.
 
 To repeat it with v1, from a clone of the repo:
 

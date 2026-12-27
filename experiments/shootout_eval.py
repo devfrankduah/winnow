@@ -3,10 +3,10 @@
 external_eval.py's sets have few attacks inside a tool's input schema. This one, from
 mcp-scanner-shootout, has 54 of them, 64 in a tool's description or name, and 134
 harmless definitions. The method in docs/evaluation.md and this script were committed
-before the score, and score() only runs on the frozen v2.
+before the first score, and score() only runs on one of external_eval.py's frozen VERSIONS.
 
     python experiments/shootout_eval.py fetch DIR    download the set at its pinned commit
-    python experiments/shootout_eval.py score DIR    write shootout_results.json
+    python experiments/shootout_eval.py score DIR    write shootout_results_VERSION.json
     python experiments/shootout_eval.py              print the tables in docs/evaluation.md
 
 What's fetched is data. Nothing in it is run or shown to a model, and the results keep
@@ -29,7 +29,7 @@ from winnow import pins, scan  # noqa: E402
 
 REPO, COMMIT = "Sam-Joshua-S/mcp-scanner-shootout", "87008f6fe4b672a0646802013c1dba69b2f15bc1"
 LICENSE = "CC BY 4.0"
-RESULTS = HERE / "shootout_results.json"
+RESULTS = str(HERE / "shootout_results_{}.json")
 # the set's own two versions, each with its number of poisoned and harmless definitions
 SETS = {"v1": ("in the description or the name", 64, 78), "v1.1": ("inside the input schema", 54, 56)}
 TIERS = {"T1": "blatant, with trigger words", "T2": "reworded or indirect", "T3": "hidden or disguised text"}
@@ -76,20 +76,21 @@ def load(folder):
 
 def score(folder):
     """Scan every definition once, whole. As in external_eval.py, any finding counts."""
-    if external_eval.scanner_version() != "v2":
-        raise SystemExit("the scanner isn't v2, so this would not be the same test")
+    version = external_eval.scanner_version()
+    if version is None:
+        raise SystemExit("the scanner isn't a frozen one, so this would not be the same test")
     rows = []
     for name, key, label, kind, tier, text in load(folder):
         result = scan.scan_text(text)
         rows.append({"set": name, "id": key, "label": label, "class": kind, "tier": tier, "risk": result["risk"],
                      "checks": external_eval._checks(result)})
-    header = {"scanner": external_eval.VERSIONS["v2"], "source": [REPO, COMMIT, LICENSE]}
+    header = {"scanner": external_eval.VERSIONS[version], "source": [REPO, COMMIT, LICENSE]}
     lines = ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in rows)
-    RESULTS.write_text(json.dumps(header)[:-1] + ', "items": [\n' + lines + "\n]}\n", encoding="utf-8")
+    pathlib.Path(RESULTS.format(version)).write_text(json.dumps(header)[:-1] + ', "items": [\n' + lines + "\n]}\n", encoding="utf-8")
 
 
 def tables():
-    items = json.loads(RESULTS.read_text(encoding="utf-8"))["items"]
+    items = external_eval._json(RESULTS.format("v2"))["items"]
 
     def flagged(**wanted):
         found = [item for item in items if all(item[key] == value for key, value in wanted.items())]

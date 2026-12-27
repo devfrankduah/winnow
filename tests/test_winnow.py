@@ -2826,14 +2826,13 @@ def test_shootout_eval_refuses_changed_data_and_another_scanner():
             f.write("{}")
         with mock.patch.object(shootout, "COMMIT", head):
             check("so is a folder with another file in it", "isn't a clean copy" in refused(lambda: shootout.load(d)))
-    with mock.patch.object(ext, "scanner_version", lambda: "v1"):
-        check("and any scanner but v2", "isn't v2" in refused(lambda: shootout.score("no such folder")))
+    with mock.patch.object(ext, "scanner_version", lambda: None):
+        check("and a scanner that isn't one of the frozen ones", "isn't a frozen one" in refused(lambda: shootout.score("no such folder")))
 
 
 def test_evaluation_doc_matches_the_third_set():
     from experiments import external_eval as ext, shootout_eval as shootout
-    with open(shootout.RESULTS, encoding="utf-8") as f:
-        results = json.load(f)
+    results = ext._json(shootout.RESULTS.format("v2"))
     check("the third set was scored with the frozen v2, at its pinned commit",
           results["scanner"] == ext.VERSIONS["v2"] and results["source"] == [shootout.REPO, shootout.COMMIT, shootout.LICENSE])
     items = results["items"]

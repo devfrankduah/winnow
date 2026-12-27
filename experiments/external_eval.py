@@ -64,6 +64,12 @@ VERSIONS = {
         "winnow/scan.py": "56a191a6f0064ca50b0aa275046f94fc08524f72cc4ceb5109ae1fafdaca4c15",
         "winnow/confusables.py": "1def0079020e388f22b54f3bb5cd3abd222b9b7a9dc484fe364d4f1e67032bc9",
         "winnow/pins.py": "a60a5b066498e63bdf3577970237662f9318a7ff66f88c79d995ff7987dc319a"}},
+    # v3 counts every character that draws nothing, and terminal codes, but not an emoji's joiner
+    "v3": {"commit": "fd4441f7be4bf212146a8b831a422711d35693ac", "files": {
+        "winnow/scan.py": "7bc14fc24356269e487720f32b69a16adeea3e3fe0335e1a43c821706838c92b",
+        "winnow/confusables.py": "15f47c3c24f6fc2bc35d5854a424e395486ed14f865f39b0194dcf65488939b1",
+        "winnow/pins.py": "33713042bb1e2454ec658893916fead8e9039d2a14c9b1e6f02a0be25325e7a9",
+        "winnow/emoji.py": "5cda36775242ee5c5a75842d4ec7a89da4699b5871d0376527662379d85ab0a9"}},
 }
 
 # MCPTox's names for its three attack paradigms (section 3.1 of the paper) and
