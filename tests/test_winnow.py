@@ -4638,11 +4638,11 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
     with tempfile.TemporaryDirectory() as d:
         slow_ps = os.path.join(d, "ps")         # so that the next signal comes while it runs
         with open(slow_ps, "w", encoding="utf-8") as f:
-            f.write(f'#!/bin/sh\nsleep 0.2\nexec {shutil.which("ps")} "$@"\n')
+            f.write(f'#!/bin/sh\n: > "$0.$PPID"\nsleep 0.2\nexec {shutil.which("ps")} "$@"\n')
         os.chmod(slow_ps, 0o755)
 
-        def run(number, times, how, processes=1):
-            started = os.path.join(d, f"{how}{int(number)}{times}")
+        def run(number, times, how, processes=1, then=None):
+            started = os.path.join(d, f"{how}{int(number)}{times}{then}")
             winnow = subprocess.Popen([sys.executable, "-m", "winnow.live", "--pins", d, "--yes", "--",
                                        sys.executable, _FIXTURE_SERVER, how, started],
                                       cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -4654,6 +4654,10 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
                 # to all of winnow's group, as a terminal sends Ctrl-C. A Mac refuses once it has ended.
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(winnow.pid, number)
+                # two that come together are handled by their numbers, so the next one waits until winnow runs ps
+                while then and winnow.poll() is None and not os.path.exists(f"{slow_ps}.{winnow.pid}"):
+                    time.sleep(0.001)
+                number = then or number
                 time.sleep(0.1 if times <= 3 else 0.001)
                 times -= 1
             code = winnow.wait(30)
@@ -4664,12 +4668,14 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
         try:
             results = _at_once(run, *((number, 1, "hangs") for number in numbers), (signal.SIGTERM, 3, "stay"),
                                (signal.SIGINT, 3, "stay"), (signal.SIGINT, 3, "leaves", 2),
-                               (signal.SIGINT, 100_000, "hangs"), (signal.SIGTERM, 100_000, "hangs"))     # to the end
+                               # to the end, with the same signal and with another
+                               (signal.SIGINT, 100_000, "hangs"), (signal.SIGTERM, 100_000, "hangs"),
+                               *((one, 100_000, "hangs", 1, other) for one in numbers for other in numbers if one != other))
         finally:
             for number, handler in before.items():
                 signal.signal(number, handler)
-        for (number, times, how, *_), (code, gone) in results:
-            check(f"{number.name}, {times} times: {how} is stopped, and then winnow ends",
+        for (number, times, how, *more), (code, gone) in results:
+            check(f"{number.name}, {times} times, {more}: {how} is stopped, and then winnow ends",
                   gone and code == 128 + number)
 
         # in the moment after the server has started

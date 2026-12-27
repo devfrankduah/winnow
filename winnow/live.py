@@ -222,11 +222,13 @@ class _Ending:
 
     @staticmethod
     def _exit(number):
-        signal.signal(number, signal.SIG_IGN)   # while Python ends, one more would change the exit code
+        for each in _ENDINGS:
+            signal.signal(each, signal.SIG_IGN)     # while Python ends, one more would change the exit code
         sys.exit(128 + number)
 
 
 _ending = _Ending()
+_ENDINGS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
 
 
 class _Conversation:
@@ -519,9 +521,8 @@ def main(argv=None) -> int:
     if missing:
         parser.error("not set: " + ", ".join(missing))
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    for ending in ("SIGINT", "SIGTERM", "SIGHUP"):
-        number = getattr(signal, ending, None)
-        if number is not None and signal.getsignal(number) != signal.SIG_IGN:   # as nohup sets it
+    for number in _ENDINGS:
+        if signal.getsignal(number) != signal.SIG_IGN:      # as nohup sets it
             signal.signal(number, _ending)
     if opts.command:
         servers = [Server(None, opts.command, {name: os.environ[name] for name in opts.env})]
