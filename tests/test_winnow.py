@@ -3313,15 +3313,19 @@ def test_definition_changes_doc_matches_the_data():
     claims += [f"**On the {len(both)} upgrades that both read, they agree on {sum(one == two for _, one, two, _ in both)}**",
                f"That's {sum(one == two for _, one, two, _ in both) / len(both):.0%}, and Cohen's kappa is "
                f"{study.kappa([(one[0], two[0]) for _, one, two, _ in both]):.2f}.",
+               f"would agree on about {sum(a[0] == b[0] for _, a, *_ in both for _, _, b, _ in both) / len(both):.0f} of the {len(both)}.",
                f"**On the {len(alone)} new ones, the second reader says that {said['yes']} ask again, {said['no']} don't and "
                f"{said['unclear']} are unclear.** The program gives the same answer for "
-               f"{sum(one[0] == two[0] for _, one, two, _ in alone)}, and the same numbers of tools too for "
+               f"{sum(one[0] == two[0] for _, one, two, _ in alone)} (kappa "
+               f"{study.kappa([(one[0], two[0]) for _, one, two, _ in alone]):.2f}), and the same numbers of tools too for "
                f"{sum(one == two for _, one, two, _ in alone)}.",
                f"new draw passed over {audit['second_reader'][1]['passed_over']} upgrades",
                f"Without it the first row is {untagged['k']} of {untagged['n']} ({untagged['share']:.0%}, {interval(untagged)})"]
     check("the second reader read what the first did, and 60 others",
           {name for name, *_ in both} == {(row["repo"], row["from"], row["to"]) for each in audit["readings"] for row in each["read"]}
           and len({name for name, *_ in both + alone}) == 120)
+    unclear = [{name for name, *answers in both if answers[reader][0] == "unclear"} for reader in (0, 1)]
+    check("each reader called one upgrade unclear, and not the same one", len(unclear[0]) == len(unclear[1]) == 1 and unclear[0] != unclear[1])
     check("kappa is 1 for the same answers, and 0 when they agree as often as chance would",
           study.kappa([("a", "a"), ("b", "b")]) == 1 and study.kappa([("a", "a"), ("a", "b"), ("b", "a"), ("b", "b")]) == 0)
     for claim in claims:

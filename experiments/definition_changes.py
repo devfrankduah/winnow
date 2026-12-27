@@ -384,6 +384,8 @@ def tables():
     def words(answer):
         counts = [f"{n} {part}" for n, part in zip(answer[1:], ("new", "changed", "removed")) if n and n != "?"]
         return ", ".join([answer[0], *counts])
+    said = [("First reader, the 60 that both read", both, 1), ("Second reader, the same 60", both, 2),
+            ("The program, the 60 new ones", alone, 1), ("Second reader, the same 60", alone, 2)]
     return {
         "main": "\n".join([head.format("What winnow would do"), row("ask again, at least", asks_again),
                             row("ask again, at most", may_ask_again)]),
@@ -396,7 +398,10 @@ def tables():
             f"| {s['repo']} | {s['releases'][0]['tag']} to {s['releases'][-1]['tag']} | {sum(map(asks_again, s['upgrades']))} of "
             f"{len(s['upgrades'])} | {asks_in_a_month(s):.1f} | {s['releases'][0]['tools']}, {s['releases'][-1]['tools']} |"
             for s in each)]),
-        "readers": differ(both, "First reader"), "program": differ(alone, "The program")}
+        "readers": differ(both, "First reader"), "program": differ(alone, "The program"),
+        "answers": "\n".join(["| Who, and which upgrades | Ask again | Don't | Unclear |", "| --- " * 4 + "|", *(
+            f"| {who} | " + " | ".join(str(sum(pair[place][0] == answer for pair in pairs)) for answer in ("yes", "no", "unclear")) + " |"
+            for who, pairs, place in said)])}
 
 
 # small helpers

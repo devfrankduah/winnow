@@ -224,7 +224,19 @@ language models, from two companies. The second wasn't shown the first one's ans
 was told not to look for them, but they were public by then and nothing stopped it.
 
 **On the 60 upgrades that both read, they agree on 58**, with the same numbers of new,
-changed and removed tools. That's 97%, and Cohen's kappa is 0.93. These are the other two:
+changed and removed tools. That's 97%, and Cohen's kappa is 0.93. If nearly all the answers
+were the same, 58 of 60 would say little. They aren't:
+
+| Who, and which upgrades | Ask again | Don't | Unclear |
+| --- | --- | --- | --- |
+| First reader, the 60 that both read | 21 | 38 | 1 |
+| Second reader, the same 60 | 21 | 38 | 1 |
+| The program, the 60 new ones | 34 | 24 | 2 |
+| Second reader, the same 60 | 33 | 25 | 2 |
+
+Two readers who gave these answers as often, but at random, would agree on about 31 of the
+60. What the numbers can't show is how well they agree on hard cases: each called one upgrade
+unclear, and it wasn't the same one. These are the two where they differ:
 
 | Upgrade | First reader | Second reader | The second reader's note |
 | --- | --- | --- | --- |
@@ -237,8 +249,8 @@ where it looks for a user's own templates, which can replace a tool's descriptio
 none of those, nothing changes for a client.
 
 **On the 60 new ones, the second reader says that 33 ask again, 25 don't and 2 are unclear.**
-The program gives the same answer for 55, and the same numbers of tools too for 52. This is
-where they differ:
+The program gives the same answer for 55 (kappa 0.84), and the same numbers of tools too for
+52. This is where they differ:
 
 | Upgrade | The program | Second reader | The second reader's note |
 | --- | --- | --- | --- |
