@@ -413,7 +413,9 @@ or newer, then `pytest`):
 - `winnow/files.py`: reads a file for a tool call, from inside `--root` only.
 - `winnow/scan.py`: the injection heuristics (override, hijack,
   exfiltration and secrecy phrases, `<IMPORTANT>`-style tags, lookalike
-  letters, plus zero-width, tag, control and bidirectional characters).
+  letters, plus zero-width, tag, control and bidirectional characters and terminal
+  escape codes).
+- `winnow/emoji.py`: which characters that draw nothing are part of an emoji.
 - `winnow/confusables.py`: Unicode TR39 confusable skeletons and
   mixed-script detection, on four Unicode 18.0.0 files vendored unmodified in
   `winnow/data` (sources and sha256 sums in the module and the tests,
@@ -513,8 +515,11 @@ or newer, then `pytest`):
   too. It catches lookalike letters when a word mixes scripts or the
   disguised text spells a known phrase, so a word swapped whole into another
   script gets past it, and a Greek letter written against Latin ones, as in
-  "μs", is flagged. The emoji joiner in sequences like 👩‍💻 trips its
-  zero-width check ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md)).
+  "μs", is flagged ([measured](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md)). So is
+  the zero-width joiner that Persian and several Indian scripts need. Soft hyphens
+  and the marks for right-to-left text draw nothing and aren't flagged, because
+  ordinary text is full of them. A log with terminal colors in it is flagged, since a color
+  can hide text.
 - **It can read everything in the folder you give it.** The model picks the path,
   so point `--root` at a folder of documents and not at your home folder, where
   it could read a hidden file with a password in it. `..`, absolute paths and

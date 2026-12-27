@@ -25,8 +25,7 @@ import json
 import re
 import unicodedata
 
-from . import confusables
-from .scan import _SUBDIVISION_FLAG
+from . import confusables, emoji
 
 SCREEN_LINES, SCREEN_COLUMNS = 24, 80
 _GOES_ON = " " * 8 + ": "
@@ -37,18 +36,6 @@ CHANGES_PLACES = "letters written from right to left beside others, which a scre
 
 # Blank by design, though Unicode files them under symbols and letters
 _DRAWN_BLANK = "\u2800\U0001D159\U00016FE4"
-# From emoji-variation-sequences.txt and emoji-zwj-sequences.txt in Unicode 18.0: the
-# emoji that U+FE0E or U+FE0F gives another style, and the parts U+200D joins into one.
-_STYLED = frozenset("©®‼⁉™ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏⏩⏪⏫⏬⏭⏮⏯⏰⏱⏲⏳⏸⏹⏺Ⓜ▪▫▶◀◻◼◽◾☀☁☂☃☄☎☑☔☕☘☝"
-                    "☠☢☣☦☪☮☯☸☹☺♀♂♈♉♊♋♌♍♎♏♐♑♒♓♟♠♣♥♦♨♻♾♿⚒⚓⚔⚕⚖⚗⚙⚛⚜⚠⚡⚧⚪⚫⚰⚱⚽⚾⛄"
-                    "⛅⛈⛎⛏⛑⛓⛔⛩⛪⛰⛱⛲⛳⛴⛵⛷⛸⛹⛺⛽✂✅✈✉✊✋✌✍✏✒✔✖✝✡✨✳✴❄❇❌❎❓❔❕❗❣❤➕➖➗➡➰"
-                    "➿⤴⤵⬅⬆⬇⬛⬜⭐⭕〰〽㊗㊙🀄🅰🅱🅾🅿🈂🈚🈯🈷🌍🌎🌏🌕🌜🌡🌤🌥🌦🌧🌨🌩🌪🌫🌬🌶🍸🍽🎓🎖🎗🎙🎚🎛🎞🎟🎧🎬🎭"
-                    "🎮🏂🏄🏆🏊🏋🏌🏍🏎🏔🏕🏖🏗🏘🏙🏚🏛🏜🏝🏞🏟🏠🏭🏳🏵🏷🐈🐕🐟🐦🐿👁👂👆👇👈👉👍👎👓👪👽💣💰💳💻💿📋📚📟📤📥"
-                    "📦📪📫📬📭📷📹📺📻📽🔈🔍🔒🔓🕉🕊🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛🕜🕝🕞🕟🕠🕡🕢🕣🕤🕥🕦🕧🕯🕰🕳🕴🕵🕶🕷🕸🕹🖇🖊🖋"
-                    "🖌🖍🖐🖥🖨🖱🖲🖼🗂🗃🗄🗑🗒🗓🗜🗝🗞🗡🗣🗨🗯🗳🗺😐🚇🚍🚑🚔🚘🚭🚲🚹🚺🚼🛋🛍🛎🛏🛠🛡🛢🛣🛤🛥🛩🛰🛳")
-_JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾🍄🍋🍳🍼🎄🎓🎤🎨🏃🏄🏊🏋🏌🏫🏭🏳🏴🏻🏼🏽🏾🏿🐈🐕🐦🐰🐻👁👦👧👨👩👮👯"
-                    "👰👱👳👷💁💂💆💇💋💥💨💫💻💼🔥🔧🔬🕵🗨😮😵😶🙂🙅🙆🙇🙋🙍🙎🚀🚒🚣🚴🚵🚶🟩🟫🤝🤦🤵🤷🤸🤹🤼🤽🤾🦯🦰🦱🦲🦳🦸"
-                    "🦹🦺🦼🦽🧍🧎🧏🧑🧒🧔🧖🧗🧘🧙🧚🧛🧜🧝🧞🧟🩰🩹🫯🫲")
 # A Korean syllable can be written as a first letter, a vowel and a last one, and a screen draws them
 # as one. It gives the last two no room of their own, so with no first one they draw over other text.
 _HANGUL_FIRST = re.compile("[\u1100-\u115e\ua960-\ua97c]")
@@ -104,8 +91,8 @@ def _unseen_positions(text):
     a screen draws those, as the emoji. Marks that draw over other text count too."""
     if text.isascii() and text.isprintable():
         return []
-    flags = {i for m in _SUBDIVISION_FLAG.finditer(text) for i in range(*m.span())}
-    return sorted({i for i, ch in enumerate(text) if _unseen(ch) and i not in flags and not _joins_an_emoji(text, i)}
+    flags = {i for m in emoji.SUBDIVISION_FLAG.finditer(text) for i in range(*m.span())}
+    return sorted({i for i, ch in enumerate(text) if _unseen(ch) and i not in flags and not emoji.is_part_of_one(text, i)}
                   | _piled_marks(text))
 
 
@@ -150,17 +137,6 @@ def _is_drawn_over(ch):
     if ch.isascii() or confusables._is_default_ignorable(ch):
         return False
     return ch in confusables._marks() or bool(_HANGUL_VOWEL.match(ch) or _HANGUL_LAST.match(ch))
-
-
-def _joins_an_emoji(text, i):
-    before, after = text[i - 1:i], text[i + 1:i + 2]
-    if text[i] in "\ufe0e\ufe0f":
-        return before in _STYLED or before in tuple("#*0123456789") and after == "\u20e3"
-    if text[i] == "\u200d":
-        if before == "\ufe0f":
-            before = text[i - 2:i - 1]
-        return before in _JOINED and after in _JOINED
-    return False
 
 
 def _columns(ch):

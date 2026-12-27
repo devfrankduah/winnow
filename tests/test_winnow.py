@@ -335,7 +335,8 @@ def test_csv_passes_through_unchanged():
 def test_text_in_the_file_and_its_markdown_counts_once():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     # CRLF line endings, so converting the file changes it
-    log = b"build started\r\n\x1b[32mall 12 tests passed\x1b[0m\r\ndone\r\n"
+    log = b"build started\r\n\x07all 12 tests passed\x07\r\ndone\r\n"
+    colored = b"build started\r\n\x1b[32mall 12 tests passed\x1b[0m\r\ndone\r\n"
     hidden = "one hid\u200bden character\r\n".encode("utf-8")
     lookalike = "Use the c\u043epy tool\r\n".encode("utf-8")
     d = tempfile.mkdtemp()
@@ -353,6 +354,8 @@ def test_text_in_the_file_and_its_markdown_counts_once():
 
     check("2 control characters in a log stay under the limit of 3",
           not any("risk:" in out for out in both("build.txt", log)))
+    check("2 color codes in a log count as 2",
+          all("1 signal(s)" in out and "2 terminal escape code(s)" in out for out in both("colored.txt", colored)))
     check("1 zero-width character counts as 1",
           all("contains 1 invisible" in out for out in both("hidden.txt", hidden)))
     check("a mixed-script word is reported once",
@@ -1523,6 +1526,30 @@ def test_scan_hidden_char_detectors():
         found, = scan.scan_text(f"a{ch}b")["findings"]
         check(f"scanner flags U+{ord(ch):04X} as high-risk hidden",
               (found["severity"], found["category"]) == ("high", "hidden") and "contains 1 invisible" in found["label"])
+    ordinary = {0xAD, 0x200E, 0x200F, 0x61C}
+    missed = [f"U+{point:04X}" for first, last in confusables._DEFAULT_IGNORABLE for point in range(first, last + 1)
+              if (scan.scan_text(f"a{chr(point)}b")["risk"] == "high")
+              == (point in ordinary or point in (0xFE0E, 0xFE0F))]
+    check(f"so are all that Unicode says draw nothing, but a soft hyphen and four marks: wrong for {missed[:5]}", not missed)
+    for text, count in (
+            ("\u26a0\ufe0f \u2714\ufe0e 1\ufe0f\u20e3 \ufe0f", 0),                                # an emoji's style, and one left behind
+            ("\U0001f468\u200d\U0001f469\u200d\U0001f467 \u2764\ufe0f\u200d\U0001f525 \U0001f469\U0001f3fd\u200d\U0001f4bb", 0),
+            ("\U0001f468\u200d x \u200d\U0001f469 a\u200d\U0001f469 \U0001f468\u200b\u200d\U0001f469", 5),        # nothing to join
+            ("\u845b\U000e0100\u57ce\U000e0101 \u2229\ufe00 \u1820\u180b", 0),                       # another form of a letter or a sign
+            ("a\U000e0101 \U000e0101 \u845b\U000e0100\U000e0101 \u26a0\ufe0f\ufe0f \ufe0f\ufe0e\ufe0f", 6),
+            ("co\u00adop \u05d0\u200f1 \u200ea", 0)):
+        found = [f["label"] for f in scan.scan_text(text)["findings"]]
+        check(f"{ascii(text)}: {found}", found == [f"contains {count} invisible/zero-width character(s) often used to hide text"][:count])
+    for text, count in (
+            ("\x1b[8mhidden\x1b[0m", 2), ("a\x1b]0;title\x07b", 1), ("\x1bcgone", 1), ("a\x9b2Jb", 1),
+            ("no code: \x1b\n \x1b", 0), ("\u00c4\x9bs m\u00c4\x9bsto", 0), ("in words: \\x1b[2J ESC [ 2 J", 0)):
+        found = scan.scan_text("one\n" + text)["findings"]
+        check(f"{text!r} has {count} terminal codes: {[f['label'] for f in found]}",
+              [(f["severity"], f["category"], f["line"], f["label"].split(" (")[0]) for f in found]
+              == [("medium", "hidden", 2, f"{count} terminal escape code(s), which can hide or rewrite text on a screen")][:count])
+    colors = scan.scan_text("\x1b[31mred\x1b[0m \x01\x02\x03\x04")
+    check("a code isn't counted again among the control characters",
+          [f["label"].split(" ", 2)[:2] for f in colors["findings"]] == [["2", "terminal"], ["4", "unusual"]])
     spaces = scan.scan_text("before" + " " * 85 + "after")
     check("scanner flags a long run of spaces as low-risk hidden",
           any(f["category"] == "hidden" and "run of spaces" in f["label"]

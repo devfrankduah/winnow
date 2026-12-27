@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from . import confusables
+from . import confusables, emoji
 
 # (pattern, category, severity, human label, words). A text without any of the words
 # can't match, and looking for a word is much faster than running a pattern.
@@ -88,21 +88,21 @@ _COMPILED = [(re.compile(p, re.IGNORECASE | re.DOTALL), cat, sev, label, words.s
              for p, cat, sev, label, words in _PATTERNS]
 
 # invisible / control characters used to hide or spoof text
-_ZERO_WIDTH = {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"}
 _BIDI = {"\u202a", "\u202b", "\u202c", "\u202d", "\u202e",
          "\u2066", "\u2067", "\u2068", "\u2069"}
 # Tag characters (U+E0000 to U+E007F) draw nothing, and U+E0020 to U+E007E
 # mirror printable ASCII, so a run of them can spell out an instruction that a
-# model reads and a person never sees. Their one current use is a subdivision
-# flag emoji: U+1F3F4, a subdivision code in tag letters, then CANCEL TAG.
-# Only England, Scotland and Wales are in Unicode's recommended (RGI) set, and
-# only those pass: allowing any well-formed code would let a chain of made-up
-# flags carry any lowercase text, up to 7 letters per flag.
+# model reads and a person never sees. Their one current use is in flags.
 _TAG_CHAR = re.compile("[\U000E0000-\U000E007F]")
-_RGI_SUBDIVISION_CODES = ("gbeng", "gbsct", "gbwls")
-_SUBDIVISION_FLAG = re.compile("\U0001F3F4(?:" + "|".join(
-    "".join(chr(0xE0000 + ord(c)) for c in code) for code in _RGI_SUBDIVISION_CODES
-) + ")\U000E007F")
+# Characters that draw nothing and are ordinary all the same: a place where a long word may be
+# split, and the marks that right-to-left text needs next to digits and Latin letters.
+_ORDINARY = {"\u00ad", "\u200e", "\u200f", "\u061c"}
+# These pick a form of the character before them, such as an older one of a Chinese character.
+_VARIATION = re.compile("[\u180b-\u180d\u180f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
+# What starts a terminal's command, and the character after it. The one-character form, U+009B,
+# is also half of a letter in text that was read with the wrong encoding, so there the
+# whole command has to be there.
+_TERMINAL_CODE = re.compile(r"\x1b[ -~]|\x9b[0-?]+[ -/]*[@-~]")
 
 # What can sit inside a phrase and leave it readable: JSON's codes for a line break, a tab
 # or any character, an HTML comment, a tag, and Markdown's links, code and emphasis.
@@ -168,6 +168,25 @@ def _without_formatting(text):
     return text
 
 
+def _invisible(text):
+    """How many characters in it draw nothing, by Unicode's list. The ones with a check of their
+    own aren't counted, and neither are the ones that ordinary text and emoji have."""
+    kinds = {ch for ch in set(text) - _BIDI - _ORDINARY
+             if not ch.isascii() and confusables._is_default_ignorable(ch) and not _TAG_CHAR.match(ch)}
+    if not kinds:
+        return 0
+    return sum(ch in kinds and not emoji.is_part_of_one(text, i) and not _picks_a_form(text, i)
+               for i, ch in enumerate(text))
+
+
+def _picks_a_form(text, i):
+    """True for a variation selector that's alone after a character it could belong to. An emoji's is
+    often left behind where the emoji itself was taken out."""
+    before = text[i - 1:i]
+    return (_VARIATION.match(text[i]) is not None and not (before and confusables._is_default_ignorable(before))
+            and (not before.isascii() or text[i] in "\ufe0e\ufe0f"))
+
+
 def _count_of(characters, text):
     return sum(text.count(c) for c in characters)
 
@@ -226,7 +245,7 @@ def scan_text(text: str) -> dict:
             })
 
     # invisible characters
-    zw = _count_of(_ZERO_WIDTH, text)
+    zw = _invisible(text)
     if zw:
         findings.append({
             "category": "hidden", "severity": "high",
@@ -243,7 +262,7 @@ def scan_text(text: str) -> dict:
             "snippet": "(bidi control characters present)", "line": 0,
         })
     # each flag gives way to as many spaces, so the rest stay where they are
-    unflagged = _SUBDIVISION_FLAG.sub(lambda m: " " * len(m[0]), text)
+    unflagged = emoji.SUBDIVISION_FLAG.sub(lambda m: " " * len(m[0]), text)
     first = _TAG_CHAR.search(unflagged)
     if first:
         tags = sum(1 for _ in _TAG_CHAR.finditer(unflagged))
@@ -265,8 +284,15 @@ def scan_text(text: str) -> dict:
             "snippet": _snippet(text, m.start(), m.end(), width=20),
             "line": _line_of(text, m.start()),
         })
-    # non-printable control chars (besides tab/newline/carriage return)
-    ctrl = _count_of([c for c in set(text) if unicodedata.category(c) == "Cc" and c not in "\t\n\r"], text)
+    codes = [m.start() for m in _TERMINAL_CODE.finditer(text)]
+    if codes:
+        findings.append({
+            "category": "hidden", "severity": "medium",
+            "label": f"{len(codes)} terminal escape code(s), which can hide or rewrite text on a screen",
+            "snippet": "(escape codes present)", "line": _line_of(text, codes[0]),
+        })
+    # other non-printable control chars (besides tab/newline/carriage return)
+    ctrl = _count_of([c for c in set(text) if unicodedata.category(c) == "Cc" and c not in "\t\n\r"], text) - len(codes)
     if ctrl > 3:
         findings.append({
             "category": "hidden", "severity": "medium",

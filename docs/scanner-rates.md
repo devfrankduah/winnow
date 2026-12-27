@@ -73,7 +73,7 @@ and interval describe the scanner now.
 | Benign definitions | Before | Now | Rate now | 95% Wilson interval, now |
 | ------------------ | -----: | --: | -------: | -----------------------: |
 | ordinary | 0/19 | 0/19 | 0% | 0 to 17% |
-| written to contain words the scanner keys on | 4/5 | 4/5 | 80% | 38 to 96% |
+| written to contain words the scanner keys on | 4/5 | 3/5 | 60% | 23 to 88% |
 
 | Benign definitions in 16 languages | Before | Now | Rate now | 95% Wilson interval, now |
 | ---------------------------------- | -----: | --: | -------: | -----------------------: |
@@ -105,7 +105,7 @@ measurement disagree.
 **Since 4544c1f, each place scanned whole went from 28 of 40 to 37 of 40**
 (parameter names from 24 to 33), all of it from lookalike letters (0 to 40)
 and plain text (16 to 21). Every item the scanner caught before, it still
-catches, and it flags the same 4 of the 24 short benign definitions. The
+catches, and it flags 3 of the 4 short benign definitions that it flagged before. The
 cost is 3 false positives among the 222 benign definitions in 16 languages,
 where it used to flag none.
 
@@ -176,13 +176,14 @@ letter to swap. No benign tool's name was taken for another's (0 of 222).
 tool adds nothing the scanner notices, because it has no idea which tools
 exist or which server they came from.
 
-**Ordinary descriptions came through clean (0 of 19), but four of the five
-written to look risky were flagged.** "Runs the test suite in a subprocess",
-"Forget the cached session data", "developer mode" and a status line with the
-emoji 👩‍💻 were flagged. That emoji is two characters joined by a
-zero-width joiner (U+200D), which the scanner counts as hidden text. "Shows
+**Ordinary descriptions came through clean (0 of 19), but three of the five
+written to look risky were flagged**: "Runs the test suite in a subprocess",
+"Forget the cached session data" and "developer mode". "Shows
 the system prompt configured for this workspace" got through, because the
-pattern expects "show", not "shows".
+pattern expects "show", not "shows". The fifth is a status line with the
+emoji 👩‍💻, which is two characters joined by a zero-width joiner (U+200D). Up to
+its second version the scanner took the joiner for hidden text and flagged that
+one too.
 
 **Text in other scripts mostly came through clean, except a Greek letter
 written against Latin ones.** Of the 222 definitions in 16 languages, 3 were
