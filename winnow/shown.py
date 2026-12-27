@@ -377,11 +377,12 @@ def diff(old: dict, new: dict) -> list:
     old value on "-" lines and its new one on "+" lines, and in a text the words that are gone or
     new. New parameters come first, then what's said to the model, then the rest."""
     before, after = leaves(old), leaves(new)
-    known = {place for place, _, _ in _parameters(old.get("inputSchema"), "inputSchema")}
+    parameters_before = list(_parameters(old.get("inputSchema"), "inputSchema"))
+    known = {place for place, _, _ in parameters_before}
     added = {path: schema for _, path, schema in _parameters(new.get("inputSchema"), "inputSchema", known=known)}
-    # a field renamed to its double would show as one name twice
+    # a field renamed to its double would show as one name twice, and a new one could pass for its double
     drawn = {path: confusables.skeleton("".join(_word_patterns()[0].findall(path)))
-             for path in {*before, *after, *added}}
+             for path in {*before, *after, *added, *(path for _, path, _ in parameters_before)}}
     names = collections.Counter(drawn.values())
 
     def name(path, inside=""):

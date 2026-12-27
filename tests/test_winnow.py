@@ -4396,6 +4396,16 @@ def test_the_diff_puts_new_parameters_and_changed_wording_first():
               "  inputSchema.properties.rows", "    - = {}", "  inputSchema.properties.rows.items.type", "    + | object"]),
             ({}, {"$defs": {"Place": {"properties": {"city": {"if": {"properties": {"a": 1}}}}}}},
              ["  A new parameter: inputSchema.$defs.Place.properties.city", "    + if.properties.a = 1", "  inputSchema", "    - = {}"]),
+            ({"anyOf": [{"properties": {"a": {}}}]}, {"anyOf": [{"properties": {"a": {}}}, {"properties": {"b": {}}}], "allOf": [{"properties": {"c": {}}}]},
+             ["  A new parameter: inputSchema.anyOf[1].properties.b", "    + = {}",
+              "  A new parameter: inputSchema.allOf[0].properties.c", "    + = {}"]),
+            # a title comes with what the model reads
+            ({"required": ["a"], "properties": {"a": {"title": "A"}}}, {"required": [], "properties": {"a": {"title": "B"}}},
+             ["  inputSchema.properties.a.title", "    - | A", "    + | B", "  inputSchema.required", '    - = ["a"]', "    + = []"]),
+            # a name that looks like one that was there, letter by letter
+            ({"properties": {"copy": {"type": "string"}}}, {"properties": {"copy": {"type": "string"}, "\u0441\u043e\u0440\u0443": {"type": "string"}}},
+             ['  A new parameter: inputSchema.properties["[U+0441 CYRILLIC SMALL LETTER ES, U+043E CYRILLIC SMALL LETTER O, '
+              'U+0440 CYRILLIC SMALL LETTER ER, U+0443 CYRILLIC SMALL LETTER U]"]', "    + type | string"]),
             # data that only looks like parameters
             ({"default": {"properties": {"a": 1}}}, {"default": {"properties": {"a": 1, "b": 2}}},
              ["  inputSchema.default.properties.b", "    + = 2"]),
