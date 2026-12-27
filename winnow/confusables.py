@@ -109,6 +109,15 @@ def _code_points(field):
 
 
 @functools.cache
+def _marks():
+    """Every mark that goes on the character before it (Mn and Me). The file has each one's category
+    in a comment, and it knows newer ones than Python does."""
+    text = resources.files("winnow").joinpath("data", "Scripts.txt").read_text(encoding="utf-8")
+    ranges = map(_code_points, re.findall(r"^([0-9A-F.]+) *;[^#]*# M[ne] ", text, re.MULTILINE))
+    return frozenset(chr(cp) for first, last in ranges for cp in range(first, last + 1))
+
+
+@functools.cache
 def _prototypes():
     return {chr(int(source, 16)): "".join(chr(int(h, 16)) for h in target.split())
             for source, target, *_ in _data_lines("confusables.txt")}

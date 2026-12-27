@@ -47,6 +47,11 @@ _STYLED = frozenset("©®‼⁉™ℹ↔↕↖↗↘↙↩↪⌚⌛⌨⏏⏩⏪�
 _JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾🍄🍋🍳🍼🎄🎓🎤🎨🏃🏄🏊🏋🏌🏫🏭🏳🏴🏻🏼🏽🏾🏿🐈🐕🐦🐰🐻👁👦👧👨👩👮👯"
                     "👰👱👳👷💁💂💆💇💋💥💨💫💻💼🔥🔧🔬🕵🗨😮😵😶🙂🙅🙆🙇🙋🙍🙎🚀🚒🚣🚴🚵🚶🟩🟫🤝🤦🤵🤷🤸🤹🤼🤽🤾🦯🦰🦱🦲🦳🦸"
                     "🦹🦺🦼🦽🧍🧎🧏🧑🧒🧔🧖🧗🧘🧙🧚🧛🧜🧝🧞🧟🩰🩹🫯🫲")
+# A Korean syllable can be written as a first letter, a vowel and a last one, and a screen draws them
+# as one. It gives the last two no room of their own, so with no first one they draw over other text.
+_HANGUL_FIRST = re.compile("[\u1100-\u115e\ua960-\ua97c]")
+_HANGUL_VOWEL = re.compile("[\u1161-\u11a7\ud7b0-\ud7c6]")
+_HANGUL_LAST = re.compile("[\u11a8-\u11ff\ud7cb-\ud7fb]")
 # Quotes that Unicode files under symbols, and has no lookalike for
 _QUOTE_ORNAMENTS = "\u275b\u275c\u275d\u275e\u275f\u2760\U0001f676\U0001f677\U0001f678"
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
@@ -99,7 +104,8 @@ def _unseen_positions(text):
 def _piled_marks(text):
     """Where the accents and other marks are that a screen draws over the text around them, or
     over each other: one with no letter to sit on, one that's there twice, and any after the
-    fourth in a row. The last two are what Unicode's TR39 forbids in section 5.4."""
+    fourth in a row. The last two are what Unicode's TR39 forbids in section 5.4. A Korean vowel
+    or last letter with no syllable to finish is one too."""
     if text.isascii():
         return set()
     piled, row, base = set(), "", ""
@@ -107,18 +113,35 @@ def _piled_marks(text):
         if not _is_drawn_over(ch):
             if ch not in "\ufe0e\ufe0f":       # an emoji's style isn't between it and its mark
                 row, base = "", ch
-            continue
-        keycap = ch == "\u20e3" and base in tuple("#*")
-        if len(row) >= 4 or ch in row or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
-            piled.add(i)
-        row = (row + ch)[:4]
+        elif ch in confusables._marks():
+            if len(row) >= 4 or ch in row or not _holds_marks(base, ch):
+                piled.add(i)
+            row = (row + ch)[:4]
+        else:
+            if i - 1 in piled or not _goes_on_a_syllable(text[i - 1:i], ch):
+                piled.add(i)
+            row, base = "", ch
     return piled
 
 
+def _holds_marks(base, mark):
+    category = unicodedata.category(base or " ")
+    return (category[0] in "LNSM" or category == "Cn" and not _unseen(base)         # newer than Python
+            or mark == "\u20e3" and base in tuple("#*"))
+
+
+def _goes_on_a_syllable(before, ch):
+    if _HANGUL_VOWEL.match(ch):
+        return bool(_HANGUL_FIRST.match(before))
+    has_no_last = "\uac00" <= before <= "\ud7a3" and (ord(before) - 0xAC00) % 28 == 0
+    return bool(_HANGUL_VOWEL.match(before)) or has_no_last
+
+
 def _is_drawn_over(ch):
-    """True for a mark that goes on the character before it and takes no room of its own."""
-    return (not ch.isascii() and unicodedata.category(ch) in ("Mn", "Me")
-            and not confusables._is_default_ignorable(ch))
+    """True for a character that goes on the one before it and takes no room of its own."""
+    if ch.isascii() or confusables._is_default_ignorable(ch):
+        return False
+    return ch in confusables._marks() or bool(_HANGUL_VOWEL.match(ch) or _HANGUL_LAST.match(ch))
 
 
 def _joins_an_emoji(text, i):
@@ -150,6 +173,7 @@ def _name(ch):
     a character newer than Python never has one."""
     scripts = [name for name in confusables.script_names(ch) if name != "Unknown"]
     return (unicodedata.name(ch, "") or _CALLED.get(ch) or "".join(f"{s} character" for s in scripts)
+            or "newer than this Python" * (not _unseen(ch) and unicodedata.category(ch) == "Cn")
             or _CALLED.get(unicodedata.category(ch), "unnamed"))
 
 

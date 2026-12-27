@@ -52,10 +52,11 @@ ASCII is spelled out, spaces included.
 
 The codes that make a terminal hide, move or recolor text are spelled out like any other
 character that isn't drawn. So is an accent that has no letter to sit on, is there twice, or
-comes after four others, since it's drawn over other text. In `##[`, the second `#` is
-spelled out: GitHub's log acts on `##[add-mask]` wherever it is in a line, and then leaves
-out the line. Hebrew and Arabic letters stay as they are. If they share a line with others or
-with digits, a note says that a screen can draw them in another order.
+comes after four others, since it's drawn over other text. The same goes for a Korean vowel
+or last letter with no syllable to finish. In `##[`, the second `#` is spelled out: GitHub's
+log acts on `##[add-mask]` wherever it is in a line, and then leaves out the line. Hebrew and
+Arabic letters stay as they are. If they share a line with others or with digits, a note says
+that a screen can draw them in another order. That goes for two Arabic numbers too.
 
 A server can send its tools in pages. One page is refused, since a tool on another page
 would pass unseen: join the tools of all of them into one array first.
