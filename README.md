@@ -238,7 +238,9 @@ server's command after `--`:
 python -m winnow.live --pins pins --save tools.json -- npx -y some-server
 ```
 
-Or give it a client's config file, and it does that for each server in `mcpServers`:
+Or give it a client's config file, and it does that for each server in it. That's a file of
+Claude Desktop, Claude Code, Cursor, VS Code, Gemini CLI, Codex, Zed, opencode or
+[another client](https://github.com/devfrankduah/winnow/blob/main/docs/compat.md#which-config-files-the-live-check-reads):
 
 ```text
 python -m winnow.live --pins pins --save listings --config path/to/config.json
@@ -263,9 +265,9 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
   isn't found.
 - It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
   checked, even when a tool of another server needs approval. A server reached at a URL
-  can't be checked, and neither can one whose config has a `${...}` for the client to fill
-  in. A tool that's gone is reported and needs no approval. A server that the config turns
-  off is skipped, and that isn't an error.
+  can't be checked, and neither can one whose config has something for the client to fill
+  in, like `${NAME}`. A tool that's gone is reported and needs no approval. A server that the
+  config turns off is skipped, and that isn't an error.
 
 **It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
 tool an hour later isn't caught until you run it again. Neither is one that gives your
@@ -364,6 +366,7 @@ example.
 | It leaves no process of the server's behind, also when the server hangs, ignores being told to end or starts others in their own session, and when winnow itself is told to stop, once or several times | `test_live_leaves_no_process_behind`, `test_live_finds_every_process_that_a_server_started`, `test_live_stops_the_server_when_winnow_is_told_to_end` |
 | It doesn't print the values of the variables that the config or `--env` names, if they have 8 characters or more, and a server gets only those and a few that programs need | `test_live_never_prints_a_variables_value` |
 | With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
+| It reads the config formats in docs/compat.md, as each client's documentation shows them | `test_live_reads_the_config_of_each_client` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
 | `winnow.change_demo` approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |

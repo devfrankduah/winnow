@@ -5024,6 +5024,109 @@ def test_live_shows_a_command_without_the_values_in_it():
            for names in (["\u05d0", "1", "\u05d1", "2"], ["a", "1"])] == [True, False])
 
 
+def test_live_reads_the_config_of_each_client():
+    from winnow import live
+    # As in each client's documentation on 2026-12-27, cut to what matters here. docs/compat.md has the links.
+    remote, no_command = "it's reached at an address", "the config has no command for it"
+    configs = {
+        "claude_desktop_config.json": ("""{"mcpServers": {"filesystem": {"command": "npx", "args": ["-y", "pkg@2.4.1", "C:\\\\Users\\\\u"]}}}""",
+                                       [("filesystem", ["npx", "-y", "pkg@2.4.1", "C:\\Users\\u"], {}, None)]),
+        ".claude.json": ("""{"numStartups": 3, "mcpServers": {"weather": {"type": "stdio", "command": "/path/to/cli", "args": ["--key", "abc"], "env": {"CACHE_DIR": "/tmp"}}},
+             "projects": {"/path/to/your/project": {"mcpServers": {"stripe": {"type": "http", "url": "https://mcp.example"}, "weather": {"command": "w"}}},
+                          "/path/to/another": {"allowedTools": []}}}""",
+                         [("weather", ["/path/to/cli", "--key", "abc"], {"CACHE_DIR": "/tmp"}, None),
+                          ("stripe in /path/to/your/project", remote), ("weather in /path/to/your/project", ["w"], {}, "/path/to/your/project")]),
+        ".mcp.json": ("""{"mcpServers": {"plugin": {"command": "npx", "args": ["${PKG:-server}"]}, "a": {"command": ""}, "b": {"command": []}, "c": {"command": 1},
+             "d": {"command": "x", "args": [1]}, "e": {"command": "x", "env": {"A": null}}, "f": {"command": "x", "env": []}, "g": {"command": "x", "cwd": 1},
+             "h": {"command": "x", "env_vars": "A"}, "i": 1}}""",
+                      [("plugin", "it has a ${...}"), *((name, "its command, args, env or cwd isn't") for name in "abcdefgh"), ("i", "its entry isn't an object")]),
+        "cursor/mcp.json": ("""// MCP server using HTTP or SSE - runs on a server
+             {"mcpServers": {"web": {"url": "http://localhost:3000/mcp"}, "local": {"type": "stdio", "command": "python", "args": ["mcp-server.py"]},
+                             "file": {"command": "npx", "envFile": ".env"}, "filled": {"command": "npx", "env": {"API_KEY": "${env:api-key}"}}}}""",
+                            [("web", remote), ("local", ["python", "mcp-server.py"], {}, None),
+                             ("file", "it gets variables from a file (envFile)"), ("filled", "it has a ${...}")]),
+        "vscode/mcp.json": ("""{ /* asked for once */ "inputs": [{"type": "promptString", "id": "key"}],
+             "servers": {"play": {"type": "stdio", "command": "npx", "args": ["-y", "@playwright/mcp@latest"], "env": {"PORT": 3000}},   // "a": {
+                         "boxed": {"type": "stdio", "command": "npx", "sandboxEnabled": true}, "asks": {"command": "x", "env": {"K": "${input:key}"}},
+                         "on": {"command": "x", "disabled": true, "enabled": false, "sandboxEnabled": false}, "http": {"type": "http"}, },
+             }""", [("play", ["npx", "-y", "@playwright/mcp@latest"], {"PORT": "3000"}, None), ("boxed", "it runs in the client's sandbox"),
+                    ("asks", "it has a ${...}"), ("on", ["x"], {}, None), ("http", remote)]),
+        "zed/settings.json": ("""{"theme": "One Dark", "context_servers": {"local": {"command": "some-command", "args": ["arg-1"], "env": {}},
+             "off": {"command": "x", "enabled": false}, "extension": {"settings": {"token": "t"}}, "on": {"command": "x", "disabled": true}}}""",
+                              [("local", ["some-command", "arg-1"], {}, None), ("off", None), ("extension", no_command), ("on", ["x"], {}, None)]),
+        "gemini/settings.json": ("""{"mcp": {"allowed": ["a"]}, "mcpServers": {"a": {"command": "path/to/server", "args": ["--arg1"], "env": {"PRICE": "a$b"}, "cwd": "./dir", "trust": false},
+             "b": {"command": "x", "env": {"API_KEY": "$MY_API_TOKEN"}}, "c": {"command": "x", "env": {"T": "%TEMP%"}}, "d": {"httpUrl": "http://localhost:3000/mcp"}}}""",
+                                 [("a", ["path/to/server", "--arg1"], {"PRICE": "a$b"}, "./dir"), ("b", "it has a ${...}"), ("c", "it has a ${...}"), ("d", remote)]),
+        "cline_mcp_settings.json": ("""{"mcpServers": {"on": {"command": "node", "args": ["/s.js"], "disabled": false, "autoApprove": []}, "off": {"command": "node", "disabled": true},
+             "web": {"type": "streamableHttp", "url": "https://example.com/mcp"}}}""", [("on", ["node", "/s.js"], {}, None), ("off", None), ("web", remote)]),
+        "opencode.jsonc": ("""{
+             "$schema": "https://opencode.ai/config.json",
+             "mcp": {"servers": {
+                 "all": {"type": "local", "command": ["npx", "-y", "pkg"], "cwd": ".", "environment": {"LOG_LEVEL": "info",},},
+                 "off": {"type": "local", "command": ["npx"], "disabled": true},
+                 "key": {"type": "local", "command": ["npx"], "environment": {"K": "{env:K}"}}, "file": {"type": "local", "command": ["npx", "{file:x}"]},
+                 "web": {"type": "remote", "url": "https://mcp.example.com/mcp"}}}}""",
+                           [("all", ["npx", "-y", "pkg"], {"LOG_LEVEL": "info"}, "."), ("off", None), ("key", "it has a ${...}"), ("file", "it has a ${...}"), ("web", remote)]),
+        "codex/config.toml": ("""model = "x"
+             [projects."/path"]
+             trust_level = "trusted"
+             [mcp_servers.context7]
+             command = "npx"
+             args = ["-y", "pkg"]      # a comment
+             env_vars = ["WINNOW_TEST_TOKEN", "WINNOW_TEST_NOT_SET", { name = "WINNOW_TEST_LOCAL", source = "local" }]
+             cwd = "/x"
+             [mcp_servers.context7.env]
+             MY_ENV_VAR = "value"
+             [mcp_servers.figma]
+             url = "https://mcp.example"
+             bearer_token_env_var = "T"
+             [mcp_servers.off]
+             command = "x"
+             enabled = false
+             [mcp_servers.far]
+             command = "x"
+             env_vars = [{ name = "REMOTE_TOKEN", source = "remote" }]
+             [mcp_servers.away]
+             command = "x"
+             environment_id = "box"
+             """, [("context7", ["npx", "-y", "pkg"], {"WINNOW_TEST_TOKEN": "abc", "WINNOW_TEST_LOCAL": "def", "MY_ENV_VAR": "value"}, "/x"), ("figma", remote),
+                   ("off", None), ("far", "its command, args, env or cwd isn't"), ("away", "it runs somewhere else")])}
+    with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"WINNOW_TEST_TOKEN": "abc", "WINNOW_TEST_LOCAL": "def"}):
+        path = os.path.join(d, "config")
+
+        def read(text, ending=".json"):
+            with open(path + ending, "w", encoding="utf-8") as f:
+                f.write(text)
+            return live.servers_in(live._config(path + ending))
+        for client, (text, expected) in configs.items():
+            found = read(text, os.path.splitext(client)[1])
+            check(f"{client} lists {[one[0] for one in expected]}", [server.name for server in found] == [one[0] for one in expected])
+            for server, (name, *rest) in zip(found, expected):
+                got = (server.off, server.problem, [server.argv, server.env, server.cwd])
+                check(f"{client}: {name} is {rest}: {got}", got == (False, "", rest) if len(rest) == 3 else got[:2] == (True, "") if rest == [None]
+                      else not server.off and not server.argv and server.problem.startswith(rest[0]))
+        for text, why in (("[]", "none of mcpServers, servers, context_servers, mcp.servers, mcp_servers"), ('{"mcp": {"allowed": []}, "projects": {"/x": {}}}', "none of"),
+                          ('{"mcpServers": [], "projects": [1]}', "none of"), ('{"mcpServers": {}, "mcp": {"servers": {}}}', "mcpServers and mcp.servers"),
+                          ('{"projects": {"/x": {"mcpServers": {}}}}', "lists no servers"),
+                          ('{"mcpServers": {}} /* and', "Extra data"), ('{"mcpServers": {"a": ,}}', ""), ('{"a": 1,,}', ""), ('{"mcpServers": {"a//b": {"command": "x" /, }}}', "")):
+            try:
+                error = f"no error: {read(text)}"
+            except ValueError as e:
+                error = str(e)
+            check(f"{text} is refused: {error}", why in error and not error.startswith("no error"))
+        kept = {"a // b": "/* c */ ,}", "d\\\"// e": ", ]", "f": "\\"}
+        with open(path + ".json", "w", encoding="utf-8") as f:
+            f.write("/**/" + json.dumps(kept)[:-1] + ' , // "\n } //')
+        check("a string keeps what looks like a comment, or like a comma at the end", live._config(path + ".json") == kept)
+        for unit in ("/*", '\\"', '"', "//", ",", ", ", "/* */", "/"):
+            with open(path + ".json", "w", encoding="utf-8") as f:
+                f.write(unit * 30_000)
+            started = time.perf_counter()
+            with contextlib.suppress(ValueError):
+                live._config(path + ".json")
+            check(f"30,000 times {unit!r} takes no time", time.perf_counter() - started < 2)
+
+
 def test_live_checks_each_server_in_a_config():
     secret = "s3cret-value-0123"
     with tempfile.TemporaryDirectory() as d:
@@ -5045,7 +5148,7 @@ def test_live_checks_each_server_in_a_config():
         check("the two that can be started are checked", code == 2 and out.count("NEW lookup: needs approval") == 2)
         check("the others are named, each with the reason", all(f"NOT CHECKED {name}: {why}" in out for name, why in (
             ("web", "it's reached at an address"), ("sse", "it's reached at an address"),
-            ("filled", "it has a ${...} in it"), ("bad", "its command, args, env or cwd isn't")))
+            ("filled", "it has a ${...}"), ("bad", "its command, args, env or cwd isn't")))
               and "SKIPPED off: it's turned off" in out and not os.path.exists(started))
         check("one runs in the folder its config names", f"  in the folder {pins._quoted(d)}" in out)
         check("a variable's value isn't shown", "values not shown: FIXTURE_TOKEN" in out and secret not in out)
@@ -5071,13 +5174,22 @@ def test_live_checks_each_server_in_a_config():
         check("the listings can be kept beside the folders of pins", code == 1
               and _approve(re.search(r"python -m winnow\.pins (approve .*)", out)[1]) == 0
               and check_all({"near": entry}, "--yes", "--save", folder)[0] == 0)
-        for text, why in (("{}", "the config has no mcpServers"), ("[", "error: "),
+        for text, why in (("{}", "the config has none of mcpServers, servers"), ("[", "error: "),
                           ('\ufeff{"mcpServers": {}}', "the config lists no servers"),
                           ('{"mcpServers": {"a": {}, "a": {}}}', "two values for a")):
             with open(config, "w", encoding="utf-8") as f:
                 f.write(text)
             code, out = _live("--pins", folder, "--config", config, "--yes")
             check(f"{text!r} is refused", code == 2 and why in out)
+        toml = os.path.join(d, "Config.TOML")
+        with open(toml, "w", encoding="utf-8") as f:
+            f.write(f"[mcp_servers.notes]\ncommand = {json.dumps(sys.executable)}\nargs = {json.dumps(entry['args'])}\n")
+        code, out = _live("--pins", folder, "--config", toml, "--yes")
+        check("a server in a TOML file is checked against the same pins", code == 0 and "1 unchanged, 0 changed, 0 new" in out)
+        with open(toml, "a", encoding="utf-8") as f:
+            f.write("[mcp_servers.notes]\n")
+        code, out = _live("--pins", folder, "--config", toml, "--yes")
+        check("one that's in it twice is refused", code == 2 and "error: " in out)
     from winnow import live
     names = ["notes", "", "my server", live._folder_name("my server"), "con", "com1", "../up", "Notes"]
     folders = [live._folder_name(name) for name in names]
