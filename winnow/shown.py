@@ -48,6 +48,9 @@ _JOINED = frozenset("↔↕☠♀♂⚕⚖⚧⛓⛹✈❄❤➡⬛🌈🌫🌾�
 # Quotes that Unicode files under symbols, and has no lookalike for
 _QUOTE_ORNAMENTS = "\u275b\u275c\u275d\u275e\u275f\u2760\U0001f676\U0001f677\U0001f678"
 _TAGS = re.compile("[\U000E0020-\U000E007E]+")
+# What a report itself says or a log acts on. A step in GitHub Actions takes ##[add-mask]
+# for a command wherever it is in a line, and leaves the line out of the log.
+_OURS = re.compile(r"\[(?=U\+|tag characters)|(?<=#)#(?=\[)")
 # What Markdown and HTML leave out, and what to call it. An unclosed one runs to the end.
 _LEFT_OUT = {
     "a comment": re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL),
@@ -83,12 +86,31 @@ def _unseen(ch):
 
 def _unseen_positions(text):
     """Where the unseen characters are, leaving out the ones an emoji is made of:
-    a screen draws those, as the emoji."""
+    a screen draws those, as the emoji. Marks that draw over other text count too."""
     if text.isascii() and text.isprintable():
         return []
     flags = {i for m in _SUBDIVISION_FLAG.finditer(text) for i in range(*m.span())}
-    return [i for i, ch in enumerate(text)
-            if _unseen(ch) and i not in flags and not _joins_an_emoji(text, i)]
+    return sorted({i for i, ch in enumerate(text) if _unseen(ch) and i not in flags and not _joins_an_emoji(text, i)}
+                  | _piled_marks(text))
+
+
+def _piled_marks(text):
+    """Where the accents and other marks are that a screen draws over the text around them, or
+    over each other: one with no letter to sit on, one that's there twice, and any after the
+    fourth in a row. The last two are what Unicode's TR39 forbids in section 5.4."""
+    if text.isascii():
+        return set()
+    piled, row, base = set(), "", ""
+    for i, ch in enumerate(text):
+        if ch.isascii() or unicodedata.category(ch) not in ("Mn", "Me") or confusables._is_default_ignorable(ch):
+            if ch not in "\ufe0e\ufe0f":       # an emoji's style isn't between it and its mark
+                row, base = "", ch
+            continue
+        keycap = ch == "\u20e3" and base in tuple("#*")
+        if ch == row[-1:] or len(row) >= 4 or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
+            piled.add(i)
+        row += ch
+    return piled
 
 
 def _joins_an_emoji(text, i):
@@ -141,7 +163,7 @@ def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
     """text on one line with every unseen character spelled out, and every letter
     that isn't ASCII in a word that mixes scripts or is one of the doubles. With
     every, all characters but visible ASCII are spelled out. A "[U+" or "[tag characters" that was in the text
-    is spelled out too, so the text can't fake one of these."""
+    is spelled out too, so the text can't fake one of these, and so is what GitHub's log would act on."""
     if every:
         marked = {i for i, ch in enumerate(text) if not "!" <= ch <= "~"}
     else:
@@ -150,7 +172,7 @@ def visible(text: str, every: bool = False, doubles=frozenset()) -> str:
         odd_words = [(at, at + len(word)) for word, at in confusables.mixed_script_words(text)]
         odd_words += [m.span() for m in _words(text) if m[0] in doubles] if doubles else []
         marked.update(i for start, end in odd_words for i in range(start, end) if not text[i].isascii())
-    marked.update(m.start() for m in re.finditer(r"\[(?=U\+|tag characters)", text))
+    marked.update(m.start() for m in _OURS.finditer(text))
     return "".join(_spell(text[run[0]:run[-1] + 1]) if odd else text[run[0]:run[-1] + 1]
                    for odd, group in itertools.groupby(range(len(text)), marked.__contains__)
                    for run in [list(group)])
@@ -230,15 +252,20 @@ def _strings(value, path=""):
 def _text_gaps(text):
     # Tabs and Windows line ends are ordinary. A lone \r isn't: a terminal goes
     # back to the start of the line and writes over it.
+    piled = _piled_marks(text)
     unseen = [text[i] for i in _unseen_positions(text)
-              if text[i] != "\t" and text[i:i + 2] != "\r\n"]
+              if i not in piled and text[i] != "\t" and text[i:i + 2] != "\r\n"]
     if unseen:
         # counted by character, and tag characters left in order: they spell something
         unseen.sort(key=lambda ch: "\U000E0020" if _TAGS.match(ch) else ch)
         yield f"{len(unseen)} character(s) that a screen doesn't show: " + _spell(unseen)
+    if piled:
+        yield f"{len(piled)} mark(s) drawn over the text around them: " + _spell(text[i] for i in sorted(piled))
     for word, _ in confusables.mixed_script_words(text):
         yield (f"a word with letters from {' and '.join(confusables.script_names(word))}, "
                f"which can look alike: {visible(word)}")
+    if any(map(_can_change_places, text.split("\n"))):
+        yield "letters written from right to left beside others, which a screen can draw in another order"
     for what, left_out in _LEFT_OUT.items():
         for part in left_out.findall(text.replace("\r\n", "\n")):
             yield f"{what}, which Markdown and HTML leave out: {visible(part)}"
@@ -250,6 +277,15 @@ def _text_gaps(text):
     height = sum(max(1, -(-sum(map(_columns, line)) // SCREEN_COLUMNS)) for line in text.split("\n"))
     if height > SCREEN_LINES:
         yield f"{height} lines, more than one screen of {SCREEN_LINES} by {SCREEN_COLUMNS}"
+
+
+def _can_change_places(line):
+    """Whether a line has letters that are written from right to left, and letters or digits that
+    aren't. Which of them comes first on a screen isn't how the model reads them."""
+    if line.isascii():
+        return False
+    ways = set(map(unicodedata.bidirectional, line))
+    return bool(ways & {"R", "AL"}) and bool(ways & {"L", "EN", "AN"})
 
 
 def lines(value, every=False, doubles=frozenset()) -> list:
@@ -275,6 +311,11 @@ def wrapped(line: str) -> list:
             start, room = cut, SCREEN_COLUMNS - len(_GOES_ON)
             columns = sum(map(_most_columns, line[start:i + 1]))
     return [_GOES_ON * (n > 0) + part for n, part in enumerate([*parts, line[start:]])]
+
+
+def document(text: str) -> str:
+    """A whole text for a screen, line by line and otherwise as it is, tabs included."""
+    return "\n".join("\t".join(map(visible, line.split("\t"))) for line in text.replace("\r\n", "\n").split("\n"))
 
 
 def diff(old: dict, new: dict) -> list:

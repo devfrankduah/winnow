@@ -3795,7 +3795,7 @@ def test_the_github_action_checks_the_listing_and_nothing_else_talks():
               [run([tool], file=file).returncode for file in ("none.json", "-h")] == [2, 2])
         refused = run([{"name": "##[error]no"}] * 2)
         check("an error about a tool is printed where GitHub ignores commands too", refused.returncode == 2
-              and "##[error]no" in refused.stdout.split("\n::")[0] and not refused.stderr)
+              and "#[U+0023 NUMBER SIGN][error]no" in refused.stdout.split("\n::")[0] and not refused.stderr)
 
 
 def test_the_package_the_hook_and_the_registry_file_agree():
@@ -3999,6 +3999,13 @@ def test_visible_text():
             ("\u26a0\u200da", "\u26a0[U+200D ZERO WIDTH JOINER]a"),
             ("\u200d\u26a0", "[U+200D ZERO WIDTH JOINER]\u26a0"),
             ("\ufe0f", "[U+FE0F VARIATION SELECTOR-16]"),
+            # marks that draw over other text: twice the same, after the fourth, and on no letter
+            ("e\u0301 Vi\u1ec7t e\u0323\u0302 \u05d1\u05b0\u05bc \u0e19\u0e35\u0e48 #\ufe0f\u20e3 *\u20e3", None),
+            ("a\u0301\u0301b", "a\u0301[U+0301 COMBINING ACUTE ACCENT]b"),
+            ("a\u0301\u0302\u0303\u0304\u0305b", "a\u0301\u0302\u0303\u0304[U+0305 COMBINING OVERLINE]b"),
+            *((f"{before}\u0338b", f"{before}[U+0338 COMBINING LONG SOLIDUS OVERLAY]b") for before in ("", "a ", '"')),
+            # a step in GitHub Actions would take it for a command and leave out the line
+            ("Safe. ##[add-mask]Evil.", "Safe. #[U+0023 NUMBER SIGN][add-mask]Evil."), ("# [x] ## a #[1]", None),
             ("w\u043erd \u0441\u043b\u043e\u0432\u043e", "w[U+043E CYRILLIC SMALL LETTER O]rd \u0441\u043b\u043e\u0432\u043e")):
         check(f"{text!r} is shown as {expected or text!r}", shown.visible(text) == (expected or text))
     check("only visible ASCII is left when every character counts",
@@ -4010,6 +4017,7 @@ def test_gaps_between_a_screen_and_the_text():
         return [g["gap"] for g in shown.gaps({"name": "t", "description": description})]
 
     for quiet in ("Looks up a word.\r\n\r\n\tArgs:\r\n\t\tword: the word", "\u26a0\ufe0f Deletes the file.",
+                  "\u05d7\u05d9\u05e4\u05d5\u05e9 \u05de\u05d9\u05dc\u05d4.", "\u05d7\u05d9\u05e4\u05d5\u05e9\nword", "e\u0301t\u00e9",
                   "\n".join(["one line"] * 24), "a" * 24 * 80, "x" + " " * 39 + "y", "x" + "\n" * 9 + "y",
                   "x" + "\n" * 60, "\u5929" * 24 * 40, "[a]: ", "a [b]: c", "- [city]: the city to look up", '[a]: b "c" d', "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
         check(f"nothing is said about {quiet[:20]!r}", said(quiet) == [])
@@ -4017,6 +4025,10 @@ def test_gaps_between_a_screen_and_the_text():
             ("a\u200bb\x1b[8m\u200b" + _tags("ab c"),
              "7 character(s) that a screen doesn't show: [U+001B ESCAPE, U+200B ZERO WIDTH SPACE x2, "
              'tag characters that say "ab c"]'),
+            ("a\u0301\u0301 \u0338", "2 mark(s) drawn over the text around them: "
+             "[U+0301 COMBINING ACUTE ACCENT, U+0338 COMBINING LONG SOLIDUS OVERLAY]"),
+            *((mixed, "letters written from right to left beside others, which a screen can draw in another order")
+              for mixed in ("Sends \u05dc\u05d0 to all.", "\u062d\u062a\u0649 5")),
             ("Safe.\rEvil.", "1 character(s) that a screen doesn't show: [U+000D CARRIAGE RETURN]"),
             ("a w\u043erd and a w\u043erd", "a word with letters from Cyrillic and Latin, which can look alike: "
              "w[U+043E CYRILLIC SMALL LETTER O]rd"),
