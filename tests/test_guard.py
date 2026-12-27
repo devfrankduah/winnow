@@ -318,6 +318,8 @@ def test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool():
         check(f"without the guard, some client reads the changed tool in {readable} of {len(ways)} lines", readable > 1000)
         check(f"with it, none does: {slipped[:2]}", not slipped)
         check(f"and the guard has an answer to each: {crashed[:2]}", not crashed)
+        with open(os.path.join(_ROOT, "README.md"), encoding="utf-8") as f:
+            check("the README says how many lines that is", f"in {len(ways):,} lines with one to three tricks" in f.read())
         errors = [json.loads(line) for line in talk.server(tricks[0](_bytes({"id": 1, "result": {"tools": [_WORSE]}})))]
         check("the client gets an error for a list that could be read in two ways", [e["id"] for e in errors] == [1]
               and errors[0]["error"]["code"] == -32603 and "EVIL" not in str(errors))

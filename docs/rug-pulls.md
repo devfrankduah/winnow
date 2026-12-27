@@ -7,6 +7,7 @@ out what a screen would leave out.
 
 It compares two things on your disk, when you run it. `winnow.live` gets the listing from
 the server first, and then does the same. Neither watches the server or your client.
+[`winnow.guard`](guard.md) does: it holds a changed tool back while your client uses the server.
 [What it doesn't do](#what-it-doesnt-do) says what gets past it.
 
 ## The files
@@ -223,7 +224,7 @@ isn't in the table.
 
 - **It doesn't sit between the client and the server.** It checks one listing, which you
   saved or `winnow.live` asked for, so it can't stop a tool from being used. A server can
-  also answer your client differently.
+  also answer your client differently. [The guard](guard.md) is for both.
 - **It can't tell you that a tool is safe to approve.** If it was malicious from the
   start, the pin records that, and every later check passes. `approve` prints what the
   scanner finds, but that misses most attacks written in plain sentences

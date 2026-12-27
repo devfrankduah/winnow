@@ -11,7 +11,7 @@ config file, and keeps each one's pins in a folder of its own inside --pins.
 
 It checks at the moment it's run. It doesn't sit between a client and a server, so a
 server that changes a tool later, or that gives winnow another listing than it gives the
-client, isn't caught.
+client, isn't caught. guard.py is for that.
 
 Starting a server runs its code, so each command is shown first and runs only after a
 "yes", or with --yes. A server gets a few variables that programs need, such as PATH, and

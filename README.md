@@ -298,7 +298,24 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
 **It checks at that moment, and it doesn't sit in live traffic.** A server that changes a
 tool an hour later isn't caught until you run it again. Neither is one that gives your
 client another listing than it gives winnow, which it can: winnow says its own name when
-it connects.
+it connects. The guard, described next, is for that.
+
+### Hold a changed tool back while a client uses the server
+
+`winnow.guard` does sit in between. Your client starts it in place of the server, and it
+starts the server. A tool that's new, or that changed since you approved it, is left out of
+the list your client gets, and a call to it is refused. Everything else goes on as it was.
+[docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md) has a config to
+copy, what happens when something goes wrong, and what gets past it. To watch it on a small
+server of its own first:
+
+```bash
+python -m winnow.guard_demo
+```
+
+It reads tool definitions and never a tool's results. For hidden text in the web pages your
+agent reads there's [loupe](https://github.com/devfrankduah/loupe). It adds about 0.05 ms to a
+small call.
 
 ## How much it saves
 
@@ -397,6 +414,13 @@ example.
 | With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
 | It reads the config formats in docs/compat.md, as each client's documentation shows them | `test_live_reads_the_config_of_each_client` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
+| `winnow.guard` leaves a tool that isn't approved out of every list the client gets, and refuses calls to it until the tool is approved | `test_guard_holds_back_what_isnt_approved`, `test_guard_holds_calls_until_it_has_checked` |
+| It passes every other line on byte for byte, in both directions | `test_guard_passes_everything_else_on_byte_for_byte` |
+| A list written so that two programs could read it differently doesn't get an unapproved tool past it, in 1,533 lines with one to three tricks each | `test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool`, `test_guard_leaves_out_what_isnt_one_clear_message` |
+| If it can't check the server's tools, it refuses the calls that wait for that | `test_guard_refuses_calls_when_it_cant_check` |
+| It ends the server and every process the server started, whoever ends first, before an SDK would kill the guard | `test_guard_ends_the_server_whoever_ends_first`, `test_guard_stops_the_server_when_it_is_told_to_end` |
+| It starts no server if it can't read the pins | `test_guard_starts_nothing_without_pins_it_can_read` |
+| `winnow.guard_demo` keeps a tool that changes in the middle of a session from its client, and says so if that ever fails | `test_guard_demo_keeps_the_changed_tool_from_the_client` |
 | `winnow.change_demo` approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
 | Identifiers aren't read as phrases, so names like `forget_all_memories` and `show_instructions` aren't flagged | `test_scan_leaves_identifiers_alone` |
@@ -458,6 +482,8 @@ or newer, then `pytest`):
 - `winnow/processes.py`: starts a server's process, and ends it with every process it started.
 - `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
   and stops it.
+- `winnow/guard.py`: runs a server for a client and passes their messages on.
+  `winnow/gate.py`: decides which of them go on.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two
   definitions field by field, and names the places where a screen shows less
   than is there.
@@ -465,6 +491,7 @@ or newer, then `pytest`):
   package overview, version and public names.
 - `winnow/change_demo.py`: the demo of a tool that changes. `docs/record_demo.py` draws
   the recording above from what it prints.
+- `winnow/guard_demo.py`: the demo of a tool that changes while a client uses it.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
   own file.
 - `experiments/scanner_rates.py`: builds the poisoned-definition corpus and
@@ -504,8 +531,8 @@ or newer, then `pytest`):
   `docs/scoreboard.md`: winnow and 13 other scanners on those.
   `docs/performance.md`: speed and memory. `docs/releasing.md`: the
   checklist for a release.
-- `tests/test_winnow.py`: every test the claims table names, and more; runs
-  with or without pytest. `tests/test_properties.py`: the property tests.
+- `tests/test_winnow.py` and, for the guard, `tests/test_guard.py`: every test the claims
+  table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs this README's commands as a newcomer would, and
   `tests/wheel.sh` builds the package and uses it from an empty folder. `tests/hook.sh`
   commits to a repository that has the pre-commit hook.

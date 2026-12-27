@@ -55,6 +55,11 @@ test "$status" = 1 && grep '^CHANGED' changed.txt
 echo "They can be checked straight from the server, too:"
 winnow-live --pins pins --yes -- winnow-mcp | grep '4 unchanged, 0 changed, 0 new'
 
+echo "The guard passes a call on if the tool is approved, and only then:"
+call='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"estimate_tokens","arguments":{"text":"hello"}}}'
+echo "$call" | winnow-guard --pins pins --save held.json -- winnow-mcp 2>> log.txt | grep 'rough estimate'
+echo "$call" | winnow-guard --pins none --save held.json -- winnow-mcp 2>> log.txt | grep "didn't pass this call on"
+
 echo "The demos run:"
 python -m winnow.demo | grep 'HIGH risk'
 python -m winnow.change_demo | grep '^CHANGED send_invoice'
