@@ -582,13 +582,15 @@ def _word_patterns():
     """A symbol can stand in for a letter (an APL rho for the p in co\u2374y) or only sit next
     to a word (\u00a1hola), and some do both. So a word is a run of letters and of the symbols
     that look like one: all of them, none, those that aren't punctuation, and those that
-    look like a plain a to z or 0 to 9, with and without the ones at its ends."""
+    look like a plain a to z or 0 to 9, with and without the ones at its ends. It's also all
+    there is between two spaces or quotes: other hyphens look like the one in "read-only"."""
     alike = {ch: double for ch, double in confusables._prototypes().items()
              if not ch.isascii() and double[0].isalnum()}
     signs = [ch for ch in alike if unicodedata.category(ch)[0] != "P"]
     plain = [ch for ch, double in alike.items() if double.isascii() and double.isalnum()]
     runs = ["\\w" + re.escape("".join(symbols)) for symbols in (alike, (), signs, plain)]
-    return [re.compile(f"[{run}]+") for run in runs] + [re.compile(rf"\w(?:[{runs[-1]}]*\w)?")]
+    return ([re.compile(f"[{run}]+") for run in runs] + [re.compile(rf"\w(?:[{runs[-1]}]*\w)?")]
+            + [re.compile(r"""(?: (?! [.,;:!?] (?: [\s"] | \Z ) ) [^\s"] )+""", re.VERBOSE)])
 
 
 def _doubles(was, now):

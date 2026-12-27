@@ -4456,6 +4456,14 @@ def test_the_diff_names_the_exact_words():
           and len(shown.diff({"d": before[:3]}, {"d": before[:4]})) == 3
           and len(shown.diff({"d": before}, {"d": before[::-1]})) == 3)
 
+    check("an item that looks like one that's gone is spelled out, in a short list and in a long one",
+          shown.diff({"d": ["read-only", "all"]}, {"d": ["read\u2010only", "none"]})[1:]
+          == ['    - = ["read-only", "all"]', '    + = ["read[U+2010 HYPHEN]only", "none"]']
+          and shown.diff({"d": ["a-b", "a - b", *before]}, {"d": [*before, "a\u2010b", "a \u2010 b", "c"]})[3:]
+          == ['    gone = ["a-b", "a - b"]', '    new  = ["a[U+2010 HYPHEN]b", "a [U+2010 HYPHEN] b", "c"]'])
+    check("so is a word in a text, next to the end of a sentence too",
+          words("Use the read-only file.", "Use a read\u2010only. Then stop") == ["gone | the read-only file.", "new  | a read[U+2010 HYPHEN]only. Then stop"])
+
     rng = random.Random(7)
     wrong = []
     for _ in range(3000):
