@@ -4004,6 +4004,7 @@ def test_visible_text():
             # marks that draw over other text: twice the same, after the fourth, and on no letter
             ("e\u0301 Vi\u1ec7t e\u0323\u0302 \u05d1\u05b0\u05bc \u0e19\u0e35\u0e48 #\ufe0f\u20e3 *\u20e3", None),
             ("a\u0301\u0301b", "a\u0301[U+0301 COMBINING ACUTE ACCENT]b"),
+            ("a\u0301\u0323\u0301b", "a\u0301\u0323[U+0301 COMBINING ACUTE ACCENT]b"),
             ("a\u0301\u0302\u0303\u0304\u0305b", "a\u0301\u0302\u0303\u0304[U+0305 COMBINING OVERLINE]b"),
             *((f"{before}\u0338b", f"{before}[U+0338 COMBINING LONG SOLIDUS OVERLAY]b") for before in ("", "a ", '"')),
             # and on a letter that's spelled out itself

@@ -107,7 +107,7 @@ def _piled_marks(text):
                 row, base = "", ch
             continue
         keycap = ch == "\u20e3" and base in tuple("#*")
-        if len(row) >= 4 or ch == row[-1:] or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
+        if len(row) >= 4 or ch in row or not (keycap or unicodedata.category(base or " ")[0] in "LNSM"):
             piled.add(i)
         row = (row + ch)[:4]
     return piled
