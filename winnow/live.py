@@ -450,7 +450,10 @@ def _check(server, opts) -> int:
         if saved and (listing == pinned or listing.endswith(".json") and os.path.dirname(listing) == pinned):
             raise ValueError("--save would put its listing among its pins, where it would be read as one")
         _say(f"To check {who}, winnow runs:")
-        print("\n".join(described(server)), flush=True)
+        command = described(server)
+        print("\n".join(command), flush=True)
+        if len(command) >= shown.SCREEN_LINES:
+            _say(f"That's {len(command)} lines, more than a screen shows. Scroll up to read where it starts.")
         if not (opts.yes or _agreed()):
             raise ValueError("you didn't say yes")
         tools = list_tools(server, opts.timeout)

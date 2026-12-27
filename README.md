@@ -217,7 +217,8 @@ CHANGED lookup (description): needs approval again
 ```
 
 It also names other places where a screen shows less than the model reads, like
-an HTML comment or a sentence fifty blank lines down, and it says so when a new
+an HTML comment, a sentence fifty blank lines down or accents piled over other
+letters, and it says so when a new
 tool's name looks like an approved one's. In a set of 1,350 changes made for this, it
 flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
 the same on both sides, if the JSON has the characters themselves and not their
@@ -350,6 +351,7 @@ example.
 | Two definitions that differ show at least one changed field, no two different texts are spelled the same, and a tool's text can't pass for a line of the report on a screen 80 columns wide or more | `test_the_diff_shows_every_change`, `test_every_difference_shows_and_reads_differently`, `test_two_texts_are_never_spelled_the_same`, `test_a_long_line_of_the_report_wraps_behind_a_mark`, `test_a_name_cant_pass_for_what_the_report_says_about_it` |
 | All 381 characters in cleave's list that draw nothing are spelled out and named, and so are its Cyrillic and Greek lookalikes in a Latin word. The list is cleave's, byte for byte | `test_every_character_in_the_corpus_is_spelled_out` |
 | If no gap is named, the text has only characters a screen draws, no comment, no long blank space, and fits on one screen | `test_gaps_between_a_screen_and_the_text`, `test_text_without_a_gap_is_all_on_the_screen` |
+| Whatever a tool, a config or a document has in it, nothing that `winnow.pins`, `winnow.live` or the demo prints can hide, move or rewrite text in a terminal, and nothing in a tool is a command to GitHub's log | `test_nothing_winnow_prints_can_hide_or_move_text` |
 | The tables and the example in docs/rug-pulls.md match the measurement: every change flagged, no unchanged tool flagged | `test_rug_pulls_doc_matches_the_measurement` |
 | New tools need approval, a name confusable with an approved one is named, and removals are reported without needing approval | `test_pins_flag_new_tools_lookalike_names_and_removals` |
 | `check --sarif` writes an alert for each tool that needs approval, on the tool's line, and a new one if the tool changes again | `test_pins_write_sarif_for_code_scanning` |

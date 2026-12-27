@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import sys
 
-from . import convert, scan
+from . import convert, scan, shown
 from .estimate import savings
 from .server import scan_file
 
@@ -33,13 +33,14 @@ _SAMPLE = """<!DOCTYPE html>
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     if len(sys.argv) > 1:
         path = sys.argv[1]
         try:
             with open(path, "rb") as f:
                 md, kind, source = convert.convert_bytes(f.read(), path)
         except (OSError, ValueError) as e:
-            print("error:", e)
+            print("error:", shown.visible(str(e)))
             return
     else:
         print("(no file given, so using a built-in bloated+injected HTML sample)\n")
@@ -49,7 +50,7 @@ def main():
     print("=" * 64)
     print(f"COMPACTED ({kind} -> markdown)")
     print("=" * 64)
-    print(md)
+    print(shown.document(md))       # its text can hold codes that a terminal obeys
 
     s = savings(source, md)
     print("=" * 64)
@@ -60,7 +61,7 @@ def main():
     print("PROMPT-INJECTION SCAN")
     print("=" * 64)
     result = scan_file(source, md, kind)
-    print(scan.format_report(result))
+    print(shown.document(scan.format_report(result)))
 
 
 if __name__ == "__main__":

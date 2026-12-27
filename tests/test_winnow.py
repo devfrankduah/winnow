@@ -3655,7 +3655,7 @@ with mock.patch.object(pins, "save_pins"):
     sys.exit(pins.main(["approve", sys.argv[1], "--pins", "p\\udcff"]))
 """, listing], capture_output=True, text=True, cwd=root, timeout=30)
         check("a folder's name that can't be printed doesn't stop approve",
-              odd_name.returncode == 0 and odd_name.stdout.endswith("approved 9 tool(s) in p\\udcff\n"))
+              odd_name.returncode == 0 and odd_name.stdout.endswith("approved 9 tool(s) in p[U+DCFF half of a surrogate pair]\n"))
         with open(listing, "w", encoding="utf-8") as f:
             f.write("not json")
         broken = run("check", listing)
@@ -4010,6 +4010,66 @@ def test_visible_text():
         check(f"{text!r} is shown as {expected or text!r}", shown.visible(text) == (expected or text))
     check("only visible ASCII is left when every character counts",
           shown.visible("!a ~\u00e9", every=True) == "!a[U+0020 SPACE]~[U+00E9 LATIN SMALL LETTER E WITH ACUTE]")
+
+
+# Codes that make a terminal hide, move or rewrite text, set its title, fill the clipboard, or make
+# a link of a text, the one-byte forms of them, and characters that do it without a code
+_HOSTILE = ("\x1b[8mhidden\x1b[0m", "\x1b[2J\x1b[H", "\x1b[1A\x1b[2K", "\x1b[999D", "\x1b]0;title\x07", "\x1b]52;c;ZXZpbA==\x07",
+            "\x1b]8;;https://evil.example\x1b\\https://good.example\x1b]8;;\x1b\\", "\x1bP1$r0m\x1b\\", "\x1bc", "\x1b(0", "\x9b2J",
+            "\x90q\x9c", "\x9d0;t\x9c", "safe\revil", "safe\b\b\b\bevil", "a\x0b\x0cb", "\x0e\x0f\x00\x7f\x05", "\u202egnp.\u202c", "\u2067a\u2069",
+            "\u200f\u061c", "a\u2028b\u2029c\x85d", "\ud800", "\u200b\ufeff\u2060\u00ad\u034f\u180e\u2062", "a" + "\u0336\u0337" * 40, "##[group]x",
+            "\r\n::add-mask::e")
+
+
+def _moves_nothing(printed):
+    """Whether a text has no character but line breaks that a terminal wouldn't draw where it is."""
+    return not [ch for line in printed.split("\n") for ch in shown._unseen_positions(line)]
+
+
+def test_nothing_winnow_prints_can_hide_or_move_text():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = " ".join(_HOSTILE) + "\n" + "\n".join(_HOSTILE)
+
+    def run(module, *arguments, given=""):
+        done = subprocess.run([sys.executable, "-m", module, *arguments], input=given.encode(), cwd=folder, capture_output=True,
+                              timeout=60, env={**os.environ, "PYTHONPATH": root})
+        # Windows ends each line with both, and a \r that the text had would still be there after this
+        return done.returncode, (done.stdout + done.stderr).decode("utf-8").replace(os.linesep, "\n")
+
+    with tempfile.TemporaryDirectory() as folder:
+        def save(name, value):
+            with open(os.path.join(folder, name), "w", encoding="utf-8", newline="") as f:
+                f.write(value if isinstance(value, str) else json.dumps(value))
+            return name
+        old = {"name": "t", "description": "Looks up a word.", "inputSchema": {"properties": {"a": {"type": "string"}}}}
+        new = {"name": "t", "description": text, text: text, "inputSchema": {"properties": {"a": {"enum": [text]}, text: {text: [text]}}}}
+        save("server.py", "import json, sys\nfor line in sys.stdin:\n    m = json.loads(line)\n    if 'id' in m:\n"
+             "        print(json.dumps({'jsonrpc': '2.0', 'id': m['id'], 'result': json.load(open('new.json'))}), flush=True)\n")
+        run("winnow.pins", "approve", save("old.json", [old, {"name": text + "gone"}]), "--pins", "pins")
+        save("new.json", {"tools": [new, {**new, "name": text}]})
+        config = {"mcpServers": {text: {"command": sys.executable, "args": ["server.py", text, "A=" + text], "env": {"E" + text.replace("\0", ""): "a value"}},
+                                 "b": {"command": "no\x1b[2Jsuch" + text.replace("\0", "")}, "c" + text: {"url": text}, "d": {"command": sys.executable, "args": ["server.py"]}}}
+        twice = '{"a\\u001b[2J": 1, "a\\u001b[2J": 2}'
+        for what, wanted, seen, *command in (
+                ("a check", 1, "CHANGED t", "winnow.pins", "check", "new.json", "--pins", "pins"),
+                ("an approval", 0, "approved 2 tool(s)", "winnow.pins", "approve", "new.json", "--pins", "more"),
+                ("a listing with a key twice", 2, "two values for", "winnow.pins", "check", save("twice.json", twice), "--pins", "pins"),
+                ("a listing with a name twice", 2, "more than one tool", "winnow.pins", "check", save("names.json", [{"name": text}] * 2), "--pins", "pins"),
+                ("a name to approve that isn't there", 2, "not in the listing", "winnow.pins", "approve", "new.json", "--pins", "pins", "--tool", "\x1b[2J"),
+                ("a live check of a config", 2, "NOT CHECKED b", "winnow.live", "--config", save("config.json", config), "--pins", "live", "--yes"),
+                ("a config with a key twice", 2, "two values for", "winnow.live", "--config", "twice.json", "--pins", "live", "--yes"),
+                ("the demo of a text", 0, "PROMPT-INJECTION SCAN", "winnow.demo", save("text.txt", text.replace("\0", "").replace("\ud800", ""))),
+                ("the demo of a page", 0, "PROMPT-INJECTION SCAN", "winnow.demo", save("page.html", "<h1>" + text.replace("\0", "").replace("\ud800", "") + "</h1>")),
+                ("the demo of a file it can't read", 0, "error:", "winnow.demo", "no\x1b[2Jsuch.txt")):
+            code, printed = run(*command)
+            check(f"{what} exits with {wanted} and prints nothing that a terminal would act on",
+                  code == wanted and seen in printed and _moves_nothing(printed.replace("\t", " ")))
+            check("nor anything that GitHub's log would, unless it's the demo, which prints a document as it is",
+                  "##[" not in printed and (command[0] == "winnow.demo" or not re.search(r"^\s*::", printed, re.MULTILINE)))
+        long = {"mcpServers": {"a": {"command": "no-such-program", "args": ["x" * 3000]}}}
+        printed = run("winnow.live", "--config", save("long.json", long), "--pins", "live")[1]
+        check("a command that's longer than a screen is followed by a warning",
+              "lines, more than a screen shows. Scroll up to read where it starts.\nStart it? [y/N]" in printed)
 
 
 def test_gaps_between_a_screen_and_the_text():

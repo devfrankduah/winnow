@@ -419,7 +419,7 @@ def main(argv=None) -> int:
             result = check([t for t in tools if t["name"] in approved["tools"]], pins)
             print(report({**result, "removed": []}))
             save_pins(opts.pins, approved)
-            print(f"approved {len(approved['tools'])} tool(s) in {opts.pins}")
+            print(f"approved {len(approved['tools'])} tool(s) in {shown.visible(opts.pins)}")
             return 0
         result = check(tools, pins)
         if opts.sarif:
