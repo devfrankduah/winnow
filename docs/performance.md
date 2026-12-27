@@ -52,6 +52,10 @@ The other two pages used to be the worst:
 The scan now also looks for phrases with formatting inside them, and that costs time on a
 page that's full of Markdown. The same README page took 9.8 seconds and 322 MB without it.
 
+The table is from the scanner's second version. The third looks for more hidden characters and
+is no slower. I timed one after the other on 2026-12-27, with the machine busier than before.
+The third took 0.11 ms at p50 to the second's 0.13, and 14.7 seconds to 18.6 on the README page.
+
 To run it yourself, on macOS or Linux:
 
 ```bash
