@@ -58,3 +58,4 @@ winnow-live --pins pins --yes -- winnow-mcp | grep '4 unchanged, 0 changed, 0 ne
 echo "The demos run:"
 python -m winnow.demo | grep 'HIGH risk'
 python -m winnow.change_demo | grep '^CHANGED send_invoice'
+python -m winnow.guard_demo | grep 'the new description is in none of them'

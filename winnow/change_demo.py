@@ -38,14 +38,18 @@ for line in sys.stdin:
 '''
 
 
+def _in_package():
+    """The environment for a python that's to find this winnow, by that name."""
+    package = pathlib.Path(__file__).resolve().parent.parent
+    return {**os.environ, "PYTHONPATH": str(package), "PYTHONUTF8": "1",
+            "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")}
+
+
 def _run(folder, expected, *arguments):
     """Show a command, run it, and stop the demo if it doesn't exit with expected."""
     python = os.path.basename(sys.executable)
     print("\n$ " + shlex.join([python, *arguments]), flush=True)
-    package = pathlib.Path(__file__).resolve().parent.parent
-    ran = subprocess.run([sys.executable, *arguments], cwd=folder, encoding="utf-8", stdout=subprocess.PIPE, env={
-        **os.environ, "PYTHONPATH": str(package), "PYTHONUTF8": "1",
-        "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")})
+    ran = subprocess.run([sys.executable, *arguments], cwd=folder, encoding="utf-8", stdout=subprocess.PIPE, env=_in_package())
     print(ran.stdout, end="", flush=True)
     if ran.returncode != expected:
         sys.exit("\nThe demo stops here, because that command didn't do what it should.")

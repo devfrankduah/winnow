@@ -16,12 +16,13 @@ import sys
 import tempfile
 import threading
 import time
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _run_all, check
 
-from winnow import gate, guard, pins
+from winnow import gate, guard, guard_demo, pins
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _LOOKUP = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}
@@ -488,6 +489,31 @@ def test_guard_starts_nothing_without_pins_it_can_read():
         check("the server wasn't started", not os.path.exists(os.path.join(d, "started")))
         code, out, log = run("--pins", "good", "--save", "l.json", command=("no-such-program-here",))
         check(f"a server that can't be started: {log}", code == 2 and "couldn't be started" in log and not out)
+
+
+def test_guard_demo_keeps_the_changed_tool_from_the_client():
+    with tempfile.TemporaryDirectory() as d:
+        ran = subprocess.run([sys.executable, "-m", "winnow.guard_demo"], cwd=_ROOT, capture_output=True, timeout=60,
+                             encoding="utf-8", env={**os.environ, "TMPDIR": d, "TEMP": d, "TMP": d, "PYTHONUTF8": "1"})
+        check("it deletes its folder", os.listdir(d) == [])
+    check(f"it exits 0 and prints no error: {ran.stderr}", (ran.returncode, ran.stderr) == (0, ""))
+    steps = [ran.stdout.find(text) for text in (
+        "approved 1 tool(s) in pins", "gets:\n  send_invoice: Emails an invoice to a customer.\n", "gets:\n  The invoice is on its way.",
+        "the server says that its tools changed", "gets:\n  no tools", "gets:\n  an error: winnow didn't pass this call on",
+        "held back until you approve it: send_invoice (changed)", "CHANGED send_invoice (description)", "in none of them")]
+    check("the client has the tool, the tool changes, and then the client doesn't have it", -1 not in steps and steps == sorted(steps))
+
+    def without(instead):
+        """How the demo ends if its client starts something else than the guard."""
+        real, printed = guard_demo._Client.__init__, io.StringIO()
+        with mock.patch.object(guard_demo._Client, "__init__", lambda self, command, folder: real(self, instead, folder)), \
+                contextlib.redirect_stdout(printed):
+            try:
+                guard_demo.main()
+            except SystemExit as e:
+                return e.code
+    check("with no guard, the demo sees that the new description got through", "reached the client" in without(["server.py"]))
+    check("it stops if the guard ends", "because the guard ended" in without(["-c", "raise SystemExit"]))
 
 
 if __name__ == "__main__":
