@@ -106,7 +106,8 @@ def main():
         if any(AFTER in line for line in client.got):
             sys.exit("\nThe new description reached the client. That's a bug in winnow.")
         print("\nThis is what the client didn't see:")
-        _run(folder, 1, "-m", "winnow.pins", "check", "held.json", "--pins", "pins")
+        held, = pathlib.Path(folder).glob("held-*.json")
+        _run(folder, 1, "-m", "winnow.pins", "check", held.name, "--pins", "pins")
         print(f"\nThe client got {len(client.got)} messages, and the new description is in none of them.")
 
 

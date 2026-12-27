@@ -6,6 +6,7 @@ without a process, by giving it lines. Like test_winnow.py, this runs without py
 """
 
 import contextlib
+import glob
 import io
 import json
 import os
@@ -78,6 +79,13 @@ class _Talk:
         return self.server({"method": "notifications/tools/list_changed"})
 
 
+def _saved(path):
+    """Where the guard put the one list that it saved for --save path."""
+    name, ending = os.path.splitext(path)
+    found, = glob.glob(glob.escape(name) + "-*" + ending)
+    return found
+
+
 def _is_own_request(lines):
     return len(lines) == 1 and json.loads(lines[0])["method"] == "tools/list" and "winnow-" in json.loads(lines[0])["id"]
 
@@ -121,7 +129,7 @@ def test_guard_holds_back_what_isnt_approved():
                   "tools": [_LOOKUP], "nextCursor": "b", "ttlMs": 5}}])
         check("the guard asks for the whole list", _is_own_request(talk.sent))
         check("the client gets none of that", talk.lists(_LOOKUP, _WORSE, new) == [])
-        with open(talk.saved, encoding="utf-8") as f:
+        with open(_saved(talk.saved), encoding="utf-8") as f:
             check("the whole list is saved, for a person to read", json.load(f) == {"tools": [_LOOKUP, _WORSE, new]})
         check("the note says what's held back and how to approve it",
               "send (changed), new (new)" in talk.notes[0][0] and "winnow.pins check " in talk.notes[1][1]
@@ -241,9 +249,32 @@ def test_guard_refuses_calls_when_it_cant_check():
               and talk.lists(_LOOKUP) == [] and len(talk.sent) == 1)
         check("an answer to the guard that comes twice or late goes nowhere",
               talk.server({"id": own, "result": {"tools": [_WORSE]}}) == talk.lists(_WORSE) == [] and talk.sent == [])
-        os.mkdir(talk.saved)
+        open(os.path.join(talk.folder.name, "file"), "x").close()
+        talk.gate.saved = os.path.join(talk.folder.name, "file", "x"), ".json"    # a file can't have one in it
         talk.changes()
         check("the guard goes on when it can't save the list", talk.lists(_WORSE) == [] and "couldn't save" in talk.notes[-1][0])
+
+
+def test_guard_cant_have_a_list_changed_after_someone_read_it():
+    with _Talk(_LOOKUP) as talk:
+        talk.client({"id": 1, "method": "tools/list"})
+        talk.changes()
+        talk.lists(_SEND)
+        read = _saved(talk.saved)
+        check("the commands name the file that was saved", all(read in command for command in talk.notes[-1][1:]))
+        talk.changes()
+        talk.lists(_WORSE)
+        check("another list gets another file, and the first is gone", _saved(talk.saved) != read and not os.path.exists(read))
+        done = subprocess.run([sys.executable, "-m", "winnow.pins", "approve", read, "--pins", talk.pins],
+                              capture_output=True, text=True, encoding="utf-8", cwd=_ROOT)
+        check(f"so a late approval approves nothing: {done.stderr}", done.returncode == 2 and set(pins.load_pins(talk.pins)["tools"]) == {"lookup"})
+        talk.changes()
+        talk.lists(_SEND)
+        check("the same list has the same name again", _saved(talk.saved) == read)
+        talk.approve(_LOOKUP, _SEND)
+        talk.changes()
+        talk.lists(_SEND)
+        check("and stays there for whoever still reads it", _saved(talk.saved) == read)
 
 
 class _Pairs(list):
@@ -402,7 +433,7 @@ def test_guard_runs_a_server_for_a_client():
         session.process.stdin = None
         code, _, log, gone = session.ends()
         check("and the log says so", "held back until you approve it: lookup (changed)" in log and gone and code == 0)
-        done = subprocess.run([sys.executable, "-m", "winnow.pins", "check", session.saved, "--pins", session.pids + ".pins"],
+        done = subprocess.run([sys.executable, "-m", "winnow.pins", "check", _saved(session.saved), "--pins", session.pids + ".pins"],
                               capture_output=True, text=True, encoding="utf-8", cwd=_ROOT)
         check("winnow.pins reads the list that it saved", done.returncode == 1 and "CHANGED lookup" in done.stdout)
 

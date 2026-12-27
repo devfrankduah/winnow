@@ -149,7 +149,8 @@ def _arguments(argv):
     parser.add_argument("command", nargs="+", help="the server's command, after --")
     parser.add_argument("--pins", required=True, help="the folder of pins that winnow.pins approve writes")
     parser.add_argument("--save", required=True, metavar="FILE",
-                        help="where to put the server's list when something in it needs approval")
+                        help="where to put the server's list when something in it needs approval. "
+                             "A hash of the list is added to the name")
     return parser.parse_args(argv)
 
 

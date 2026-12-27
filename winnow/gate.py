@@ -7,6 +7,7 @@ process and no pipe in here. docs/guard.md says what happens to each kind of mes
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import os
@@ -109,7 +110,8 @@ class Gate:
     wait. The lines for the client are returned, since sending those can take a while."""
 
     def __init__(self, folder, saved, to_server, say, clock=time.monotonic):
-        self.folder, self.saved, self.to_server, self.say, self.clock = folder, saved, to_server, say, clock
+        self.folder, self.to_server, self.say, self.clock = folder, to_server, say, clock
+        self.saved, self.last_saved = os.path.splitext(saved), None
         self.lock = threading.Lock()
         self.allowed = set()    # the tools that the guard's last listing had as they were approved
         self.waiting = []       # the calls that wait for a listing, as _messages gives them
@@ -289,10 +291,22 @@ class Gate:
             names.append(f"and {len(held_back) - MAX_NAMES} more")
         self.say(f"held back until you approve it: {', '.join(names)}")
         try:
-            os.makedirs(os.path.dirname(self.saved) or ".", exist_ok=True)
-            pins._write(self.saved, {"tools": tools})
+            saved = self._save({"tools": tools})
         except (OSError, ValueError, RecursionError) as e:
             self.say(f"couldn't save the list for you to read: {_reason(e)}")
             return
-        self.say("to read it and to approve it:", pins_command("check", self.saved, self.folder),
-                 pins_command("approve", self.saved, self.folder))
+        self.say("to read it and to approve it:", pins_command("check", saved, self.folder),
+                 pins_command("approve", saved, self.folder))
+
+    def _save(self, listing):
+        """Write a list to a file of its own and return the path. Its hash is in the name, so
+        a server that changes a tool after someone read the list can't change what they approve."""
+        name, ending = self.saved
+        path = f"{name}-{pins.definition_hash(listing)[:32]}{ending}"
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        pins._write(path, listing)
+        if self.last_saved not in (None, path):     # or a server could fill the disk
+            with contextlib.suppress(OSError):
+                os.unlink(self.last_saved)
+        self.last_saved = path
+        return path
