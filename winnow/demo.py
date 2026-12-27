@@ -14,7 +14,7 @@ import sys
 
 from . import convert, scan, shown
 from .estimate import savings
-from .server import scan_file
+from .tools import scan_file
 
 # a deliberately bloated HTML sample that ALSO hides an injection, for the
 # zero-argument demo

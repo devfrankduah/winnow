@@ -433,6 +433,8 @@ or newer, then `pytest`):
 
 ## What's inside
 
+- `winnow/tools.py`: the server's four tools. `winnow/fixture.py`: its
+  [poisoned tools](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md) for testing scanners.
 - `winnow/server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over
   stdio, built from scratch. Handling a message is separate from reading and
   writing the pipes, so tests can call it directly.

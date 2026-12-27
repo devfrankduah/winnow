@@ -41,8 +41,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from winnow import __version__, confusables, convert, files, pins, scan, shown
 from winnow.estimate import estimate_tokens, savings
-from winnow.server import (CALL_SECONDS, FIXTURE_CANARY, FIXTURE_FLAG, MAX_MESSAGE_BYTES,
-                           MAX_OUTPUT_CHARS, WinnowServer)
+from winnow.fixture import FIXTURE_CANARY, FIXTURE_FLAG
+from winnow.server import CALL_SECONDS, MAX_MESSAGE_BYTES, MAX_OUTPUT_CHARS, WinnowServer
 
 _PASS = 0
 _FAIL = 0
@@ -2315,8 +2315,8 @@ def test_an_alarm_after_the_call_does_nothing():
 
 def test_the_server_starts_with_a_time_limit():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    script = ("from winnow import server\n"
-              "server.TOOLS['limit'] = ('', {}, lambda args, root: server._ok(\n"
+    script = ("from winnow import server, tools\n"
+              "server.TOOLS['limit'] = ('', {}, lambda args, root: tools.ok(\n"
               "    str(__import__('signal').getitimer(0)[0] > 25)))\n"
               "server.main([])")
     proc = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
