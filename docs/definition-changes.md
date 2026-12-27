@@ -174,7 +174,8 @@ releases were read again:
   after this check. One of the 30 is an upgrade that led to the second correction.
 - **What these checks can't show.** No person has read these 60 upgrades by hand yet. The
   draws passed over 9 and 14 upgrades with more than 1,000 changed lines, so big releases
-  are checked less. Neither of the two servers above is among the last 30.
+  are checked less. Neither of the two servers above is among the last 30. A
+  [second reader](#a-second-reader) has since read the same 60 and 60 more.
 - **Errors found later, and left in.** The source was then searched by name for tools and
   parameters, in the 313 upgrades that don't ask and in the 85 where the program saw only new
   wording. It had misread seven:
@@ -202,8 +203,11 @@ Mcp-Brasil/mcp-brasil from v0.3.0 on, samuelgursky/davinci-resolve-mcp and
 zereight/gitlab-mcp. A change to a tool that isn't shown wouldn't make winnow ask, so for
 someone with the usual settings the numbers above can be too high. Without those eight the first row is 248 of 466 (53%, 43 to 63%).
 
-**Two things were done differently from the protocol:** the two corrections, and leaving out
-servers in the paragraph above, which was decided after seeing the results. The sample
+**Three things were done differently from the protocol:** the two corrections, leaving out
+servers in the paragraph above, which was decided after seeing the results, and one server's
+tags. qybaihe/bla tags its releases as `bla-agents-3.10.0`, a form that rule 2 doesn't list
+and the program accepts. A recount from the data noticed it after the results were known,
+so the server stays in. Without it the first row is 366 of 655 (56%, 48 to 64%). The sample
 stayed as it was. Seven servers that the first reader couldn't read weren't tried again.
 
 - **10 of 726 releases weren't readable** by the fourth rule, 9 of them from one server, and
@@ -211,6 +215,66 @@ stayed as it was. Seven servers that the first reader couldn't read weren't trie
 - **A tool's text can come from somewhere the source doesn't show**, such as a library or a
   website. 20 upgrades (3%) changed only the version asked for of a library that turns code
   into definitions. They aren't in either row.
+
+## A second reader
+
+The two checks of 30 upgrades each had one reader. Another one has now read the same 60
+diffs, mixed at random with 60 new ones that were drawn by the same rule. Both readers were
+language models, from two companies. The second wasn't shown the first one's answers and
+was told not to look for them, but they were public by then and nothing stopped it.
+
+**On the 60 upgrades that both read, they agree on 58**, with the same numbers of new,
+changed and removed tools. That's 97%, and Cohen's kappa is 0.93. If nearly all the answers
+were the same, 58 of 60 would say little. They aren't:
+
+| Who, and which upgrades | Ask again | Don't | Unclear |
+| --- | --- | --- | --- |
+| First reader, the 60 that both read | 21 | 38 | 1 |
+| Second reader, the same 60 | 21 | 38 | 1 |
+| The program, the 60 new ones | 34 | 24 | 2 |
+| Second reader, the same 60 | 33 | 25 | 2 |
+
+Two readers who gave these answers as often, but at random, would agree on about 31 of the
+60. What the numbers can't show is how well they agree on hard cases: each called one upgrade
+unclear, and it wasn't the same one. These are the two where they differ:
+
+| Upgrade | First reader | Second reader | The second reader's note |
+| --- | --- | --- | --- |
+| AgentDeskAI/browser-tools-mcp v2.0.0 to v2.0.2 | no | unclear | Exported LIMITS.logLimit.default changed 50 to 500; tool definitions missing to verify if schema uses it. |
+| cjo4m06/mcp-shrimp-task-manager v1.0.20 to v1.0.21 | unclear | no | Made template loading async via getDataDir/roots; all 15 tool schemas and built-in descriptions unchanged. |
+
+The first reader was right about browser-tools-mcp: that default is a setting of its
+connector and isn't in any tool. For mcp-shrimp-task-manager, what the release changes is
+where it looks for a user's own templates, which can replace a tool's description. With
+none of those, nothing changes for a client.
+
+**On the 60 new ones, the second reader says that 33 ask again, 25 don't and 2 are unclear.**
+The program gives the same answer for 55 (kappa 0.84), and the same numbers of tools too for
+52. This is where they differ:
+
+| Upgrade | The program | Second reader | The second reader's note |
+| --- | --- | --- | --- |
+| apify/apify-mcp-server v0.21.4 to v0.21.5 | yes, 4 changed | yes, 6 changed | send-server-actor-request, apify-api-write, get-dataset-items inputSchemas and get-dataset, call-actor, get-actor-run outputSchemas changed; exact count uncertain (shared/dynamic schemas). |
+| chrisryugj/korean-law-mcp v4.15.55 to v4.15.56 | unclear | no | Only runtime page-mismatch handling and output text in constitutional-decisions and precedent search; no tool definitions changed. |
+| apify/apify-mcp-server v0.22.0 to v0.23.0 | yes, 1 changed | yes, 2 changed | fetch-actor-details changed outputSchema input/output descriptions; dynamic direct Actor tools changed outputSchema; isClaudeClient may alter descriptions (exact count unknown). |
+| taylorwilsdon/google_workspace_mcp v2.2.0 to v2.2.1 | yes, 7 changed | yes, 9 changed | Changed 9 tools: 3 comment tools (annotations/docs), manage_event (this_and_following), batch_update_doc (insert_person), 4 Gmail read tools (include_links/include_headers). |
+| zhizhuodemao/js-reverse-mcp v3.0.1 to v3.0.2 | yes, 1 changed | no | Removed redundant .optional() after .default() on listNetworkRequests params; JSON schema unchanged under standard Zod conversion. |
+| chrisryugj/korean-law-mcp v4.15.66 to v4.15.67 | unclear | yes, 7 changed | Changed descriptions/schemas/titles for 7 directory tools: advanced_search, get_linked_ordinances, get_delegated_laws, get_linked_laws_from_ordinance, chain_full_research, chain_document_review, analyze_document. |
+| zereight/gitlab-mcp v2.3.23 to v2.3.24 | no | unclear | GitLabTagSchema fields loosened to nullish; diff omits tool registrations, so unclear whether sent as outputSchema. |
+| chrisryugj/korean-law-mcp v4.15.50 to v4.15.51 | yes, 1 changed | unclear, 1 changed | getPrecedentTextSchema caseNumber description changed; missing tool-registry/tool-profiles to tell if get_precedent_text is in tools/list or only execute_tool. |
+
+- The program is wrong about js-reverse-mcp. Dropping `.optional()` after `.default()` gives
+  the same JSON schema, so a client sees no change. It counts as asking in the tables above.
+- It's right about gitlab-mcp, where no tool has an output schema.
+- korean-law-mcp's `get_precedent_text` did change in v4.15.51, but it isn't one of the tools
+  that the server lists.
+- The program left doubt over two upgrades. The second reader says that one of them asks.
+- For the three where only the counts differ, nobody has settled who is right. They ask
+  either way.
+
+The new draw passed over 30 upgrades with more than 1,000 changed lines, so the big ones
+are still checked less. Two language models can also make the same mistake, so their
+agreement isn't proof. No person has read any of the 120.
 
 # The protocol
 

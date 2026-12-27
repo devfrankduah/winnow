@@ -251,8 +251,10 @@ def audit(folder):
     servers = json.loads(RESULTS.read_text(encoding="utf-8"))["servers"]
     upgrades = [(s["repo"], old["tag"], new["tag"]) for s in servers for old, new in zip(s["releases"], s["releases"][1:])
                 if old["readable"] and new["readable"]]
-    known = {(row["repo"], row["from"], row["to"]) for each in json.loads(AUDIT.read_text(encoding="utf-8"))["readings"]
-             for row in each["read"]} if AUDIT.exists() else set()
+    known = set()
+    if AUDIT.exists():
+        done = json.loads(AUDIT.read_text(encoding="utf-8"))
+        known = {_upgrade(row) for each in done["readings"] + done["second_reader"] for row in each["read"]}
     random.Random(SEED + len(known)).shuffle(upgrades)
     upgrades = [upgrade for upgrade in upgrades if upgrade not in known]
     out = pathlib.Path(folder) / "audit"
@@ -326,6 +328,34 @@ def asks_in_a_month(server):
     return sum(map(asks_again, server["upgrades"])) / max(1, (max(days) - min(days)).days) * 365.25 / 12
 
 
+def second_reader():
+    """What two readers of the same diffs said, and what the program said of the ones that only
+    the second has read: ("asks", new, changed, removed) for each, with the second one's note."""
+    audit = json.loads(AUDIT.read_text(encoding="utf-8"))
+    first = {_upgrade(row): _answer(row) for each in audit["readings"] for row in each["read"]}
+    program = {(server["repo"], upgrade["to"]): _answer(
+                   {**upgrade, "asks": "yes" if asks_again(upgrade) else "unclear" if may_ask_again(upgrade) else "no"})
+               for server in json.loads(RESULTS.read_text(encoding="utf-8"))["servers"] for upgrade in server["upgrades"]}
+    both, new = audit["second_reader"]
+    return ([(_upgrade(row), first[_upgrade(row)], _answer(row), row["note"]) for row in both["read"]],
+            [(_upgrade(row), program[row["repo"], row["to"]], _answer(row), row["note"]) for row in new["read"]])
+
+
+def kappa(pairs):
+    """Cohen's kappa: how far two readers agree beyond what their shares of each answer give."""
+    one, other = (collections.Counter(answers) for answers in zip(*pairs))
+    by_chance = sum(one[answer] * other[answer] for answer in one) / len(pairs) ** 2
+    return (sum(a == b for a, b in pairs) / len(pairs) - by_chance) / (1 - by_chance)
+
+
+def _upgrade(row):
+    return row["repo"], row["from"], row["to"]
+
+
+def _answer(row):
+    return tuple(row[part] for part in ("asks", "new", "changed", "removed"))
+
+
 def tables():
     """{title: Markdown}, as in docs/definition-changes.md."""
     servers = json.loads(RESULTS.read_text(encoding="utf-8"))["servers"]
@@ -344,6 +374,18 @@ def tables():
         return row(field, lambda upgrade: upgrade[field] > 0)
     head = "| {} | Upgrades | Share | 95% interval, by server | if every upgrade were independent |\n" + "| --- " * 5 + "|"
     each = sorted(servers, key=lambda s: -statistics.mean(map(asks_again, s["upgrades"])))
+    both, alone = second_reader()
+
+    def differ(pairs, other):
+        return "\n".join([f"| Upgrade | {other} | Second reader | The second reader's note |", "| --- " * 4 + "|", *(
+            f"| {repo} {old} to {new} | {words(one)} | {words(two)} | {note} |"
+            for (repo, old, new), one, two, note in pairs if one != two)])
+
+    def words(answer):
+        counts = [f"{n} {part}" for n, part in zip(answer[1:], ("new", "changed", "removed")) if n and n != "?"]
+        return ", ".join([answer[0], *counts])
+    said = [("First reader, the 60 that both read", both, 1), ("Second reader, the same 60", both, 2),
+            ("The program, the 60 new ones", alone, 1), ("Second reader, the same 60", alone, 2)]
     return {
         "main": "\n".join([head.format("What winnow would do"), row("ask again, at least", asks_again),
                             row("ask again, at most", may_ask_again)]),
@@ -355,7 +397,11 @@ def tables():
         "servers": "\n".join(["| Server | Releases | Asks again | Times a month | Tools, first and last |", "| --- " * 5 + "|", *(
             f"| {s['repo']} | {s['releases'][0]['tag']} to {s['releases'][-1]['tag']} | {sum(map(asks_again, s['upgrades']))} of "
             f"{len(s['upgrades'])} | {asks_in_a_month(s):.1f} | {s['releases'][0]['tools']}, {s['releases'][-1]['tools']} |"
-            for s in each)])}
+            for s in each)]),
+        "readers": differ(both, "First reader"), "program": differ(alone, "The program"),
+        "answers": "\n".join(["| Who, and which upgrades | Ask again | Don't | Unclear |", "| --- " * 4 + "|", *(
+            f"| {who} | " + " | ".join(str(sum(pair[place][0] == answer for pair in pairs)) for answer in ("yes", "no", "unclear")) + " |"
+            for who, pairs, place in said)])}
 
 
 # small helpers
