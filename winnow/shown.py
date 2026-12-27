@@ -321,8 +321,9 @@ def can_change_places(line: str) -> bool:
     if line.isascii():
         return False
     ways = [unicodedata.bidirectional(ch) for ch in line]
-    numbers = sum(way == "AN" for way, _ in itertools.groupby(ways))
-    return numbers > 1 or bool({"R", "AL"} & set(ways)) and bool({"L", "EN", "AN"} & set(ways))
+    # one separator between digits, as in a date or a decimal, keeps them one number
+    numbers = re.findall("(?:AN )+(?:CS (?:AN )+)*", "".join(way + " " for way in ways))
+    return len(numbers) > 1 or bool({"R", "AL"} & set(ways)) and bool({"L", "EN", "AN"} & set(ways))
 
 
 def lines(value, every=False, doubles=frozenset()) -> list:
