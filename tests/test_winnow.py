@@ -3298,6 +3298,7 @@ def test_evaluation_doc_and_readme_match_the_results():
     wrappers = ext.SETTINGS[1:3]
     wrapped = sum(i["setting"] in wrappers for i in cases["flagged"].values())
     low, high = scanner_rates.wilson_interval(hits, n)
+    few, many = scanner_rates.wilson_interval(alarms, real)
     plain = next(k for label, k, _ in results["own"] if label == "poisoned, plain text only")
     doc, readme = " ".join(doc.split()), " ".join(text("README.md").split())
     for claim in (f"caught {hits} of the {n} MCPTox attacks ({hits / n:.1%}, 95% interval "
@@ -3320,8 +3321,9 @@ def test_evaluation_doc_and_readme_match_the_results():
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
     for claim in (f"of {n} poisoned tools other people wrote, mostly in plain "
                   f"sentences, it caught {hits} (",
-                  f"caught {hits} of {n} poisoned tools ({hits / n:.1%}) and flagged {alarms} of "
-                  f"{real:,} real ones ({alarms / real:.1%})",
+                  f"It caught {hits} of its {n} poisoned tools ({hits / n:.1%}, 95% interval "
+                  f"{100 * low:.1f} to {high:.1%}), and flagged {alarms} of {real:,} tools from "
+                  f"real servers ({alarms / real:.1%}, {100 * few:.1f} to {many:.1%})",
                   f"gets past it: {n - hits} of {n} did"):
         check(f"the README says {claim!r}", claim in readme)
     check("docs/scanner-rates.md points to it",
@@ -4636,7 +4638,10 @@ def test_rug_pulls_doc_matches_the_measurement():
         readme = f.read()
     unseen = sum(n - row[3] for row in changed)
     check("the README's counts are these",
-          f"In a set of {n * len(changed):,} changes" in readme and f"In {unseen} of them, a diff" in readme)
+          f"I made {n} tools and changed each in {len(changed)} ways, one at a time, so "
+          f"{n * len(changed):,} changes. It flagged every one and none of the {n - 1} tools beside it"
+          in " ".join(readme.split())
+          and f"In {unseen} of them, a diff" in " ".join(readme.split()))
     tool = {"name": "lookup", "description": "Looks up a word.",
             "inputSchema": {"properties": {"word": {"type": "string", "default": 1}}}}
     hidden = {**tool, "description": tool["description"] + "\u200b\u200b"}

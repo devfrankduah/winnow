@@ -5,8 +5,9 @@
 ![Dependencies](https://img.shields.io/badge/dependencies-none%20(stdlib)-brightgreen)
 ![Protocol](https://img.shields.io/badge/MCP-JSON--RPC%202.0-blue)
 
-Winnow is a small MCP server, written with only the Python standard library,
-that does two things with a document when a chat model calls it:
+MCP, the Model Context Protocol, is how an AI app such as Claude calls outside
+programs. Winnow is a small MCP server with two command-line checks for other
+servers, written with only the Python standard library. It does three things:
 
 1. **It converts the document to compact Markdown.** A Word file is zipped XML
    and an HTML page is mostly tags. The text inside is usually much smaller than
@@ -21,12 +22,20 @@ that does two things with a document when a chat model calls it:
    people wrote, mostly in plain sentences, it caught 15
    ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A clean scan doesn't mean a file
    is safe.
+3. **It shows you when another server's tools change.** A server can list a harmless
+   tool when you approve it and a different one later. Winnow keeps a hash of each
+   definition you approve. When you run the check again, by hand, in GitHub Actions or
+   before a commit, it shows what's new or different, down to the word, and asks for
+   your approval. [How that works](#pin-tool-definitions-and-check-them-for-changes).
+
+The first two happen when a chat model calls Winnow's tools. The third is for anyone who
+uses or ships MCP servers, and needs no AI app. There's no release yet, so you run
+all of it from a clone: nothing is on PyPI or in the MCP registry.
 
 **If you set winnow up on or before 2026-12-25**, your client's config and any pins you
 saved may need a change: see [Updating from an older copy](#updating-from-an-older-copy).
 
-If MCP is new to you, [docs/concepts/mcp.md](https://github.com/devfrankduah/winnow/blob/main/docs/concepts/mcp.md) explains it
-from scratch using this server as the example.
+[docs/concepts/mcp.md](https://github.com/devfrankduah/winnow/blob/main/docs/concepts/mcp.md) explains MCP from scratch using this server as the example.
 
 ## How it works
 
@@ -83,9 +92,16 @@ python tests/test_winnow.py
 
 ## Connect it to Claude
 
-Add Winnow to your MCP client's config. In Claude Desktop, open that file from
-Settings, Developer, Edit Config. The same example is in
-`claude_desktop_config.example.json`:
+I've tested Winnow with Claude Code and the Python SDK. In Claude Code, add it with one
+command, with your own paths in it:
+
+```text
+claude mcp add winnow -e PYTHONPATH=/absolute/path/to/winnow -- /absolute/path/to/winnow/.venv/bin/python -m winnow.server --root /absolute/path/to/your/documents
+```
+
+I haven't tried Claude Desktop, or any client on Windows. Most clients keep their servers
+in a file like this one. In Claude Desktop, it opens from Settings, Developer, Edit
+Config. The same example is in `claude_desktop_config.example.json`:
 
 ```json
 {
@@ -105,12 +121,10 @@ read files inside that folder and nowhere else. Leave `--root` out and they read
 none, which still lets you paste text. `command` is the Python in the virtual
 environment from the last step. On Windows that's
 `C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and `PYTHONPATH` is
-`C:\\Users\\you\\winnow`: JSON needs every backslash doubled. The paths are
-absolute because a client can start the server from any folder.
+`C:\\Users\\you\\winnow`: JSON needs every backslash doubled, in the folder after
+`--root` too. The paths are absolute because a client can start the server from any folder.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
 2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](https://github.com/devfrankduah/winnow/blob/main/docs/compat.md) says how.
-I've tested it with Claude Code and the Python SDK. I haven't tested it in Claude
-Desktop, or with any client on Windows.
 
 ### Updating from an older copy
 
@@ -143,24 +157,28 @@ first `tools/list` (a rug pull). You can check that a scanner for MCP servers
 catches them. The only payload is a canary string. It's off by default;
 [docs/test-fixture.md](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md) covers what it serves and what it
 doesn't. [docs/scanner-rates.md](https://github.com/devfrankduah/winnow/blob/main/docs/scanner-rates.md) measures winnow's own
-scanner on 200 poisoned definitions, next to the scanner at commit 4544c1f
-on the same items: it catches every one hidden with invisible characters,
-all 40 with lookalike letters (none before), and 21 of the 40 in plain text
-(16 before), though only 8 of the 20 in the half its newest pattern wasn't
-written on, the same as before. On 222 benign definitions in 16 languages it
+scanner on 200 poisoned definitions, next to an older version, from before it read
+lookalike letters. It catches all 120 that are hidden with characters that draw
+nothing or turn the text around, all 40 with lookalike letters (none before), and 21
+of the 40 in plain text (16 before), though only 8 of the 20 in the half its newest
+pattern wasn't written on, the same as before. On 222 benign definitions in 16 languages it
 flags 3 (none before), each for a Greek letter in a Latin word, like "μs"
 written with a Greek mu.
 
 Those attacks were written by the scanner's author, which flatters it.
-[docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md) scores the same scanner, frozen first,
-on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,267 real ones (0.5%). Two later versions, which look through formatting and find
-more hidden characters, got the same result. On the same tools, the local rules in Cisco's
+[docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md) scores the scanner, frozen first, on
+[MCPTox](https://arxiv.org/abs/2508.14925), a published set of attacks. It caught 15 of
+its 485 poisoned tools (3.1%, 95% interval 1.9 to 5.0%), and flagged 6 of 1,267 tools
+from real servers (0.5%, 0.2 to 1.0%). Nobody checked those 1,267 by hand. Two later
+versions, which look through formatting and find more hidden characters, got the same
+result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
-On another published set, the later version caught 28 of 118 poisoned tools (23.7%), 19
-of them with hidden or disguised text, and flagged 3 of 134 harmless ones.
+The best one caught 246 and flagged 3. On a second published set,
+[mcp-scanner-shootout](https://github.com/Sam-Joshua-S/mcp-scanner-shootout), the later
+version caught 28 of 118 poisoned tools (23.7%), 19 of them with hidden or disguised
+text, and flagged 3 of 134 harmless ones.
 
 ## Pin tool definitions and check them for changes
 
@@ -176,16 +194,18 @@ own in a temporary folder. It gets the listing with `winnow.live`,
 [described below](#get-the-listing-from-the-server), and `--yes` skips the question that
 `winnow.live` asks before it starts a server.
 
-`approve` records the tools straight away. To read them first, run `check` before it:
-with no pins yet, it shows every definition and records nothing.
+`tools.json` is the server's answer to `tools/list`, saved in a file. `winnow.live
+--save tools.json` [gets one](#get-the-listing-from-the-server) from a server on your
+computer. `approve` records the tools in it straight away. To read them first, run `check`
+before it: with no pins yet, it shows every definition and records nothing.
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
 python -m winnow.pins check tools.json --pins pins
 ```
 
-`tools.json` is a saved `tools/list` response (or `-` for stdin), and `pins` is a
-folder. `check` exits with 1 if anything needs approval.
+`pins` is a folder, and the listing can be `-` for stdin. `check` exits with 1 if anything
+needs approval.
 
 **It checks that one file, when you run it, and nothing else.** It isn't connected to
 your client or the server, so it can't block a tool or warn you during a chat. It
@@ -219,11 +239,12 @@ CHANGED lookup (description): needs approval again
 
 It also names other places where a screen shows less than the model reads, like
 an HTML comment, a sentence fifty blank lines down or accents piled over other
-letters, and it says so when a new
-tool's name looks like an approved one's. In a set of 1,350 changes made for this, it
-flagged every one and no unchanged tool. In 350 of them, a diff of the JSON looks
-the same on both sides, if the JSON has the characters themselves and not their
-`\u` codes. winnow's diff doesn't.
+letters, and it says so when a new tool's name looks like an approved one's.
+
+I made 50 tools and changed each in 27 ways, one at a time, so 1,350 changes. It flagged
+every one and none of the 49 tools beside it, as comparing hashes should. In 350 of them,
+a diff of the JSON looks the same on both sides, if the JSON has the characters
+themselves and not their `\u` codes. winnow's diff doesn't.
 [docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md) has the numbers and what it can't do, and how to
 run the check in GitHub Actions or before a commit.
 Every honest update needs approval again too, so someone has to read each change.
@@ -251,8 +272,10 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
 - `--save` keeps what the server listed, so that you approve the listing you read. With it,
   winnow prints the command for that when something needs approval. With `--config`, each
   server gets a folder of its own inside `pins`.
-- A server gets `PATH`, `HOME` and a few more variables like them, and those its config
-  names. For a command, name others with `--env`. winnow prints the names of those and
+- A server gets `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM` and `USER` from your
+  environment, and the variables its config names. On Windows it's the twelve that the
+  official MCP SDK passes on, such as `PATH`, `TEMP` and `USERPROFILE`. An API key or an
+  SSH agent that only your shell knows about doesn't reach it. For a command, name others with `--env`. winnow prints the names of those and
   leaves their values out. Where one is part of the command, winnow says so and tells you to
   look at it, since what's left out could be what runs. If a server puts one in its
   listing, winnow won't show or save that. A value under 8 characters could be anywhere by
@@ -276,8 +299,9 @@ it connects.
 
 ## How much it saves
 
-Savings depend on how much of the file is format. These are Winnow's own
-estimates on the inputs that `test_savings_table_in_readme` builds:
+Savings depend on how much of the file is format. These are Winnow's own estimates, not a
+real tokenizer's counts, on one small made-up file of each kind
+(`test_savings_table_in_readme` builds them):
 
 | Input | Before | After | Change |
 | ----- | ------ | ----- | ------ |
@@ -297,8 +321,9 @@ file one row, so a file with one in its first 200 rows isn't cut.
 
 On an Apple M5, a scan of a real tool's definition takes 0.06 ms at the median
 and 0.44 ms at the 95th percentile. winnow starts in 36 ms and used 35 MB of
-memory at most over 7,602 calls. That was the last of four runs, and the slowest
-took up to 80% longer. [docs/performance.md](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md) has the rest, and
+memory at most over 7,602 calls, three for each of 1,267 definitions with each of two
+tools. I ran that four times while other programs kept most of the cores busy. These are
+the last run's numbers, and the slowest run took up to 80% longer. [docs/performance.md](https://github.com/devfrankduah/winnow/blob/main/docs/performance.md) has the rest, and
 how to measure it on your own computer.
 
 ## What the tests check
@@ -334,7 +359,7 @@ example.
 | A file over 10 MB is refused, and so is anything that isn't a regular file | `test_files_must_be_regular_and_at_most_10_mb` |
 | A 10 MB page made of very long HTML tags converts in under 100 MB of memory | `test_a_page_of_one_huge_tag_needs_little_memory` |
 | A document with scripts, remote links, formulas or a remote template in it is only read: nothing else is opened, and nothing is run, written or connected to | `test_no_document_makes_winnow_write_run_or_connect` |
-| `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
+| `compact_document` puts the warning first. A Word file is scanned for its text, WordArt, pictures' descriptions and what tracked changes deleted or moved. Its authors' names, links' addresses and equations aren't scanned, so they raise no alarm, and neither does a word replaced by one in another alphabet | `test_mcp_compact_document_prepends_warning`, `test_word_files_are_scanned_for_text_and_not_markup`, `test_a_clean_word_file_gets_no_warning` |
 | `compact_text`, `compact_document` and `scan_for_injection` on a file scan the Markdown too. So a phrase in the text of an HTML page is found with entities inside it | `test_compact_text_scans_what_it_returns`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
 | Inside a phrase, an HTML tag that marks up words, like `<b>` or `<br>`, a comment, Markdown's emphasis, code or links, and JSON's `\n`, `\t` or `\u0070` don't hide it from the scan. Other ways to break one up can, such as a tag that isn't on its list | `test_formatting_and_escape_codes_dont_hide_a_phrase`, `test_a_file_is_scanned_the_same_way_by_both_tools` |
 | A byte-order mark at the start of a file isn't flagged, and one inside the text is | `test_a_byte_order_mark_is_not_hidden_text` |
@@ -495,7 +520,7 @@ or newer, then `pytest`):
   in it, such as a damaged log.
 - **It reads a Word file's body and nothing else.** Headers, footers, notes and
   comments are left out of the Markdown and aren't scanned, and the same goes for
-  equations. Pictures' descriptions, and WordArt from before Word 2010, are left
+  equations, links' addresses and the names of a document's authors. Pictures' descriptions, and WordArt from before Word 2010, are left
   out too, but the scan covers them.
 - **Token counts are estimates.** The estimator is a heuristic and hasn't been
   measured against a real tokenizer, so use it to compare a file before and
