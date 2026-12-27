@@ -222,12 +222,36 @@ def _say(line):
     print("\n".join(shown.wrapped(shown.visible(line))), flush=True)
 
 
+def _confirm(server, who, yes):
+    """Show what would be run, and go on only if someone says yes to it, or has with --yes."""
+    _say(f"To check {who}, winnow runs:")
+    command = described(server)
+    print("\n".join(command), flush=True)
+    if len(command) >= shown.SCREEN_LINES:
+        _say(f"That's {len(command)} lines, more than a screen shows. Scroll up to read where it starts.")
+    if not (yes or _agreed()):
+        raise ValueError("you didn't say yes")
+
+
 def _agreed():
     try:
         return input("Start it? [y/N] ").strip().lower() in ("y", "yes")
     except EOFError:
         print()
         return False
+
+
+def refuse_among_pins(saved, folder):
+    listing, pinned = os.path.realpath(saved), os.path.realpath(folder)
+    if listing == pinned or listing.endswith(".json") and os.path.dirname(listing) == pinned:
+        raise ValueError("--save would put its listing among its pins, where it would be read as one")
+
+
+def pins_command(what, saved, folder):
+    """The winnow.pins command that checks or approves a saved listing."""
+    # a path that begins with a dash would be read as an option
+    saved, folder = (os.path.join(".", path) if path.startswith("-") else path for path in (saved, folder))
+    return f"python -m winnow.pins {what} " + shown.visible(_joined([saved, "--pins", folder]))
 
 
 def _check(server, opts) -> int:
@@ -244,16 +268,9 @@ def _check(server, opts) -> int:
     try:
         if server.problem:
             raise ValueError(server.problem)
-        listing, pinned = os.path.realpath(saved or ""), os.path.realpath(folder)
-        if saved and (listing == pinned or listing.endswith(".json") and os.path.dirname(listing) == pinned):
-            raise ValueError("--save would put its listing among its pins, where it would be read as one")
-        _say(f"To check {who}, winnow runs:")
-        command = described(server)
-        print("\n".join(command), flush=True)
-        if len(command) >= shown.SCREEN_LINES:
-            _say(f"That's {len(command)} lines, more than a screen shows. Scroll up to read where it starts.")
-        if not (opts.yes or _agreed()):
-            raise ValueError("you didn't say yes")
+        if saved:
+            refuse_among_pins(saved, folder)
+        _confirm(server, who, opts.yes)
         tools = list_tools(server, opts.timeout)
         result = pins.check(tools, pins.load_pins(folder))
         report = pins.report(result)
@@ -270,10 +287,7 @@ def _check(server, opts) -> int:
     if not result["needs_approval"]:
         return 0
     if saved:       # not wrapped, so that it can be copied
-        # a path that begins with a dash would be read as an option
-        saved, folder = (os.path.join(".", path) if path.startswith("-") else path for path in (saved, folder))
-        print("To approve what's shown above:\n  python -m winnow.pins approve "
-              + shown.visible(_joined([saved, "--pins", folder])), flush=True)
+        print("To approve what's shown above:\n  " + pins_command("approve", saved, folder), flush=True)
     else:
         _say("To approve it, run this again with --save, and winnow.pins approve on what that saves.")
     return 1
@@ -286,7 +300,7 @@ def _seconds(text):
     return seconds
 
 
-def main(argv=None) -> int:
+def _arguments(argv):
     parser = shown.Arguments(
         prog="python -m winnow.live", allow_abbrev=False,
         description="Start an MCP server, compare its tools with the pins, and stop it. "
@@ -311,6 +325,11 @@ def main(argv=None) -> int:
     missing = [name for name in opts.env if name not in os.environ]
     if missing:
         parser.error("not set: " + ", ".join(missing))
+    return opts
+
+
+def main(argv=None) -> int:
+    opts = _arguments(argv)
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     processes.catch_endings()
     if opts.command:
