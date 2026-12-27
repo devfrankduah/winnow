@@ -99,20 +99,12 @@ class WinnowServer:
         """Process one JSON-RPC message. Returns the message to send back, or None
         when nothing may be sent: for a valid notification, or a response object
         (winnow never sends requests, so there is nothing to match one to)."""
-        if not isinstance(msg, dict):
-            return self._error(None, INVALID_REQUEST,
-                               "a message must be a JSON object (batches are not supported)")
-        if "method" not in msg and ("result" in msg or "error" in msg):
+        if isinstance(msg, dict) and "method" not in msg and ("result" in msg or "error" in msg):
             return None
-        mid = msg.get("id")
-        is_notification = "id" not in msg
-        reply_id = mid if _valid_id(mid) else None
-        if msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
-            return self._error(reply_id, INVALID_REQUEST,
-                               "expected jsonrpc \"2.0\" and a string method")
-        if not is_notification and not _valid_id(mid):
-            return self._error(None, INVALID_REQUEST, "id must be a string or an integer")
-        if is_notification:
+        refusal = self._refuse_message(msg)
+        if refusal is not None:
+            return refusal
+        if "id" not in msg:
             # notifications/initialized, notifications/cancelled, or anything
             # else without an id: a notification never gets a reply
             return None
@@ -122,8 +114,23 @@ class WinnowServer:
         if params is None:
             params = {}
         if not isinstance(params, dict):
-            return self._error(mid, INVALID_PARAMS, "params must be an object")
-        method = msg["method"]
+            return self._error(msg["id"], INVALID_PARAMS, "params must be an object")
+        return self._answer(msg["id"], msg["method"], params)
+
+    def _refuse_message(self, msg):
+        """The error for a message that isn't a valid request or notification, or None."""
+        if not isinstance(msg, dict):
+            return self._error(None, INVALID_REQUEST,
+                               "a message must be a JSON object (batches are not supported)")
+        mid = msg.get("id")
+        if msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
+            return self._error(mid if _valid_id(mid) else None, INVALID_REQUEST,
+                               "expected jsonrpc \"2.0\" and a string method")
+        if "id" in msg and not _valid_id(mid):
+            return self._error(None, INVALID_REQUEST, "id must be a string or an integer")
+        return None
+
+    def _answer(self, mid, method, params):
         meta = params.get("_meta")
         if not isinstance(meta, dict):
             meta = {}
@@ -259,8 +266,7 @@ class WinnowServer:
         return {"jsonrpc": "2.0", "id": mid, "error": error}
 
 
-def main(argv=None):
-    """stdio loop: read newline-delimited JSON-RPC from stdin, reply on stdout."""
+def _arguments(argv):
     # allow_abbrev=False: only the full flag may turn on the poisoned fixture
     parser = shown.Arguments(
         prog="winnow-mcp", description="Winnow MCP server, over stdio.",
@@ -275,6 +281,11 @@ def main(argv=None):
     opts = parser.parse_args(argv)
     if opts.root is not None and not os.path.isdir(opts.root):
         parser.error("--root: there is no folder at " + repr(opts.root))
+    return opts
+
+
+def main(argv=None):
+    opts = _arguments(argv)
     call_seconds = None
     if hasattr(signal, "SIGALRM"):
         # A signal is what can stop a slow regular expression: it holds Python's
@@ -287,6 +298,11 @@ def main(argv=None):
     if opts.fixture:
         _log("TEST FIXTURE: also serving " + str(len(FIXTURE_TOOLS)) + " tools "
              "with deliberately poisoned definitions (" + FIXTURE_FLAG + ")")
+    _serve(server)
+
+
+def _serve(server):
+    """stdio loop: read newline-delimited JSON-RPC from stdin, reply on stdout."""
     # bytes, so a line that isn't UTF-8 fails on its own
     for line in _read_lines(sys.stdin.buffer):
         if line is None:
