@@ -451,6 +451,8 @@ or newer, then `pytest`):
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools in a listing saved later, with a
   small command line.
+- `winnow/configs.py`: reads the servers from a client's config file.
+- `winnow/processes.py`: starts a server's process, and ends it with every process it started.
 - `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
   and stops it.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two

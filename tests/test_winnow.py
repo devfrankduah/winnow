@@ -4895,21 +4895,21 @@ def test_live_leaves_no_process_behind():
 
 
 def test_live_finds_every_process_that_a_server_started():
-    from winnow import live
+    from winnow import processes
     if sys.platform == "win32":
         print("skip  winnow.live: taskkill finds them on Windows")
         return
-    mine = live._processes()[os.getpid()]
+    mine = processes._processes()[os.getpid()]
     child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
-    table = live._processes()
+    table = processes._processes()
     child.communicate(b"\n")
     check("a process is listed with its parent, and with the same start each time",
           table[os.getpid()] == mine and mine[0] == os.getppid() and table[child.pid][0] == os.getpid())
     table = {1: (0, "a"), 2: (1, "b"), 3: (2, "c"), 4: (9, "d"), 5: (9, "new")}
     known = {1: "a", 5: "old"}
-    with mock.patch.object(live, "_processes", lambda: table):
+    with mock.patch.object(processes, "_processes", lambda: table):
         check("so are its children's children, and not one that got the number of one that ended",
-              live._still_running(known) == {1, 2, 3} and known == {1: "a", 2: "b", 3: "c", 5: "old"})
+              processes._still_running(known) == {1, 2, 3} and known == {1: "a", 2: "b", 3: "c", 5: "old"})
 
     # one that starts another right after each look at it, until it's stopped
     table, sent = {1: (0, "a"), 2: (1, "b")}, []
@@ -4920,9 +4920,9 @@ def test_live_finds_every_process_that_a_server_started():
             table[len(table) + 1] = 2, "c"
         return seen
     server = types.SimpleNamespace(pid=1, poll=lambda: None, wait=lambda: None)
-    with mock.patch.multiple(live, _processes=grown, _signal_group=lambda *_: False,
+    with mock.patch.multiple(processes, _processes=grown, _signal_group=lambda *_: False,
                              _signal=lambda *signalled: sent.append(signalled)):
-        live._stop(server, queue.SimpleQueue())
+        processes.stop(server, queue.SimpleQueue())
     check("and one that starts others while it's being stopped leaves none",
           {pid for pid, number in sent if number == signal.SIGKILL} == set(table) and len(table) < 9)
 
@@ -4963,7 +4963,7 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
     if sys.platform == "win32":
         _ctrl_c_on_windows()
         return
-    from winnow import live
+    from winnow import configs, live, processes
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     numbers = signal.SIGTERM, signal.SIGINT, signal.SIGHUP
     with tempfile.TemporaryDirectory() as d:
@@ -5010,7 +5010,7 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
                   gone and code == 128 + number)
 
         # another one before winnow ignores them all
-        ending, given = live._Ending(), []
+        ending, given = processes.Ending(), []
 
         def ignore(number, handler):
             given.append(number)
@@ -5031,12 +5031,12 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
             if args[0][0] == sys.executable:
                 while not (os.path.exists(started) and os.path.getsize(started)):
                     time.sleep(0.02)
-                live._ending(signal.SIGTERM, None)
+                processes.ending(signal.SIGTERM, None)
             return process
         code, before = None, signal.getsignal(signal.SIGTERM)
-        with mock.patch.object(live, "_ending", live._Ending()), mock.patch.object(subprocess, "Popen", interrupted):
+        with mock.patch.object(processes, "ending", processes.Ending()), mock.patch.object(subprocess, "Popen", interrupted):
             try:
-                live.list_tools(live.Server(None, [sys.executable, _FIXTURE_SERVER, "hangs", started]))
+                live.list_tools(configs.Server(None, [sys.executable, _FIXTURE_SERVER, "hangs", started]))
             except SystemExit as e:
                 code = e.code
             finally:
@@ -5078,7 +5078,7 @@ def test_live_never_prints_a_variables_value():
 
 
 def test_live_shows_a_command_without_the_values_in_it():
-    from winnow import live
+    from winnow import configs, live
     secret = "s3cret-value-0123"
     for argv, env, seen in (
             (["env", f"TOKEN={secret}", "run"], {}, ["env", "TOKEN=(not shown)", "run"]),
@@ -5102,26 +5102,26 @@ def test_live_shows_a_command_without_the_values_in_it():
              ["run", "(the value of A and C and B)", "(the value of A)"]),
             (["node", "-p", "hunter2", "--n=hunter2", "hunter22", "node"], {"P": "hunter2", "N": "node", "E": ""},
              ["node", "-p", "(the value of P)", "--n=(the value of P)", "hunter22", "(the value of N)"])):
-        lines = re.sub(r"\n {8}: ", "", "\n".join(live.described(live.Server(None, argv, env)))).split("\n")
+        lines = re.sub(r"\n {8}: ", "", "\n".join(live.described(configs.Server(None, argv, env)))).split("\n")
         check(f"{seen} is what's shown", lines[0].strip() == live._joined(seen))
         check("and a line says to look at what isn't", (seen != argv) == any("could be what runs" in line for line in lines))
-    folder = live.described(live.Server(None, ["run"], {"KEY": secret}, f"/x/{secret}"))
+    folder = live.described(configs.Server(None, ["run"], {"KEY": secret}, f"/x/{secret}"))
     check("the folder's text is treated the same", folder[1:3] == [
         '  in the folder "/x/(the value of KEY)"', "  What isn't shown could be what runs. Look at it before you say yes."])
     said = "/tmp. This is the command you approved, and it hasn't changed"
-    quoted = "".join(live.described(live.Server(None, ["run"], {said: "abc", "PLAIN": "abc"}, said))).replace("        : ", "")
+    quoted = "".join(live.described(configs.Server(None, ["run"], {said: "abc", "PLAIN": "abc"}, said))).replace("        : ", "")
     check("a folder or a variable can't go on in winnow's own words",
           f'  in the folder "{said}"' in quoted and f'not shown: "{said}", PLAIN' in quoted)
     check("a command that a screen can draw in another order has a note",
-          [shown.CHANGES_PLACES in "".join(live.described(live.Server(None, ["cp", *names]))).replace("        : ", "")
+          [shown.CHANGES_PLACES in "".join(live.described(configs.Server(None, ["cp", *names]))).replace("        : ", "")
            for names in (["\u05d0", "1", "\u05d1", "2"], ["a", "1"])] == [True, False])
 
 
 def test_live_reads_the_config_of_each_client():
-    from winnow import live
+    from winnow import configs
     # As in each client's documentation on 2026-12-27, cut to what matters here. docs/compat.md has the links.
     remote, no_command = "it's reached at an address", "the config has no command for it"
-    configs = {
+    written = {
         "claude_desktop_config.json": ("""{"mcpServers": {"filesystem": {"command": "npx", "args": ["-y", "pkg@2.4.1", "C:\\\\Users\\\\u"]}}}""",
                                        [("filesystem", ["npx", "-y", "pkg@2.4.1", "C:\\Users\\u"], {}, None)]),
         ".claude.json": ("""{"numStartups": 3, "mcpServers": {"weather": {"type": "stdio", "command": "/path/to/cli", "args": ["--key", "abc"], "env": {"CACHE_DIR": "/tmp"}}},
@@ -5190,8 +5190,8 @@ def test_live_reads_the_config_of_each_client():
         def read(text, ending=".json"):
             with open(path + ending, "w", encoding="utf-8") as f:
                 f.write(text)
-            return live.servers_in(live._config(path + ending))
-        for client, (text, expected) in configs.items():
+            return configs.servers_in(configs.read(path + ending))
+        for client, (text, expected) in written.items():
             found = read(text, os.path.splitext(client)[1])
             check(f"{client} lists {[one[0] for one in expected]}", [server.name for server in found] == [one[0] for one in expected])
             for server, (name, *rest) in zip(found, expected):
@@ -5210,13 +5210,13 @@ def test_live_reads_the_config_of_each_client():
         kept = {"a // b": "/* c */ ,}", "d\\\"// e": ", ]", "f": "\\"}
         with open(path + ".json", "w", encoding="utf-8") as f:
             f.write("/**/" + json.dumps(kept)[:-1] + ' , // "\n } //')
-        check("a string keeps what looks like a comment, or like a comma at the end", live._config(path + ".json") == kept)
+        check("a string keeps what looks like a comment, or like a comma at the end", configs.read(path + ".json") == kept)
         for unit in ("/*", '\\"', '"', "//", ",", ", ", "/* */", "/"):
             with open(path + ".json", "w", encoding="utf-8") as f:
                 f.write(unit * 30_000)
             started = time.perf_counter()
             with contextlib.suppress(ValueError):
-                live._config(path + ".json")
+                configs.read(path + ".json")
             check(f"30,000 times {unit!r} takes no time", time.perf_counter() - started < 2)
 
 

@@ -22,30 +22,21 @@ seconds to answer, and then it's stopped along with every process it started.
 
 from __future__ import annotations
 
-import contextlib
-import dataclasses
 import json
 import os
 import queue
 import re
 import shlex
-import shutil
-import signal
 import subprocess
 import sys
 import threading
 import time
-import tomllib
 
-from . import __version__, pins, shown
+from . import __version__, configs, pins, processes, shown
 from .files import MAX_FILE_BYTES
 from .server import _META, PROTOCOL_VERSION, STATELESS_VERSIONS
 
 SECONDS = 30
-# How long a server gets to end by itself once its input is closed, and then once it's
-# told to end.
-GRACE_SECONDS = 2
-POLL_SECONDS = 0.05
 # What a server gets from winnow's own environment: what the official SDK gives it.
 _INHERITED = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATHEXT", "PROCESSOR_ARCHITECTURE",
                "SYSTEMDRIVE", "SYSTEMROOT", "TEMP", "USERNAME", "USERPROFILE") if sys.platform == "win32" else
@@ -53,101 +44,11 @@ _INHERITED = (("APPDATA", "HOMEDRIVE", "HOMEPATH", "LOCALAPPDATA", "PATH", "PATH
 # A shorter value, like "true" or "3000", is in all sorts of texts by chance. In a command
 # it's still left out where it stands alone.
 MIN_SECRET_CHARS = 8
-# Ctrl-C in a terminal goes to every program in the group that's using it. In a group of
-# their own, the server and what winnow runs to stop it get no signal but winnow's.
-_OWN_GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.platform == "win32" else
-              {"start_new_session": True})
 # A folder name that Windows keeps for a device, and one that ends like a hashed name.
 _TAKEN_NAME = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)|.*-[0-9a-f]{16}")
 
 
-@dataclasses.dataclass
-class Server:
-    name: str | None                # its name in the config, or None for a command
-    argv: list[str] = dataclasses.field(default_factory=list)
-    env: dict[str, str] = dataclasses.field(default_factory=dict)
-    cwd: str | None = None
-    problem: str = ""               # why it can't be started
-    off: bool = False
-
-
-# Where a client's config lists its servers, and the setting that turns one off there. Claude's apps,
-# Cursor, Gemini CLI, Cline and most others have the first one. docs/compat.md has the rest.
-_LISTS = {"mcpServers": ("disabled", True), "servers": None, "context_servers": ("enabled", False),
-          "mcp.servers": ("disabled", True), "mcp_servers": ("enabled", False)}
-_FILLED_IN = re.compile(r"\$\{|\{env:|\{file:")
-_VARIABLE = re.compile(r"\$[A-Za-z_]\w*|%\w+%")         # Gemini CLI fills this in. In a longer value it could be a password's
-_UNUSABLE = "its command, args, env or cwd isn't one that winnow can use"
-_COMMENTS = re.compile(r'''("(?:[^"\\]|\\.)*"?) | //[^\n]* | /\*.*?\*/ | (/\*.*)''', re.DOTALL | re.VERBOSE)
-_LAST_COMMAS = re.compile(r'''("(?:[^"\\]|\\.)*"?) | , (?= \s* [}\]])''', re.DOTALL | re.VERBOSE)
-
-
-def _config(path):
-    """What's in a config file: TOML, or JSON with comments and a comma after the last item, as
-    most clients allow."""
-    with open(path, encoding="utf-8-sig") as f:
-        text = f.read()
-    if path.lower().endswith(".toml"):
-        return tomllib.loads(text)
-    text = _COMMENTS.sub(lambda m: m[0] if m[1] or m[2] else re.sub(r"[^\n]", " ", m[0]), text)
-    return pins._parse(_LAST_COMMAS.sub(lambda m: m[1] or " ", text))
-
-
-def servers_in(config) -> list[Server]:
-    """The servers in a client's config. Claude Code keeps the ones for a single project in the
-    same file as the others, so they're here too."""
-    config = config if isinstance(config, dict) else {}
-    lists = {**config, "mcp.servers": config["mcp"].get("servers") if isinstance(config.get("mcp"), dict) else None}
-    found = [key for key in _LISTS if isinstance(lists.get(key), dict)]
-    if len(found) > 1:
-        raise ValueError(f"the config has {' and '.join(found)}, and winnow can't tell which one your client reads")
-    servers = [_server(name, entry, _LISTS[key]) for key in found for name, entry in lists[key].items()]
-    projects = config.get("projects")
-    for folder, project in projects.items() if isinstance(projects, dict) else ():
-        listed = project.get("mcpServers") if isinstance(project, dict) else None
-        if isinstance(listed, dict):
-            found.append(folder)
-            servers += [_server(f"{name} in {folder}", entry, _LISTS["mcpServers"], folder) for name, entry in listed.items()]
-    if not found:
-        raise ValueError(f"the config has none of {', '.join(_LISTS)}")
-    if not servers:
-        raise ValueError("the config lists no servers")
-    return servers
-
-
-def _server(name, entry, turned_off, folder=None):
-    if not isinstance(entry, dict):
-        return Server(name, problem="its entry isn't an object")
-    if turned_off and entry.get(turned_off[0]) is turned_off[1]:
-        return Server(name, off=True)
-    if {"url", "httpUrl", "serverUrl"} & set(entry) or entry.get("type", "stdio") not in ("stdio", "local"):
-        return Server(name, problem="it's reached at an address, and winnow only checks servers it can start")
-    for needs, what in ((entry.get("envFile"), "gets variables from a file (envFile)"),
-                        (entry.get("sandboxEnabled"), "runs in the client's sandbox (sandboxEnabled)"),
-                        (entry.get("environment_id", "local") != "local", "runs somewhere else (environment_id)")):
-        if needs:
-            return Server(name, problem=f"it {what}, and winnow can't do that")
-    command, args, env, cwd = (entry.get(key) for key in ("command", "args", "env", "cwd"))
-    if command is None:
-        return Server(name, problem="the config has no command for it")
-    command, args = [command] if isinstance(command, str) else command, [] if args is None else args
-    env = (entry.get("environment") or {}) if env is None else env
-    passed_on = entry.get("env_vars") or []
-    if not (all(isinstance(value, list) for value in (command, args, passed_on)) and command and command[0]
-            and isinstance(env, dict) and isinstance(cwd, str | None)):
-        return Server(name, problem=_UNUSABLE)
-    passed_on = [one.get("name") if isinstance(one, dict) and one.get("source") == "local" else one for one in passed_on]
-    env = {key: str(value) if type(value) is int else value for key, value in env.items()}
-    texts = [*command, *args, *env.values(), cwd or ""]
-    if not all(isinstance(text, str) for text in texts + passed_on):
-        return Server(name, problem=_UNUSABLE)
-    if any(map(_FILLED_IN.search, texts)) or any(map(_VARIABLE.fullmatch, env.values())):
-        return Server(name, problem="it has a ${...}, {env:...} or $NAME in it that a client fills in, and winnow doesn't")
-    env = {key: os.environ[key] for key in passed_on if key in os.environ} | env
-    return Server(name, [*command, *args], env, cwd or folder)
-
-
-def described(server: Server) -> list[str]:
+def described(server: configs.Server) -> list[str]:
     """What would be run, as lines. An argument like TOKEN=abc sets a variable too."""
     argv = [_masked(server.argv[0], server.env)]
     for argument in server.argv[1:]:
@@ -199,85 +100,18 @@ def _named(names):
     return f"(the value of {' and '.join(names)})" if names else ""
 
 
-def list_tools(server: Server, seconds: float = SECONDS) -> list:
+def list_tools(server: configs.Server, seconds: float = SECONDS) -> list:
     """Start the server, ask for every page of its tools, and stop it. Raises ValueError
     if it can't be started, doesn't answer in time or lists something winnow refuses."""
     env = {name: os.environ[name] for name in _INHERITED if name in os.environ} | server.env
-    argv = list(server.argv)
-    if sys.platform == "win32":         # finds npx.cmd for npx, as a client does
-        argv[0] = shutil.which(argv[0], path=env.get("PATH")) or argv[0]
-        if argv[0].rstrip(". ").lower().endswith((".cmd", ".bat")):     # Windows drops dots and spaces at the end
-            if not os.path.exists(os.path.join(server.cwd or "", argv[0])):
-                raise ValueError("it couldn't be started: there's no such file")    # cmd.exe would start anyway
-            argv = _for_batch_file(argv)
     lines, outgoing = queue.SimpleQueue(), queue.SimpleQueue()
-    with _ending.held(lines):
-        try:
-            # its log is thrown away, since a server can write a variable's value there
-            process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                       env=env, cwd=server.cwd, **_OWN_GROUP)
-        except (OSError, ValueError) as e:
-            reason = getattr(e, "strerror", None) or "the command is not valid"
-            raise ValueError(f"it couldn't be started: {reason}") from e
+    with processes.ending.held(lines):
+        # its log is thrown away, since a server can write a variable's value there
+        process = processes.start(server.argv, env, server.cwd)
         try:
             return _Conversation(process, lines, outgoing, server.env, seconds).tools()
         finally:
-            _stop(process, outgoing)
-
-
-def _for_batch_file(argv):
-    """The command line for a .cmd or .bat file, which is run by cmd.exe.
-
-    Outside quotes, cmd.exe reads an & as the start of another command, so an argument with
-    anything but plain characters is quoted. A plain one isn't, since some files compare it
-    with a word. A quote inside is doubled, because cmd.exe doesn't know \\", and so are the
-    backslashes before a quote, for the program that reads them in the end. cmd.exe fills in
-    %NAME% even inside quotes. %cd:~,% is always empty, and after each % it prevents that."""
-    if any(re.search(r"[\r\n]", text) for text in argv):
-        raise ValueError("a .cmd or .bat file can't be given a line break")
-    parts = []                      # the first one is the file, and it's always quoted
-    for text in argv:
-        if parts and re.fullmatch(r"[\w.:/\\@+-]*[\w.:/@+-]", text, re.ASCII):
-            parts.append(text)
-            continue
-        text = re.sub(r'(\\*)"', r'\1\1""', text)
-        text = re.sub(r"(\\+)\Z", r"\1\1", text)
-        parts.append('"' + text.replace("%", "%%cd:~,%") + '"')
-    program = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32", "cmd.exe")
-    return f'"{program}" /d /e:on /v:off /c "{" ".join(parts)}"'
-
-
-class _Ending:
-    """What Ctrl-C, or a request to end, does: it ends winnow at once, or as soon as the
-    server that winnow started has been stopped."""
-
-    def __init__(self):
-        self.lines, self.number = None, 0
-
-    def __call__(self, number, frame):
-        self.number = self.number or number     # the first one, whatever comes while winnow ends
-        if self.lines is None:
-            self._exit()
-        self.lines.put(b"\n")           # so that nobody goes on waiting for an answer
-
-    @contextlib.contextmanager
-    def held(self, lines):
-        self.lines = lines
-        try:
-            yield
-        finally:
-            self.lines = None
-            if self.number:
-                self._exit()
-
-    def _exit(self):
-        for each in _ENDINGS:
-            signal.signal(each, signal.SIG_IGN)     # while Python ends, one more would change the exit code
-        sys.exit(128 + self.number)
-
-
-_ending = _Ending()
-_ENDINGS = [getattr(signal, name) for name in ("SIGINT", "SIGTERM", "SIGHUP") if hasattr(signal, name)]
+            processes.stop(process, outgoing)
 
 
 class _Conversation:
@@ -346,7 +180,7 @@ class _Conversation:
                 line = self.lines.get(timeout=min(left, 0.5))       # Windows sees Ctrl-C only between waits
             except queue.Empty:
                 continue
-            if _ending.number:
+            if processes.ending.number:
                 raise ValueError("winnow was told to end")
             if line is None:
                 raise ValueError(f"it ended before it answered {method}")
@@ -374,99 +208,6 @@ class _Conversation:
             value = value.strip()       # a line break after a token isn't part of it
             if len(value) >= MIN_SECRET_CHARS and value in texts:
                 raise ValueError(f"its listing has the value of {name} in it, so winnow won't show or save it")
-
-
-def _stop(process, outgoing):
-    """End the server and every process it started. One that a server cut loose from
-    itself on purpose, by starting it from a process that then ended, can't be told
-    from any other program on the computer."""
-    if sys.platform == "win32":
-        # while the server runs: taskkill can't find what a process started once it has ended
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **_OWN_GROUP)
-        outgoing.put(None)
-        process.wait()
-        return
-    known = {process.pid: _processes().get(process.pid, (0, ""))[1]}
-    _still_running(known)               # before the server knows that it's over
-    outgoing.put(None)                  # closes its input
-    if not _ends_by_itself(process, known) and _signal_group(process.pid, signal.SIGTERM):
-        _ends_by_itself(process, known)
-    # Stopped first, so that none can start another one while winnow looks for them.
-    _signal_group(process.pid, signal.SIGSTOP)
-    stopped = set()
-    while new := _still_running(known) - stopped:
-        for pid in new:
-            _signal(pid, signal.SIGSTOP)
-        stopped |= new
-    _signal_group(process.pid, signal.SIGKILL)
-    for pid in stopped:
-        _signal(pid, signal.SIGKILL)
-    process.wait()
-
-
-def _ends_by_itself(process, known):
-    """Whether the server and its process group end within GRACE_SECONDS. What they
-    start until then is added to known."""
-    deadline = time.monotonic() + GRACE_SECONDS
-    while time.monotonic() < deadline:
-        _still_running(known)
-        process.poll()
-        if not _signal_group(process.pid, 0):
-            return True
-        time.sleep(POLL_SECONDS)
-    return False
-
-
-def _still_running(known):
-    """The processes in known, {pid: when it started}, that still run. The ones that they
-    started are added to known first."""
-    running = _processes()
-    alive = {pid for pid, since in known.items() if pid in running and running[pid][1] == since}
-    waiting = list(alive)
-    while waiting:
-        parent = waiting.pop()
-        for pid, (its_parent, since) in running.items():
-            if its_parent == parent and pid not in alive:
-                known[pid] = since
-                alive.add(pid)
-                waiting.append(pid)
-    return alive
-
-
-def _signal(pid, number):
-    try:
-        os.kill(pid, number)
-    except OSError:
-        pass                            # it has ended
-
-
-def _signal_group(group, number):
-    """Whether there was a process in the group to signal."""
-    try:
-        os.killpg(group, number)
-        return True
-    except OSError:
-        return False
-
-
-def _processes():
-    """{pid: (its parent's pid, when it started)} for every process."""
-    if os.path.exists("/proc/self/stat"):       # Linux, where a small container has no ps
-        rows = {}
-        for pid in filter(str.isdigit, os.listdir("/proc")):
-            try:
-                with open(f"/proc/{pid}/stat", "rb") as f:
-                    fields = f.read().rpartition(b")")[2].split()
-            except OSError:
-                continue                # it has ended
-            rows[int(pid)] = int(fields[1]), fields[19]
-        return rows
-    try:
-        listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,lstart="], capture_output=True, text=True, **_OWN_GROUP).stdout
-    except OSError:
-        return {}
-    rows = (line.split(None, 2) for line in listed.splitlines())
-    return {int(pid): (int(parent), since) for pid, parent, since in rows}
 
 
 def _folder_name(name):
@@ -571,14 +312,12 @@ def main(argv=None) -> int:
     if missing:
         parser.error("not set: " + ", ".join(missing))
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    for number in _ENDINGS:
-        if signal.getsignal(number) != signal.SIG_IGN:      # as nohup sets it
-            signal.signal(number, _ending)
+    processes.catch_endings()
     if opts.command:
-        servers = [Server(None, opts.command, {name: os.environ[name] for name in opts.env})]
+        servers = [configs.Server(None, opts.command, {name: os.environ[name] for name in opts.env})]
     else:
         try:
-            servers = servers_in(_config(opts.config))
+            servers = configs.servers_in(configs.read(opts.config))
         except (OSError, ValueError, RecursionError) as e:
             print("\n".join(shown.wrapped("error: " + shown.visible(str(e)))), file=sys.stderr)
             return 2
