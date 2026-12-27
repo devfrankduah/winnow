@@ -57,3 +57,23 @@ Not tested: Claude Desktop, and any client on Windows.
 
 winnow has no HTTP transport, so the parts of the spec about HTTP headers,
 sessions and authorization don't apply to it.
+
+### MCP's own conformance suite
+
+[The suite](https://github.com/modelcontextprotocol/conformance) tests a server over HTTP, so
+`experiments/conformance_bridge.py` passes each of its messages on to winnow. With version 0.2.0,
+on 2026-12-27:
+
+| Version | Checks passed | Failed: needs a tool only the suite's own server has | Failed: a feature winnow doesn't offer | Failed: other |
+| ------- | ------------- | --- | --- | --- |
+| 2025-06-18 | 33 | 9 | 14 | 0 |
+| 2025-11-25 | 39 | 11 | 14 | 0 |
+| 2026-07-28 | 69 | 20 | 14 | 2 |
+
+The suite expects a server with prompts, resources, completion and logging, and with test tools
+like `test_simple_text`. winnow has none of those and doesn't say that it does. One of the other
+two is about an HTTP header, which winnow never sees. The last one wants `initialize` refused when
+the request says 2026-07-28. winnow answers it as an older client expects, because
+[the specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) says
+that an `initialize` request selects the older way of working. So none of the failures led to a
+change in winnow.

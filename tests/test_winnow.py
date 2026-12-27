@@ -32,6 +32,8 @@ import tomllib
 import tracemalloc
 import types
 import unicodedata
+import urllib.error
+import urllib.request
 import zipfile
 from unittest import mock
 
@@ -2406,6 +2408,38 @@ def test_conformance_notifications_never_get_replies():
         check(f"no reply to a response object from the client: {reply}",
               s.handle({"jsonrpc": "2.0", "id": 9, **reply}) is None)
         check("a request that has that field too is answered", s.handle({**_req("ping"), **reply})["result"] == {})
+
+
+def test_conformance_bridge_passes_messages_on():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bridge = subprocess.Popen([sys.executable, os.path.join(root, "experiments", "conformance_bridge.py"), "0"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    address = bridge.stdout.readline().strip()
+
+    def send(message, method="POST", **headers):
+        request = urllib.request.Request(address, message and json.dumps(message).encode(), headers, method=method)
+        try:
+            with urllib.request.urlopen(request, timeout=30) as reply:
+                return reply.status, reply.headers.get("Mcp-Session-Id"), json.loads(reply.read() or "null")
+        except urllib.error.HTTPError as e:
+            return e.code, None, json.loads(e.read() or "null")
+    meta = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}}
+    try:
+        status, session, answer = send(_req("initialize", {"protocolVersion": "2025-11-25"}))
+        check("a session starts with initialize", status == 200 and session and answer["result"]["protocolVersion"] == "2025-11-25")
+        ping = _req("ping", {})
+        check("and has a server of its own until it ends", send(ping, **{"Mcp-Session-Id": session})[::2] == (200, WinnowServer().handle(ping))
+              and [send(None, "DELETE", **{"Mcp-Session-Id": session})[0] for _ in range(2)] == [200, 404]
+              and send(ping, **{"Mcp-Session-Id": session})[0] == 404)
+        listing = _req("tools/list", meta)
+        check("a request without a session gets winnow's own answer", send(listing)[::2] == (200, WinnowServer().handle(listing)))
+        check("an error has its HTTP status", send(_req("ping", meta))[0] == 404 and send(_req("tools/call", meta))[0] == 400)
+        check("a notification gets no answer", send({"jsonrpc": "2.0", "method": "notifications/initialized"})[::2] == (202, None))
+        check("a page on another site gets nothing", send(listing, Origin="https://example.com")[::2] == (403, None)
+              and send(listing, Host="example.com")[0] == 403)
+    finally:
+        bridge.terminate()
+        bridge.communicate(timeout=30)
 
 
 def test_conformance_live_server_survives_bad_messages():

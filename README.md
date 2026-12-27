@@ -452,6 +452,8 @@ or newer, then `pytest`):
   comparison only. `experiments/learned_results.json` holds what it flagged.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
+- `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own
+  conformance suite. `docs/compat.md` has the result.
 - `experiments/latency.py`: times winnow over stdio and prints the table in
   `docs/performance.md`.
 - `docs/concepts/mcp.md`: MCP from scratch, using this server as the
