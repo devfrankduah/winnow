@@ -16,9 +16,7 @@ import subprocess
 import sys
 import time
 
-# How long a server gets to end by itself once its input is closed, and then once it's
-# told to end.
-GRACE_SECONDS = 2
+GRACE_SECONDS = 2       # what the official SDKs give a server too
 POLL_SECONDS = 0.05
 # Ctrl-C in a terminal goes to every program in the group that's using it. In a group of
 # their own, the server and what winnow runs to stop it get no signal but winnow's.
@@ -106,10 +104,18 @@ def catch_endings():
             signal.signal(number, ending)
 
 
-def stop(process, outgoing):
-    """End the server and every process it started. One that a server cut loose from
-    itself on purpose, by starting it from a process that then ended, can't be told
-    from any other program on the computer."""
+def write(fd, data):
+    """All of it, however little a pipe takes at once. Raises OSError if nobody reads it."""
+    data = memoryview(data)
+    while data:
+        data = data[os.write(fd, data):]
+
+
+def stop(process, outgoing, grace=GRACE_SECONDS):
+    """End the server and every process it started. It gets grace seconds to end by itself
+    once its input is closed, and as many again once it's told to. One that a server cut
+    loose from itself on purpose, by starting it from a process that then ended, can't be
+    told from any other program on the computer."""
     if sys.platform == "win32":
         # while the server runs: taskkill can't find what a process started once it has ended
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **_OWN_GROUP)
@@ -119,8 +125,8 @@ def stop(process, outgoing):
     known = {process.pid: _processes().get(process.pid, (0, ""))[1]}
     _still_running(known)               # before the server knows that it's over
     outgoing.put(None)                  # closes its input
-    if not _ends_by_itself(process, known) and _signal_group(process.pid, signal.SIGTERM):
-        _ends_by_itself(process, known)
+    if not _ends_by_itself(process, known, grace) and _signal_group(process.pid, signal.SIGTERM):
+        _ends_by_itself(process, known, grace)
     # Stopped first, so that none can start another one while winnow looks for them.
     _signal_group(process.pid, signal.SIGSTOP)
     stopped = set()
@@ -134,10 +140,10 @@ def stop(process, outgoing):
     process.wait()
 
 
-def _ends_by_itself(process, known):
-    """Whether the server and its process group end within GRACE_SECONDS. What they
+def _ends_by_itself(process, known, grace):
+    """Whether the server and its process group end within grace seconds. What they
     start until then is added to known."""
-    deadline = time.monotonic() + GRACE_SECONDS
+    deadline = time.monotonic() + grace
     while time.monotonic() < deadline:
         _still_running(known)
         process.poll()

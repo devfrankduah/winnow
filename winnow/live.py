@@ -135,8 +135,7 @@ class _Conversation:
         fd = self.process.stdin.fileno()
         try:
             while (message := self.outgoing.get()) is not None:
-                while message:
-                    message = message[os.write(fd, message):]
+                processes.write(fd, message)
         except OSError:
             pass                        # it has ended, and reading its output says so
         self.process.stdin.close()
@@ -165,7 +164,7 @@ class _Conversation:
             cursors.append(cursor)
 
     def _send(self, message):
-        self.outgoing.put(memoryview(json.dumps({"jsonrpc": "2.0", **message}).encode() + b"\n"))
+        self.outgoing.put(json.dumps({"jsonrpc": "2.0", **message}).encode() + b"\n")
 
     def _ask(self, method, params):
         """The server's answer to a request. Its own requests get an answer too, and a line
