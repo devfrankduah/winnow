@@ -27,6 +27,25 @@ The number in the name is a hash of the tool's own name, so a server can't pick 
 that leads out of the folder, or two that share a file. The files are only as safe as
 the folder: someone who can write there can approve a tool.
 
+To compute a definition's hash in another program, take the sha256 of what this Python
+expression gives:
+
+```python
+json.dumps(definition, sort_keys=True, ensure_ascii=True, separators=(",", ":"), allow_nan=False)
+```
+
+That's JSON without white space, with the keys of every object sorted by code point, lists in the
+order they had, and every character outside ASCII as a `\u` code in lowercase. Numbers are
+written as Python writes them, so `1` and `1.0` differ. JSON with a key that's there twice, or a
+number that Python can't keep exactly, is refused before it gets that far. To check yours, this
+definition
+
+```json
+{"name": "größe", "inputSchema": {"properties": {"b": {"minimum": 1.0}, "a": {"enum": ["y", "x"]}}}}
+```
+
+has the hash `a810d491d98838741a3ba6b97fb3711eeb13f990afcc00e997b0b6fd929da925`.
+
 ## The change
 
 ```text

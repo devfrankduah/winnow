@@ -4429,6 +4429,17 @@ def test_the_diff_shows_every_change():
                           "    new  | REMOVED t: no longer listed", "    new  |     - | b"])
 
 
+def test_the_docs_say_how_to_compute_a_pin():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "docs", "rug-pulls.md"), encoding="utf-8") as f:
+        how = f.read().split("To compute a definition's hash")[1]
+    expression, definition = (re.search(rf"```{language}\n(.*?)\n```", how, re.DOTALL)[1] for language in ("python", "json"))
+    canonical = eval(expression, {"json": json, "definition": json.loads(definition)})      # the page's own code
+    digest = hashlib.sha256(canonical.encode("ascii")).hexdigest()
+    check("the page's expression gives the hash on the page, and so does winnow",
+          f"has the hash `{digest}`" in how and pins.definition_hash(json.loads(definition)) == digest)
+
+
 def test_the_diff_puts_new_parameters_and_changed_wording_first():
     old = {"name": "send", "annotations": {"readOnlyHint": True}, "description": "Sends a message.", "inputSchema": {
         "type": "object", "required": ["to"], "properties": {
