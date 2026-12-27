@@ -516,5 +516,22 @@ def test_guard_demo_keeps_the_changed_tool_from_the_client():
     check("it stops if the guard ends", "because the guard ended" in without(["-c", "raise SystemExit"]))
 
 
+def test_guard_delay_script_times_a_real_guard():
+    if sys.platform == "win32":
+        print("skip  the script reads memory in a way that Windows doesn't have")
+        return
+    from experiments import guard_delay
+    printed = io.StringIO()
+    with mock.patch.multiple(guard_delay, TURN=2, STARTS=1), mock.patch.object(sys, "argv", ["guard_delay.py"]), \
+            mock.patch.object(guard_delay, "REQUESTS", [(what, 2, *rest) for what, _, *rest in guard_delay.REQUESTS]), \
+            contextlib.redirect_stdout(printed):
+        guard_delay.main()
+    with open(os.path.join(_ROOT, "docs", "guard.md"), encoding="utf-8") as f:
+        doc = f.read()
+    rows = [line for line in printed.getvalue().split("\n") if line.startswith("| ")]
+    check("docs/guard.md has every line that it prints", len(rows) == 8
+          and all(row in doc for row in rows[:2]) and all(row.split(" | ")[0] + " |" in doc for row in rows))
+
+
 if __name__ == "__main__":
     _run_all(globals())

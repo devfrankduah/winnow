@@ -16,6 +16,9 @@ or that changed since you approved it, stays out of the client's reach until you
 }
 ```
 
+`python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
+middle of a session.
+
 What follows `--` is the server's own command. It gets the same environment and folder as
 before, and its log goes where it went before.
 
@@ -57,6 +60,27 @@ It never lets a definition through because it couldn't check it.
   it started. The official SDKs give a server 2 seconds for each, so the guard is done in time.
 
 A refused call gets an error in the guard's words. Text from the server isn't in it.
+
+## The delay
+
+Measured on 2026-12-27 on a MacBook Pro with an Apple M5 and 16 GB of memory, macOS 27.3.1
+and Python 3.13.9, with other programs running:
+
+| What the client asks for | Without the guard, p50 | With it, p50 | Delay, p50 | Delay, p95 | The guard's memory |
+| ------------------------ | ---------------------: | -----------: | ---------: | ---------: | -----------------: |
+| a call with a 1 KB result | 0.02 ms | 0.06 ms | 0.05 ms | 0.06 ms | 29 MB |
+| a call with a 100 KB result | 0.26 ms | 0.60 ms | 0.34 ms | 0.52 ms | 35 MB |
+| a call with a 5 MB result | 10.74 ms | 22.25 ms | 11.51 ms | 11.25 ms | 296 MB |
+| the list of 20 approved tools | 0.09 ms | 1.45 ms | 1.36 ms | 2.86 ms | 29 MB |
+| the list of 200 approved tools | 0.49 ms | 13.36 ms | 12.87 ms | 21.39 ms | 36 MB |
+| a first call, from starting it | 78 ms | 145 ms | 67 ms | | |
+
+The server in this test answers at once, so what's left is the guard. p50 is the time half of
+the requests stayed within, and p95 the time 95% did. A list takes longer because every pin
+is read again, so that an approval counts from the next list on. The memory for 5 MB results
+went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
+
+`python experiments/guard_delay.py` measures it again.
 
 ## What gets past it
 
