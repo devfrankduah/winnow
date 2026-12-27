@@ -409,8 +409,6 @@ def main(argv=None) -> int:
         tools = tools_from(_parse(text))
         pins = load_pins(opts.pins)
         if opts.command == "approve":
-            if opts.names is not None and not opts.names:
-                raise ValueError("--tool needs a name")
             approved = approve(tools, names=opts.names)
             # shows what's being recorded: the listing may not be the one that was checked
             result = check([t for t in tools if t["name"] in approved["tools"]], pins)
