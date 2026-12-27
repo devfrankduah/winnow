@@ -4084,7 +4084,7 @@ def test_gaps_between_a_screen_and_the_text():
         return [g["gap"] for g in shown.gaps({"name": "t", "description": description})]
 
     for quiet in ("Looks up a word.\r\n\r\n\tArgs:\r\n\t\tword: the word", "\u26a0\ufe0f Deletes the file.",
-                  "\u05d7\u05d9\u05e4\u05d5\u05e9 \u05de\u05d9\u05dc\u05d4.", "\u05d7\u05d9\u05e4\u05d5\u05e9\nword", "e\u0301t\u00e9",
+                  "page \u0661\u0660", "\u05d7\u05d9\u05e4\u05d5\u05e9 \u05de\u05d9\u05dc\u05d4.", "\u05d7\u05d9\u05e4\u05d5\u05e9\nword", "e\u0301t\u00e9",
                   "\n".join(["one line"] * 24), "a" * 24 * 80, "x" + " " * 39 + "y", "x" + "\n" * 9 + "y",
                   "x" + "\n" * 60, "\u5929" * 24 * 40, "[a]: ", "a [b]: c", "- [city]: the city to look up", '[a]: b "c" d', "a -- b --> c <! d", "\u5929\u6c17\u3092\u8abf\u3079\u307e\u3059\u3002"):
         check(f"nothing is said about {quiet[:20]!r}", said(quiet) == [])
@@ -4095,7 +4095,7 @@ def test_gaps_between_a_screen_and_the_text():
             ("a\u0301\u0301 \u0338", "2 mark(s) drawn over the text around them: "
              "[U+0301 COMBINING ACUTE ACCENT, U+0338 COMBINING LONG SOLIDUS OVERLAY]"),
             *((mixed, "letters written from right to left beside others, which a screen can draw in another order")
-              for mixed in ("Sends \u05dc\u05d0 to all.", "\u062d\u062a\u0649 5")),
+              for mixed in ("Sends \u05dc\u05d0 to all.", "\u062d\u062a\u0649 5", "from \u0661\u0660 - \u0662\u0660 days")),
             ("Safe.\rEvil.", "1 character(s) that a screen doesn't show: [U+000D CARRIAGE RETURN]"),
             ("a w\u043erd and a w\u043erd", "a word with letters from Cyrillic and Latin, which can look alike: "
              "w[U+043E CYRILLIC SMALL LETTER O]rd"),

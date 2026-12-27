@@ -30,6 +30,7 @@ from .scan import _SUBDIVISION_FLAG
 SCREEN_LINES, SCREEN_COLUMNS = 24, 80
 _GOES_ON = " " * 8 + ": "
 CONTEXT = 40    # unchanged characters shown on each side of a change
+CHANGES_PLACES = "letters written from right to left beside others, which a screen can draw in another order"
 
 # Blank by design, though Unicode files them under symbols and letters
 _DRAWN_BLANK = "\u2800\U0001D159\U00016FE4"
@@ -274,8 +275,8 @@ def _text_gaps(text):
     for word, _ in confusables.mixed_script_words(text):
         yield (f"a word with letters from {' and '.join(confusables.script_names(word))}, "
                f"which can look alike: {visible(word)}")
-    if any(map(_can_change_places, text.split("\n"))):
-        yield "letters written from right to left beside others, which a screen can draw in another order"
+    if any(map(can_change_places, text.split("\n"))):
+        yield CHANGES_PLACES
     for what, left_out in _LEFT_OUT.items():
         for part in left_out.findall(text.replace("\r\n", "\n")):
             yield f"{what}, which Markdown and HTML leave out: {visible(part)}"
@@ -289,13 +290,14 @@ def _text_gaps(text):
         yield f"{height} lines, more than one screen of {SCREEN_LINES} by {SCREEN_COLUMNS}"
 
 
-def _can_change_places(line):
+def can_change_places(line: str) -> bool:
     """Whether a line has letters that are written from right to left, and letters or digits that
-    aren't. Which of them comes first on a screen isn't how the model reads them."""
+    aren't, or two Arabic numbers. Which of them comes first on a screen isn't how the model reads them."""
     if line.isascii():
         return False
-    ways = set(map(unicodedata.bidirectional, line))
-    return bool(ways & {"R", "AL"}) and bool(ways & {"L", "EN", "AN"})
+    ways = [unicodedata.bidirectional(ch) for ch in line]
+    numbers = sum(way == "AN" for way, _ in itertools.groupby(ways))
+    return numbers > 1 or bool({"R", "AL"} & set(ways)) and bool({"L", "EN", "AN"} & set(ways))
 
 
 def lines(value, every=False, doubles=frozenset()) -> list:
