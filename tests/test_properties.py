@@ -25,7 +25,7 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from winnow import confusables, convert, files, pins, scan, server, shown
+from winnow import confusables, convert, files, html_reader, pins, scan, server, shown
 
 settings.register_profile("winnow", settings.default, deadline=None, max_examples=200)
 settings.load_profile("winnow")
@@ -240,7 +240,7 @@ def test_html_keeps_the_words_a_reader_sees_and_no_others(pieces):
 @example("""<a href='"&quot;'>x</a>""")
 @example("<a href=/1 href=/2 href>x</a>")
 def test_a_tag_reads_the_same_as_when_python_reads_all_of_it(page):
-    with mock.patch.object(convert._HTMLToMarkdown, "_parse_tag", lambda self, i, parse: parse(i)):
+    with mock.patch.object(html_reader._HTMLToMarkdown, "_parse_tag", lambda self, i, parse: parse(i)):
         expected = convert.html_to_markdown(page)
     assert convert.html_to_markdown(page) == expected
 

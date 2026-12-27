@@ -39,7 +39,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from winnow import __version__, confusables, convert, files, pins, scan, shown
+from winnow import __version__, confusables, convert, docx_reader, files, pins, scan, shown
 from winnow.estimate import estimate_tokens, savings
 from winnow.fixture import FIXTURE_CANARY, FIXTURE_FLAG
 from winnow.server import CALL_SECONDS, MAX_MESSAGE_BYTES, MAX_OUTPUT_CHARS, WinnowServer
@@ -271,7 +271,7 @@ def test_savings_table_in_readme():
     prose = "Plain prose. " * 50
     rows = {
         "html": savings(demo._SAMPLE, convert.html_to_markdown(demo._SAMPLE)),
-        "docx": savings(convert.docx_xml(docx), convert.docx_to_markdown(docx)),
+        "docx": savings(docx_reader.document_xml(docx), convert.docx_to_markdown(docx)),
         "json": savings(pretty, convert.json_to_markdown(pretty)),
         "text": savings(prose, convert.text_to_markdown(prose)),
         "csv": savings(table, convert.convert_text(table, "csv")),
@@ -1397,21 +1397,21 @@ def test_docx_limits():
     def paragraph(text):
         return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
 
-    fits = document(paragraph("a" * (convert.MAX_XML_BYTES - len(document(paragraph(""))))))
+    fits = document(paragraph("a" * (docx_reader.MAX_XML_BYTES - len(document(paragraph(""))))))
     check("a document.xml at the limit is read",
-          len(fits) == convert.MAX_XML_BYTES and _docx_result(fits).startswith("aaa"))
+          len(fits) == docx_reader.MAX_XML_BYTES and _docx_result(fits).startswith("aaa"))
     check("one byte more is refused", "over 10000000 bytes once unpacked"
           in _docx_result(fits.replace("a<", "aa<", 1)))
     small = document(paragraph("hi"))
     check("10,000 files in the zip are allowed, and one more isn't",
-          _docx_result(small, convert.MAX_ZIP_ENTRIES - 1) == "hi\n"
-          and "over 10000 files" in _docx_result(small, convert.MAX_ZIP_ENTRIES))
+          _docx_result(small, docx_reader.MAX_ZIP_ENTRIES - 1) == "hi\n"
+          and "over 10000 files" in _docx_result(small, docx_reader.MAX_ZIP_ENTRIES))
     bomb = io.BytesIO()
     with zipfile.ZipFile(bomb, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("word/document.xml", b" " * 100_000_000)
     tracemalloc.start()
     try:
-        convert.docx_xml(bomb)
+        docx_reader.document_xml(bomb)
         refused = False
     except ValueError:
         refused = True
@@ -1444,7 +1444,7 @@ def test_docx_limits():
         file = os.path.join(tempfile.mkdtemp(), "marked.docx")
         with zipfile.ZipFile(file, "w") as z:
             z.writestr("word/document.xml", mark + small.encode(encoding))
-        check(f"the byte-order mark of {encoding} isn't part of the text", convert.docx_xml(file) == small)
+        check(f"the byte-order mark of {encoding} isn't part of the text", docx_reader.document_xml(file) == small)
     hidden = ('<?xml version="1.0" encoding="cp037"?>'.encode()
               + document(paragraph("&a;"), '<!DOCTYPE d [<!ENTITY a "again">]>').encode("cp037"))
     check("so is any other encoding", "isn't utf-8" in _docx_result(hidden))
@@ -2381,8 +2381,8 @@ def test_a_very_long_tag_reads_like_a_short_one():
 def test_the_limits_are_the_ones_the_readme_gives():
     check("30 seconds, 10 MB for a message, a file and a Word file's text, 10,000 files in "
           "a Word file, 400,000 characters in an answer",
-          (CALL_SECONDS, MAX_MESSAGE_BYTES, files.MAX_FILE_BYTES, convert.MAX_XML_BYTES,
-           convert.MAX_ZIP_ENTRIES, MAX_OUTPUT_CHARS)
+          (CALL_SECONDS, MAX_MESSAGE_BYTES, files.MAX_FILE_BYTES, docx_reader.MAX_XML_BYTES,
+           docx_reader.MAX_ZIP_ENTRIES, MAX_OUTPUT_CHARS)
           == (30, 10_000_000, 10_000_000, 10_000_000, 10_000, 400_000))
 
 

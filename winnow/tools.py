@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from . import convert, files, scan
+from . import convert, docx_reader, files, scan
 from .estimate import estimate_tokens, savings
 
 
@@ -37,7 +37,7 @@ def _warn_header(result):
 def scan_file(raw: str, markdown: str, kind: str) -> dict:
     """Scan a converted file: its Markdown, and what the conversion left out."""
     if kind == "docx":
-        return scan.scan_conversion(markdown, convert.docx_every_text(raw))
+        return scan.scan_conversion(markdown, docx_reader.every_text(raw))
     return scan.scan_conversion(raw, markdown)
 
 

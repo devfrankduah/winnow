@@ -438,8 +438,9 @@ or newer, then `pytest`):
 - `winnow/server.py`: the MCP server, newline-delimited JSON-RPC 2.0 over
   stdio, built from scratch. Handling a message is separate from reading and
   writing the pipes, so tests can call it directly.
-- `winnow/convert.py`: the converters. DOCX is read straight out of the zip
-  with `zipfile` and `ElementTree`, HTML with `html.parser`.
+- `winnow/convert.py`: turns a file into Markdown. `winnow/html_reader.py` reads HTML with
+  `html.parser`, and `winnow/docx_reader.py` reads DOCX straight out of the zip with
+  `zipfile` and `ElementTree`.
 - `winnow/files.py`: reads a file for a tool call, from inside `--root` only.
 - `winnow/scan.py`: the injection heuristics (override, hijack,
   exfiltration and secrecy phrases, `<IMPORTANT>`-style tags, lookalike
