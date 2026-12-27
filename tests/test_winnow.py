@@ -3271,13 +3271,13 @@ def test_evaluation_doc_and_readme_match_the_results():
     for table in ext.markdown().strip().split("\n\n"):
         check(f"docs/evaluation.md has the table {table.split('|')[1].strip()!r}", table in doc)
     results = json.loads(text("experiments", "external_results_v1.json"))
-    later = json.loads(text("experiments", "external_results_v2.json"))
-    check("the results came from v1 and v2 of the scanner and the listed sources",
+    later = [json.loads(text("experiments", f"external_results_{version}.json")) for version in ("v2", "v3")]
+    check("the results came from v1, v2 and v3 of the scanner and the listed sources",
           all(found["scanner"] == ext.VERSIONS[version]["files"]
               and found["sources"] == {k: list(v[:3]) for k, v in ext.SOURCES.items()}
-              for version, found in (("v1", results), ("v2", later))))
-    check("v1 and v2 gave every item the same verdict from the same checks",
-          results["sets"] == later["sets"] and "Every one of the "
+              for version, found in zip(ext.VERSIONS, [results, *later], strict=True)))
+    check("all three gave every item the same verdict from the same checks",
+          all(found["sets"] == results["sets"] for found in later) and "Every one of the "
           f"{sum(s['n'] for s in results['sets'].values()):,} published items got the same verdict" in " ".join(doc.split()))
 
     sets = results["sets"]

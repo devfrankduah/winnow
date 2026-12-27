@@ -154,8 +154,8 @@ written with a Greek mu.
 Those attacks were written by the scanner's author, which flatters it.
 [docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md) scores the same scanner, frozen first,
 on published attacks: it caught 15 of 485 poisoned tools (3.1%) and flagged 6 of
-1,267 real ones (0.5%). A later version that also finds phrases with formatting
-inside them got the same result. On the same tools, the local rules in Cisco's
+1,267 real ones (0.5%). Two later versions, which look through formatting and find
+more hidden characters, got the same result. On the same tools, the local rules in Cisco's
 [mcp-scanner](https://github.com/cisco-ai-defense/mcp-scanner) caught 98 and
 flagged 12. [docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md) runs winnow and 13 other
 open-source scanners on them, and it came 12th of 14 at catching the poisoned tools.
@@ -443,7 +443,7 @@ or newer, then `pytest`):
 - `experiments/external_eval.py`: fetches two published attack sets and real
   servers' tools at pinned commits, scores a frozen scanner on them, and
   prints the tables in `docs/evaluation.md`. `experiments/external_results_v1.json`
-  and `external_results_v2.json` hold the two scanners' verdicts, without the text.
+  and the same for v2 and v3 hold each version's verdicts, without the text.
 - `experiments/shootout_eval.py`: scores a frozen scanner on one more published set, for
   the same page. `experiments/shootout_results_v2.json` holds the verdicts, without the text.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions

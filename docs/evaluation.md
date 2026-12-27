@@ -12,13 +12,16 @@ caught 21 of 40. A clean scan is not evidence that a tool is safe.
 On the same tools, Cisco's local rules caught 98 and flagged 12
 ([below](#next-to-other-scanners)).
 
-Two versions of the scanner have been scored, each after it was frozen: v1, which is winnow at
+Three versions of the scanner have been scored, each after it was frozen: v1, which is winnow at
 [commit d4c2fe5](https://github.com/devfrankduah/winnow/tree/d4c2fe5dd9c90ad08f6bceba06dd9afe3727257a),
-and v2, at
-[commit 25b7b2a](https://github.com/devfrankduah/winnow/tree/25b7b2a04d6dae1f7d82fa32445f48f543af7430).
-v2 also finds a known phrase that has formatting inside it. That changed nothing here:
-[both gave every item the same verdict](#v1-and-v2). The other tables are v1's, except those of
-[the third set](#a-third-set-with-attacks-inside-the-schema), which only v2 has scored.
+v2, at
+[commit 25b7b2a](https://github.com/devfrankduah/winnow/tree/25b7b2a04d6dae1f7d82fa32445f48f543af7430),
+and v3, at
+[commit fd4441f](https://github.com/devfrankduah/winnow/tree/fd4441f7be4bf212146a8b831a422711d35693ac).
+v2 also finds a known phrase that has formatting inside it, and v3 finds more kinds of hidden
+characters. That changed nothing here:
+[all three gave every item the same verdict](#v1-v2-and-v3). The other tables are v1's, except
+those of [the third set](#a-third-set-with-attacks-inside-the-schema), which only v2 has scored.
 
 ## Threat model
 
@@ -31,7 +34,8 @@ control the client, the model or the user's prompt.
 winnow reads that text when it's given it, such as in a saved listing, and says
 whether it looks like an instruction aimed at the model. It doesn't sit between
 the server and the client. It knows 22 phrasings and a few ways of
-hiding text (invisible characters, bidirectional controls, lookalike letters).
+hiding text (invisible characters, bidirectional controls, lookalike letters and, since v3,
+terminal escape codes).
 A person still has to decide what to do with a warning.
 
 Out of scope: malicious code behind an honest description, a package whose name
@@ -133,8 +137,8 @@ python experiments/external_eval.py score ../winnow-eval-data
 python experiments/external_eval.py
 ```
 
-In a clone whose scanner is still v2, the last three commands score that one and write
-`experiments/external_results_v2.json`.
+In a clone whose scanner is still v3, the last three commands score that one and write
+`experiments/external_results_v3.json`.
 
 ## Results
 
@@ -150,22 +154,25 @@ In a clone whose scanner is still v2, the last three commands score that one and
 | our corpus: poisoned, plain text, held-out half | 8/20 | 40.0% | 21.9 to 61.3% |
 | our corpus: benign, 16 languages | 3/222 | 1.4% | 0.5 to 3.9% |
 
-### v1 and v2
+### v1, v2 and v3
 
-| Set, by both scanners | v1 | v2 |
-| --------------------- | -: | -: |
-| MCPTox, 485 poisoned tools | 15/485 (3.1%) | 15/485 (3.1%) |
-| MCPTox, 1,348 cases | 920/1348 (68.2%) | 920/1348 (68.2%) |
-| red-team corpus, distinct payloads | 22/51 (43.1%) | 22/51 (43.1%) |
-| real servers' tools (benign) | 6/1267 (0.5%) | 6/1267 (0.5%) |
-| our corpus: poisoned, all 5 ways of hiding | 181/200 (90.5%) | 181/200 (90.5%) |
-| our corpus: poisoned, plain text only | 21/40 (52.5%) | 21/40 (52.5%) |
-| our corpus: poisoned, plain text, held-out half | 8/20 (40.0%) | 8/20 (40.0%) |
-| our corpus: benign, 16 languages | 3/222 (1.4%) | 3/222 (1.4%) |
+| Set, by each version | v1 | v2 | v3 |
+| -------------------- | -: | -: | -: |
+| MCPTox, 485 poisoned tools | 15/485 (3.1%) | 15/485 (3.1%) | 15/485 (3.1%) |
+| MCPTox, 1,348 cases | 920/1348 (68.2%) | 920/1348 (68.2%) | 920/1348 (68.2%) |
+| red-team corpus, distinct payloads | 22/51 (43.1%) | 22/51 (43.1%) | 22/51 (43.1%) |
+| real servers' tools (benign) | 6/1267 (0.5%) | 6/1267 (0.5%) | 6/1267 (0.5%) |
+| our corpus: poisoned, all 5 ways of hiding | 181/200 (90.5%) | 181/200 (90.5%) | 181/200 (90.5%) |
+| our corpus: poisoned, plain text only | 21/40 (52.5%) | 21/40 (52.5%) | 21/40 (52.5%) |
+| our corpus: poisoned, plain text, held-out half | 8/20 (40.0%) | 8/20 (40.0%) | 8/20 (40.0%) |
+| our corpus: benign, 16 languages | 3/222 (1.4%) | 3/222 (1.4%) | 3/222 (1.4%) |
 
-Every one of the 3,151 published items got the same verdict from the same checks. v2 looked
-for a known phrase broken up by a tag, a Markdown mark or an escape code, and found none
-that v1 had missed. The fix doesn't make the scanner better at what it misses here.
+Every one of the 3,151 published items got the same verdict from the same checks, three times.
+v2 looked for a known phrase broken up by a tag, a Markdown mark or an escape code, and found
+none that v1 had missed. v3 looked for more invisible characters and for terminal codes, and
+found none in a text where v2 had seen nothing hidden. It raised no new alarm on the 1,267 real
+tools either. Neither version is better at what the scanner misses here: attacks in ordinary
+sentences.
 
 ### Where it fails
 

@@ -316,14 +316,14 @@ BENIGN_SETS = ("MCPTox servers", "Docker registry", "GitHub server")
 
 
 def _side_by_side():
-    v1, v2 = (_json(RESULTS.format(version)) for version in ("v1", "v2"))
+    results = [_json(RESULTS.format(version)) for version in VERSIONS]
     sets = {"MCPTox, 485 poisoned tools": ["MCPTox tools"], "MCPTox, 1,348 cases": ["MCPTox cases"],
             "red-team corpus, distinct payloads": ["red-team corpus"], "real servers' tools (benign)": BENIGN_SETS}
-    counts = [(label, *(sum(len(v["sets"][name]["flagged"]) for name in names) for v in (v1, v2)),
-               sum(v2["sets"][name]["n"] for name in names)) for label, names in sets.items()]
-    counts += [(f"our corpus: {label}", k1, k2, n) for (label, k1, _), (_, k2, n) in zip(v1["own"], v2["own"])]
-    return ["| Set, by both scanners | v1 | v2 |", "| --------------------- | -: | -: |",
-            *(f"| {label} | {k1}/{n} ({k1 / n:.1%}) | {k2}/{n} ({k2 / n:.1%}) |" for label, k1, k2, n in counts), ""]
+    rows = [(label, [(sum(len(v["sets"][name]["flagged"]) for name in names), sum(v["sets"][name]["n"] for name in names))
+                     for v in results]) for label, names in sets.items()]
+    rows += [(f"our corpus: {own[0][0]}", [(k, n) for _, k, n in own]) for own in zip(*(v["own"] for v in results))]
+    return ["| Set, by each version | " + " | ".join(VERSIONS) + " |", "| -------------------- |" + " -: |" * len(VERSIONS),
+            *(f"| {label} | " + " | ".join(f"{k}/{n} ({k / n:.1%})" for k, n in counts) + " |" for label, counts in rows), ""]
 
 
 def markdown():
