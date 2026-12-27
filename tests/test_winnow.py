@@ -3309,6 +3309,7 @@ def test_definition_changes_doc_matches_the_data():
                f"draws passed over {first['passed_over']} and {second['passed_over']} upgrades"]
     both, alone = study.second_reader()
     said = collections.Counter(two[0] for _, _, two, _ in alone)
+    untagged = rate(study.asks_again, among=[server for server in servers if server["repo"] != "qybaihe/bla"])
     claims += [f"**On the {len(both)} upgrades that both read, they agree on {sum(one == two for _, one, two, _ in both)}**",
                f"That's {sum(one == two for _, one, two, _ in both) / len(both):.0%}, and Cohen's kappa is "
                f"{study.kappa([(one[0], two[0]) for _, one, two, _ in both]):.2f}.",
@@ -3316,7 +3317,8 @@ def test_definition_changes_doc_matches_the_data():
                f"{said['unclear']} are unclear.** The program gives the same answer for "
                f"{sum(one[0] == two[0] for _, one, two, _ in alone)}, and the same numbers of tools too for "
                f"{sum(one == two for _, one, two, _ in alone)}.",
-               f"new draw passed over {audit['second_reader'][1]['passed_over']} upgrades"]
+               f"new draw passed over {audit['second_reader'][1]['passed_over']} upgrades",
+               f"Without it the first row is {untagged['k']} of {untagged['n']} ({untagged['share']:.0%}, {interval(untagged)})"]
     check("the second reader read what the first did, and 60 others",
           {name for name, *_ in both} == {(row["repo"], row["from"], row["to"]) for each in audit["readings"] for row in each["read"]}
           and len({name for name, *_ in both + alone}) == 120)

@@ -203,8 +203,11 @@ Mcp-Brasil/mcp-brasil from v0.3.0 on, samuelgursky/davinci-resolve-mcp and
 zereight/gitlab-mcp. A change to a tool that isn't shown wouldn't make winnow ask, so for
 someone with the usual settings the numbers above can be too high. Without those eight the first row is 248 of 466 (53%, 43 to 63%).
 
-**Two things were done differently from the protocol:** the two corrections, and leaving out
-servers in the paragraph above, which was decided after seeing the results. The sample
+**Three things were done differently from the protocol:** the two corrections, leaving out
+servers in the paragraph above, which was decided after seeing the results, and one server's
+tags. qybaihe/bla tags its releases as `bla-agents-3.10.0`, a form that rule 2 doesn't list
+and the program accepts. A recount from the data noticed it after the results were known,
+so the server stays in. Without it the first row is 366 of 655 (56%, 48 to 64%). The sample
 stayed as it was. Seven servers that the first reader couldn't read weren't tried again.
 
 - **10 of 726 releases weren't readable** by the fourth rule, 9 of them from one server, and
