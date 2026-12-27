@@ -56,10 +56,10 @@ end can matter as much, and every change needs your approval.
 
 In a long text you see each place that changed with 40 characters on each side, and counts
 of what's left out. Under it, `gone` and `new` have the exact words, unless they're all that
-the lines above show. Changes with only a word or two between them are listed as one, and so
-is everything between the first and the last change in two very long texts. A long list has
-`gone` and `new` too, for its items. If the old and the new text would look the same, every character outside plain
-ASCII is spelled out, spaces included.
+the lines above show. Changes with fewer than 12 columns of text between them are listed as
+one, and so is everything between the first and the last change in two very long texts. A
+long list has `gone` and `new` too, for its items. If the old and the new text would look the
+same, every character outside plain ASCII is spelled out, spaces included.
 
 The codes that make a terminal hide, move or recolor text are spelled out like any other
 character that isn't drawn. So is an accent that has no letter to sit on, is there twice, or

@@ -508,7 +508,7 @@ def _edits(was, now):
     for a, b in [*_in_both(*pieces), tuple(map(len, pieces))]:
         if a > i or b > j:
             edit = ends[0][i], ends[0][a], ends[1][j], ends[1][b]
-            # a word or two that stayed, between others that didn't, tell a reader nothing
+            # a short word that stayed, between others that didn't, tells a reader nothing
             if edits and sum(map(_columns, was[edits[-1][1]:edit[0]].strip())) < LEAST_BETWEEN:
                 last = edits.pop()
                 edit = last[0], edit[1], last[2], edit[3]
