@@ -33,6 +33,8 @@ class _HTMLToMarkdown(HTMLParser):
     # and, outside a list, with a blank line around them.
     _HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
     _APART = _HEADINGS | {"ol", "p", "pre", "ul"}
+    # What Markdown writes on both sides of some text.
+    _MARKS = {"strong": "**", "b": "**", "em": "*", "i": "*", "code": "`", "tt": "`"}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -110,34 +112,35 @@ class _HTMLToMarkdown(HTMLParser):
             self._boundary(tag)
         if tag in self._HEADINGS:
             self._start_line(2, "#" * int(tag[1]) + " ", self._HEADINGS)
+        elif tag in self._MARKS:
+            self._emit(self._MARKS[tag])
         elif tag == "br":
-            if self._href is not None:
-                self._link_text.append(" ")
-            elif not self._line_empty:
-                self._breaks_owed += 1
-        elif tag in ("strong", "b"):
-            self._emit("**")
-        elif tag in ("em", "i"):
-            self._emit("*")
-        elif tag in ("code", "tt"):
-            self._emit("`")
+            self._break_line()
         elif tag == "pre" and self._href is None:
             self._pre += 1
             self._start_line(2, "```\n")
         elif tag == "li":
-            # one level is enough: lists nested 10,000 deep would come to 100 MB of spaces
-            indent = "  " if len(self.list_stack) > 1 else ""
-            if self.list_stack and self.list_stack[-1] == "ol":
-                self.ol_counter[-1] += 1
-                self._start_line(1, f"{indent}{self.ol_counter[-1]}. ", ("li", "ol", "ul"))
-            else:
-                self._start_line(1, f"{indent}- ", ("li", "ol", "ul"))
+            self._start_item()
         elif tag == "a":
             self._end_link()        # a link can't hold another, so this ends it
             self._href = dict(attrs).get("href") or None
             self._link_empty = True
         elif tag in ("td", "th"):
             self._start_cell()
+
+    def _break_line(self):
+        if self._href is not None:
+            self._link_text.append(" ")
+        elif not self._line_empty:
+            self._breaks_owed += 1
+
+    def _start_item(self):
+        # one level is enough: lists nested 10,000 deep would come to 100 MB of spaces
+        indent, mark = "  " if len(self.list_stack) > 1 else "", "- "
+        if self.list_stack and self.list_stack[-1] == "ol":
+            self.ol_counter[-1] += 1
+            mark = f"{self.ol_counter[-1]}. "
+        self._start_line(1, indent + mark, ("li", "ol", "ul"))
 
     def _start_cell(self):
         if self._href is not None:
@@ -164,23 +167,17 @@ class _HTMLToMarkdown(HTMLParser):
                 self._write("\n```")
                 self._line_empty = False
             self._boundary(tag)
-            if tag == "tr":
-                self._in_row = False        # the next cell can come without a <tr>
-            if tag == "table":
-                self._in_row = self._rows_around.pop() if self._rows_around else False
-                if "/table" in self._mark_ends:
-                    self._mark_ends = ("table", "tr")   # it was empty, and so the cell still is
-        if tag in ("strong", "b"):
-            self._emit("**")
-        elif tag in ("em", "i"):
-            self._emit("*")
-        elif tag in ("code", "tt"):
-            self._emit("`")
+        if tag in self._MARKS:
+            self._emit(self._MARKS[tag])
+        elif tag == "tr":
+            self._in_row = False            # the next cell can come without a <tr>
+        elif tag == "table":
+            self._in_row = self._rows_around.pop() if self._rows_around else False
+            if "/table" in self._mark_ends:
+                self._mark_ends = ("table", "tr")       # it was empty, and so the cell still is
         elif tag in ("ul", "ol"):
-            if self.list_stack:
-                popped = self.list_stack.pop()
-                if popped == "ol" and self.ol_counter:
-                    self.ol_counter.pop()
+            if self.list_stack and self.list_stack.pop() == "ol":
+                self.ol_counter.pop()
         elif tag == "a":
             self._end_link()
         elif tag in ("td", "th"):

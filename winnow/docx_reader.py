@@ -31,6 +31,21 @@ _LONG_NAMESPACE = re.compile(r"""\sxmlns(?::[^\s=]*+)?\s*+=\s*+(?:"[^"<]{300}|'[
 def document_xml(file: str | BinaryIO) -> str:
     """The raw word/document.xml of a .docx, given as a path or an open file: the
     encoding its text lives in."""
+    xml = _unpacked(file)
+    # The format allows these two encodings. Decoding here means the checks below
+    # and the parser read the same text, whatever encoding the file claims.
+    try:
+        text = xml.decode("utf-16" if xml[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
+    except UnicodeDecodeError as e:
+        raise ValueError(f"not a valid .docx file: its text isn't {e.encoding}") from e
+    # A DOCTYPE can define entities that repeat their text many times over.
+    if "<!DOCTYPE" in text or _LONG_NAMESPACE.search(text):
+        raise ValueError("the .docx has a DOCTYPE or a very long namespace name, "
+                         "which Word doesn't write")
+    return text
+
+
+def _unpacked(file):
     try:
         with zipfile.ZipFile(file) as z:
             if len(z.infolist()) > MAX_ZIP_ENTRIES:
@@ -50,17 +65,7 @@ def document_xml(file: str | BinaryIO) -> str:
     if len(xml) > MAX_XML_BYTES:
         raise ValueError(f"the text of the .docx is over {MAX_XML_BYTES} bytes once "
                          "unpacked, the most winnow reads")
-    # The format allows these two encodings. Decoding here means the checks below
-    # and the parser read the same text, whatever encoding the file claims.
-    try:
-        text = xml.decode("utf-16" if xml[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig")
-    except UnicodeDecodeError as e:
-        raise ValueError(f"not a valid .docx file: its text isn't {e.encoding}") from e
-    # A DOCTYPE can define entities that repeat their text many times over.
-    if "<!DOCTYPE" in text or _LONG_NAMESPACE.search(text):
-        raise ValueError("the .docx has a DOCTYPE or a very long namespace name, "
-                         "which Word doesn't write")
-    return text
+    return xml
 
 
 # not part of a paragraph's text: another paragraph, in a text box, which gets a
@@ -125,6 +130,12 @@ def read(xml: str) -> str:
     """Walk the paragraphs of a word/document.xml. Detects heading styles and list
     items so the result is real Markdown, not a flat blob."""
     root = _parse(xml)
+    _keep_one_version(root)
+    body = root.find(f"{_W}body")
+    return "\n\n".join(map(_markdown, body.iter(f"{_W}p") if body is not None else []))
+
+
+def _keep_one_version(root):
     # Word writes a text box twice: once for itself and once for older programs. An
     # emoji only has text the second time. So keep the first version that has any,
     # or the first of all, which can still hold a tab.
@@ -134,23 +145,17 @@ def read(xml: str) -> str:
             element[:] = ([version for version in element if version in with_text] or list(element))[:1]
         if element.tag == f"{_W}t" or any(child in with_text for child in element):
             with_text.add(element)
-    body = root.find(f"{_W}body")
-    lines = []
-    for para in body.iter(f"{_W}p") if body is not None else []:
-        text = _own_text(para)
-        if not text.strip():
-            lines.append("")
-            continue
-        # heading? look at the paragraph style
-        style = para.find(f"{_W}pPr/{_W}pStyle")
-        style_val = style.get(f"{_W}val", "") if style is not None else ""
-        m = re.search(r"[Hh]eading(\d)", style_val)
-        is_list = para.find(f"{_W}pPr/{_W}numPr") is not None
-        if m:
-            level = min(int(m.group(1)), 6)
-            lines.append("#" * level + " " + text.strip())
-        elif is_list:
-            lines.append("- " + text.strip())
-        else:
-            lines.append(text.strip())
-    return "\n\n".join(lines)
+
+
+def _markdown(para):
+    """A paragraph as a heading, an item in a list or plain text, by its style."""
+    text = _own_text(para).strip()
+    if not text:
+        return ""
+    style = para.find(f"{_W}pPr/{_W}pStyle")
+    heading = re.search(r"[Hh]eading(\d)", style.get(f"{_W}val", "") if style is not None else "")
+    if heading:
+        return "#" * min(int(heading[1]), 6) + " " + text
+    if para.find(f"{_W}pPr/{_W}numPr") is not None:
+        return "- " + text
+    return text
