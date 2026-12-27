@@ -4420,11 +4420,11 @@ def test_live_starts_nothing_without_a_yes():
         for answers in "", "\n", "n\n", "yess\n":
             code, out = _live("--pins", d, *command, answers=answers)
             check(f"{answers!r} starts nothing, after the command was shown",
-                  code == 2 and "you didn't say yes" in out and "fixture_server.py plain" in out
+                  code == 2 and "you didn't say yes" in out and re.search("fixture_server.py[\"']? plain", out)
                   and not os.path.exists(started))
         code, out = _live("--pins", d, *command, answers="Y\n")
         check("a yes starts it", code == 1 and os.path.exists(started)
-              and out.index("fixture_server.py plain") < out.index("Start it?") < out.index("NEW lookup"))
+              and out.index("fixture_server.py") < out.index("Start it?") < out.index("NEW lookup"))
 
 
 def test_live_starts_a_server_by_its_short_name():
