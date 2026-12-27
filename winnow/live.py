@@ -205,7 +205,7 @@ class _Ending:
 
     def __call__(self, number, frame):
         if self.lines is None:
-            sys.exit(128 + number)
+            self._exit(number)
         self.number = self.number or number
         self.lines.put(b"\n")           # so that nobody goes on waiting for an answer
 
@@ -217,7 +217,12 @@ class _Ending:
         finally:
             self.lines = None
             if self.number:
-                sys.exit(128 + self.number)
+                self._exit(self.number)
+
+    @staticmethod
+    def _exit(number):
+        signal.signal(number, signal.SIG_IGN)   # while Python ends, one more would change the exit code
+        sys.exit(128 + number)
 
 
 _ending = _Ending()

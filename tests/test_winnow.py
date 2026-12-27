@@ -4610,14 +4610,14 @@ def _ctrl_c_on_windows():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with tempfile.TemporaryDirectory() as d:
         def run(how, processes, times):
-            started = os.path.join(d, how)
+            started = os.path.join(d, f"{how}{times}")
             done = subprocess.run([sys.executable, "-c", _PRESS_CTRL_C, started, str(processes), str(times),
                                    sys.executable, "-m", "winnow.live", "--pins", d, "--yes", "--",
                                    sys.executable, _FIXTURE_SERVER, how, started],
                                   cwd=root, timeout=60, creationflags=subprocess.CREATE_NEW_CONSOLE)
             with open(started, encoding="utf-8") as f:
                 return done.returncode, _all_end([int(line) for line in f])
-        for (how, _, times), (code, gone) in _at_once(run, ("hangs", 1, 1), ("leaves", 2, 1), ("stay", 1, 3)):
+        for (how, _, times), (code, gone) in _at_once(run, ("hangs", 1, 1), ("leaves", 2, 1), ("stay", 1, 3), ("stay", 1, 40)):
             check(f"Ctrl-C, {times} times: {how} is stopped, and then winnow ends with {code}",
                   gone and code == 128 + signal.SIGINT)
 
@@ -4644,11 +4644,12 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
                                       start_new_session=True)
             while not os.path.exists(started) or len(open(started, encoding="utf-8").readlines()) < processes:
                 time.sleep(0.02)
-            for _ in range(times):
+            while times and winnow.poll() is None:
                 # to all of winnow's group, as a terminal sends Ctrl-C. A Mac refuses once it has ended.
                 with contextlib.suppress(ProcessLookupError, PermissionError):
                     os.killpg(winnow.pid, number)
-                time.sleep(0.1)
+                time.sleep(0.1 if times <= 3 else 0.001)
+                times -= 1
             code = winnow.wait(30)
             with open(started, encoding="utf-8") as f:
                 return code, _all_end([int(line) for line in f])
@@ -4656,7 +4657,8 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
         before = {number: signal.signal(number, signal.SIG_DFL) for number in numbers}
         try:
             results = _at_once(run, *((number, 1, "hangs") for number in numbers), (signal.SIGTERM, 3, "stay"),
-                               (signal.SIGINT, 3, "stay"), (signal.SIGINT, 3, "leaves", 2))
+                               (signal.SIGINT, 3, "stay"), (signal.SIGINT, 3, "leaves", 2),
+                               (signal.SIGINT, 100_000, "hangs"), (signal.SIGTERM, 100_000, "hangs"))     # to the end
         finally:
             for number, handler in before.items():
                 signal.signal(number, handler)
@@ -4674,12 +4676,14 @@ def test_live_stops_the_server_when_winnow_is_told_to_end():
                     time.sleep(0.02)
                 live._ending(signal.SIGTERM, None)
             return process
-        code = None
+        code, before = None, signal.getsignal(signal.SIGTERM)
         with mock.patch.object(live, "_ending", live._Ending()), mock.patch.object(subprocess, "Popen", interrupted):
             try:
                 live.list_tools(live.Server(None, [sys.executable, _FIXTURE_SERVER, "hangs", started]))
             except SystemExit as e:
                 code = e.code
+            finally:
+                signal.signal(signal.SIGTERM, before)
         with open(started, encoding="utf-8") as f:
             check("nor is one left when it comes as the server starts",
                   _all_end([int(f.read())]) and code == 128 + signal.SIGTERM)
