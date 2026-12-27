@@ -440,8 +440,11 @@ def _changed(was, now):
     sides, _ = _sides(was, now, doubles)
     if isinstance(was, list) and isinstance(now, list) and max(map(len, sides)) > SCREEN_COLUMNS:
         for what, here, there in ("gone", was, now), ("new ", now, was):
-            there = set(map(json.dumps, there))
-            alone = [item for item in here if json.dumps(item) not in there]
+            left = collections.Counter(map(json.dumps, there))
+            alone = []
+            for item in here:
+                left[json.dumps(item)] -= 1
+                alone += [item] * (left[json.dumps(item)] < 0)
             sides += [f"    {what} {line}" for line in lines(alone, doubles=doubles)] if alone else []
     return sides
 

@@ -4441,6 +4441,8 @@ def test_the_diff_names_the_exact_words():
     before = [f"item{i}" for i in range(20)]
     check("a long list also has what's gone from it and what's new",
           shown.diff({"d": before}, {"d": before[1:] + ["item20"]})[3:] == ['    gone = ["item0"]', '    new  = ["item20"]']
+          and shown.diff({"d": before}, {"d": before + ["item1"]})[3:] == ['    new  = ["item1"]']
+          and shown.diff({"d": before + ["item1"]}, {"d": before})[3:] == ['    gone = ["item1"]']
           and len(shown.diff({"d": before[:3]}, {"d": before[:4]})) == 3
           and len(shown.diff({"d": before}, {"d": before[::-1]})) == 3)
 
