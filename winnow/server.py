@@ -33,7 +33,6 @@ it is trying to hijack the assistant. The model gets the document either way.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -44,6 +43,7 @@ from . import __version__
 from . import convert
 from . import files
 from . import scan
+from . import shown
 from .estimate import estimate_tokens, savings
 
 # MCP revisions a client can agree on through initialize, newest first.
@@ -492,7 +492,7 @@ class WinnowServer:
 def main(argv=None):
     """stdio loop: read newline-delimited JSON-RPC from stdin, reply on stdout."""
     # allow_abbrev=False: only the full flag may turn on the poisoned fixture
-    parser = argparse.ArgumentParser(
+    parser = shown.Arguments(
         prog="winnow-mcp", description="Winnow MCP server, over stdio.",
         allow_abbrev=False)
     parser.add_argument(

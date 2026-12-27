@@ -17,6 +17,7 @@ that draws text as it is or as Markdown.
 
 from __future__ import annotations
 
+import argparse
 import collections
 import functools
 import itertools
@@ -323,6 +324,14 @@ def wrapped(line: str) -> list:
             start, room = cut, SCREEN_COLUMNS - len(_GOES_ON)
             columns = sum(map(_most_columns, line[start:i + 1]))
     return [_GOES_ON * (n > 0) + part for n, part in enumerate([*parts, line[start:]])]
+
+
+class Arguments(argparse.ArgumentParser):
+    """A parser for a command's arguments. A file's name or a variable's can be one, so what it says
+    of a wrong one is made visible too."""
+
+    def error(self, message):
+        super().error(visible(message))
 
 
 def document(text: str) -> str:

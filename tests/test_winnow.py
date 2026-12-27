@@ -4065,6 +4065,9 @@ def test_nothing_winnow_prints_can_hide_or_move_text():
                 ("a name to approve that isn't there", 2, "not in the listing", "winnow.pins", "approve", "new.json", "--pins", "pins", "--tool", "\x1b[2J"),
                 ("a live check of a config", 2, "NOT CHECKED b", "winnow.live", "--config", save("config.json", config), "--pins", "live", "--yes"),
                 ("a config with a key twice", 2, "two values for", "winnow.live", "--config", "twice.json", "--pins", "live", "--yes"),
+                ("an argument that isn't one", 2, "unrecognized arguments", "winnow.pins", "check", "new.json", "--pins", "pins", "x\x1b[2J.json"),
+                ("a variable that isn't set", 2, "not set", "winnow.live", "--pins", "live", "--env", "A\x1b[2J", "--", "x"),
+                ("a server's argument that isn't one", 2, "unrecognized arguments", "winnow.server", "x\x1b[2J"),
                 ("the demo of a text", 0, "PROMPT-INJECTION SCAN", "winnow.demo", save("text.txt", text.replace("\0", "").replace("\ud800", ""))),
                 ("the demo of a page", 0, "PROMPT-INJECTION SCAN", "winnow.demo", save("page.html", "<h1>" + text.replace("\0", "").replace("\ud800", "") + "</h1>")),
                 ("the demo of a file it can't read", 0, "error:", "winnow.demo", "no\x1b[2Jsuch.txt")):

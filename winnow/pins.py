@@ -33,7 +33,6 @@ beside its hash, so a later change can be shown field by field.
 
 from __future__ import annotations
 
-import argparse
 import collections
 import decimal
 import hashlib
@@ -385,7 +384,7 @@ def _no_duplicates(pairs):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = shown.Arguments(
         prog="python -m winnow.pins", allow_abbrev=False,
         description="Pin approved MCP tool definitions and show changes.")
     parser.add_argument("command", choices=("check", "approve"))

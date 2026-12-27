@@ -22,7 +22,6 @@ seconds to answer, and then it's stopped along with every process it started.
 
 from __future__ import annotations
 
-import argparse
 import contextlib
 import dataclasses
 import json
@@ -495,7 +494,7 @@ def _seconds(text):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = shown.Arguments(
         prog="python -m winnow.live", allow_abbrev=False,
         description="Start an MCP server, compare its tools with the pins, and stop it. "
                     "It checks at that moment and doesn't watch live traffic.")
