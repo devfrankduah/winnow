@@ -4457,6 +4457,7 @@ def test_the_diff_names_the_exact_words():
           and shown.diff({"d": before}, {"d": before + ["item1"]})[3:] == ['    new  = ["item1"]']
           and shown.diff({"d": before + ["item1"]}, {"d": before})[3:] == ['    gone = ["item1"]']
           and len(shown.diff({"d": before[:3]}, {"d": before[:4]})) == 3
+          and shown.diff({"d": ["\u6771\u4eac"] * 9}, {"d": ["\u6771\u4eac"] * 9 + ["a"]})[3:] == ['    new  = ["a"]']
           and len(shown.diff({"d": before}, {"d": before[::-1]})) == 3)
 
     check("an item that looks like one that's gone is spelled out, in a short list and in a long one",
