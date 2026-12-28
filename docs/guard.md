@@ -33,18 +33,23 @@ approves the list that `check` showed you, or nothing.
 
 ## What it checks and what it doesn't
 
-The guard reads tool definitions and nothing else.
+The guard judges tool definitions and nothing else.
 
 | Message | What happens |
 | ------- | ------------ |
 | a list of tools, from the server | A tool goes on only if its definition has the hash you approved. If all of them do, the line goes on byte for byte. |
-| `notifications/tools/list_changed` | It goes on. The guard asks the server for the whole list itself, and calls wait until it has checked that. |
+| `notifications/tools/list_changed` | It goes on. Once the client has asked for tools or called one, the guard also asks the server for the whole list itself, and calls wait until it has checked that. |
 | `tools/call`, from the client | It goes on if the tool was in the last list the guard asked for, with the definition you approved. Otherwise the guard asks again, and refuses the call if that doesn't help. |
-| anything else, in either direction | It goes on byte for byte. |
+| anything else, in either direction | It goes on byte for byte, apart from the three cases below. |
 
-A tool's result is in that last row. What a page or a file tells your agent is a different
+Three things don't go on exactly as they came. A batch, which one version of MCP had, becomes a
+line for each message in it. A carriage return inside a line becomes a space, because a client
+could end the line there. And if a client cancels a call that still waits for the guard's check,
+the server hears of neither.
+
+A tool's result is in the table's last row. What a page or a file tells your agent is a different
 problem, and [loupe](https://github.com/devfrankduah/loupe) works on that one, for web pages.
-The guard doesn't read results, so it can't tell you that one is safe.
+The guard doesn't judge what a result says, so it can't tell you that one is safe.
 
 ## When something goes wrong
 
@@ -64,6 +69,8 @@ It never lets a definition through because it couldn't check it.
 - **The client goes away, or the guard is told to end**: it closes the server's input, tells
   the server to end after 1.5 seconds and kills it after 1.5 more, along with the processes
   it started. The official SDKs give a server 2 seconds for each, so the guard is done in time.
+  When a signal told it to end, each step takes 0.4 seconds. On Windows there's no step in
+  between: it kills them after the first.
   If a client goes while a call waits for the list of tools, the guard waits for that first, for
   up to 30 seconds. A signal to end cuts that short, and the SDKs send one.
 - **A program that the server cut loose on purpose**, as a daemon is, can't be told from any
