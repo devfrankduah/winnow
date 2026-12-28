@@ -93,4 +93,5 @@
   `.github/workflows/ci.yml`: the tests on Python 3.11 to 3.15, the README's
   commands, and [zizmor](https://github.com/zizmorcore/zizmor) on the workflow
   itself. `SECURITY.md`: how to report a problem, and what counts as one.
+  `CHANGELOG.md`: what's in each release.
   `LICENSE`: MIT.

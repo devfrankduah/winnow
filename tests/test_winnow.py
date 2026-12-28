@@ -3932,6 +3932,7 @@ def test_the_package_the_hook_and_the_registry_file_agree():
     check("the registry file names this package at this version",
           (package["identifier"], package["version"], server["version"])
           == (project["name"], __version__, __version__))
+    check("the changelog starts with this version", re.search(r"^## (.+)$", read("CHANGELOG.md"), re.M)[1] == __version__)
     check("the server is started by a command with the package's name",
           project["scripts"][package["identifier"]] == "winnow.server:main"
           and [a["name"] for a in package["packageArguments"]] == ["--root"])

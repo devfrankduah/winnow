@@ -35,8 +35,9 @@ order.
 ## Each release
 
 - [ ] Put the new version in `winnow/__init__.py` and in both places in `server.json`, and
-      merge that. A test fails if they differ. The first release needs no change: all
-      three say 0.1.0.
+      write in `CHANGELOG.md` what's new in it, with the date. Merge that. A test fails if
+      they differ. The first release only needs its date, where `CHANGELOG.md` says "Not
+      released yet": the version is 0.1.0 everywhere.
 - [ ] Wait until CI is green on `main`.
 - [ ] On GitHub, open Actions, choose **publish** on the left, press **Run workflow** and
       type the version. When the build is done, GitHub asks for your approval: press
