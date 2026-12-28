@@ -3341,7 +3341,8 @@ def test_evaluation_doc_and_readme_match_the_results():
                   f"({len(cases['flagged']) / cases['n']:.0%})"):
         check(f"docs/evaluation.md says {claim!r}", claim in doc)
     check("the README says how many poisoned tools it caught",
-          f"of {n} poisoned tools other people wrote, mostly in plain sentences, it caught {hits} (" in readme)
+          f"Of {n} poisoned tools, which other people wrote with a harmful order in the description, "
+          f"mostly in plain sentences, it caught {hits} (" in readme)
     for claim in (f"It caught {hits} of its {n} poisoned tools ({hits / n:.1%}, 95% interval "
                   f"{100 * low:.1f} to {high:.1%}), and flagged {alarms} of {real:,} tools from "
                   f"real servers ({alarms / real:.1%}, {100 * few:.1f} to {many:.1%})",

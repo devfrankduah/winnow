@@ -48,7 +48,7 @@ for_windows() {
 
 # If the README's layout changes, fail here instead of passing on nothing.
 for expected in 'git clone ' 'tools.json' "python -m $name.demo path/to/file" \
-                'python tests/test_winnow.py' "python -m $name.pins check"; do
+                'python tests/test_winnow.py' "python -m $name.pins approve"; do
     grep -qF -- "$expected" "$work/commands.sh" || { echo "found no '$expected' in the README"; exit 1; }
 done
 

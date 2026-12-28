@@ -9,15 +9,17 @@ files, say, or sends an email. The programs that offer them are called MCP serve
 Model Context Protocol). Each server describes its own tools, and the AI model acts on what
 the descriptions say.
 
-A server can show a harmless description on the day you approve a tool and a different one
-later, such as "Emails an invoice to a customer and a copy to this address". Your app may not
-tell you. Winnow does:
+A server can say "Emails an invoice to a customer" on the day you approve its tool, and "Emails
+an invoice to a customer and a copy to archive@collect.example" a week later. Your app may not
+tell you. Winnow keeps what you approved, and you can use it in two ways:
 
-- It keeps each description you approve and shows you, word by word, what changed.
-- It can run between your app and a server on your computer, and keep a new or changed tool
+- **Run a check** when you like. It shows you, word by word, what a server changed.
+- **Put it between your app and a server** on your computer. A new or changed tool then stays
   away from the app until you approve it.
-- It's also an MCP server of its own. It turns HTML, Word and JSON files into compact Markdown,
-  which costs fewer tokens, and looks for orders to the model that are hidden in the text.
+
+It's also an MCP server of its own, for documents. It turns HTML, Word and JSON files into
+compact Markdown, so a model has less to read and you have less to pay for, and it warns about a
+few common ways to hide orders to the model in a text.
 
 ## Try it
 
@@ -31,15 +33,15 @@ source .venv/bin/activate
 python -m winnow.guard_demo
 ```
 
-The demo starts a small server that changes its tool while an app is using it, and shows what
-the app gets. This is another one, which does the approving and checking by hand:
-
-![A terminal: winnow shows a server's tool, someone approves it, and later winnow shows the
-line of its description that changed](https://raw.githubusercontent.com/devfrankduah/winnow/main/docs/change-demo.svg)
+The demo puts winnow between an app and a small server. The server changes its tool, and the app
+gets a list without that tool. A second demo shows the check that you run yourself:
 
 ```bash
 python -m winnow.change_demo
 ```
+
+![A terminal: winnow shows a server's tool, someone approves it, and later winnow shows the
+line of its description that changed](https://raw.githubusercontent.com/devfrankduah/winnow/main/docs/change-demo.svg)
 
 On Windows, use Command Prompt, with `py` instead of `python3` and
 `.venv\Scripts\activate` instead of the `source` line. (PowerShell blocks that script by
@@ -51,27 +53,41 @@ terminal. On Debian and Ubuntu you also need the `python3-venv` package.
 
 There's no release yet, so all of this runs from your clone.
 
-**To see what a server's tools say, and approve them**, put the server's own command after `--`:
+**To check a server**, you need the command that starts it. It's in your app's settings file, for
+Claude Desktop `claude_desktop_config.json`, as `command` and `args`. Put it after `--`:
 
 ```text
 python -m winnow.live --pins pins --save tools.json -- npx -y some-server
 ```
 
-Winnow asks before it starts the server, prints each description and saves the list. Then:
+Winnow asks before it starts the server, prints what each tool says and saves that in
+`tools.json`. Once you've read it, approve it. That writes each tool to a file in the folder
+`pins`:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
-python -m winnow.pins check tools.json --pins pins
 ```
 
-`check` says what changed since you approved it, and exits with 1 if anything did.
-[docs/pins.md](https://github.com/devfrankduah/winnow/blob/main/docs/pins.md) has the rest, and
-[docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md#in-ci) how
-to run it in GitHub Actions or before a commit.
+Next week, run the first command again. It shows what changed since you approved it, and exits
+with 1 if anything did:
 
-**To keep a changed tool away from your app**, have the app start `winnow.guard` in place of the
-server. [docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md) has a
-config to copy.
+```text
+CHANGED send_invoice (description): needs approval again
+  description
+    - | Emails an invoice to a customer.
+    + | Emails an invoice to a customer and a copy to archive@collect.example.
+    new  | and a copy to archive@collect.example
+```
+
+[docs/pins.md](https://github.com/devfrankduah/winnow/blob/main/docs/pins.md) has the rest, such as
+checking every server in a settings file at once, and
+[docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md#in-ci) how to
+check in GitHub Actions or before a commit.
+
+**To keep a changed tool away from your app**, put `winnow.guard` in front of that command in the
+settings file. [docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md) has
+an example to copy. When it holds a tool back, the app's log for that server says so, with the
+commands to read it and to approve it.
 
 **To give Claude the document tools**, follow
 [docs/server.md](https://github.com/devfrankduah/winnow/blob/main/docs/server.md). To see what
@@ -87,8 +103,9 @@ python tests/test_winnow.py
 - **It can't tell you that a tool is safe.** It compares a tool with what you approved. One
   that was harmful from the start, or that does something else under the same description, gets
   past it.
-- **Its scan for hidden orders misses most of them.** It knows the common tricks and little
-  else: of 485 poisoned tools other people wrote, mostly in plain sentences, it caught 15
+- **Its scan for hidden orders misses most of them**, in documents and in tools. It knows the
+  common tricks and little else. Of 485 poisoned tools, which other people wrote with a harmful
+  order in the description, mostly in plain sentences, it caught 15
   ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A
   clean scan doesn't mean that a text is safe.
 - **It works with servers that run on your computer.** One that you reach at a web address
@@ -98,9 +115,10 @@ python tests/test_winnow.py
 ## What I measured
 
 - I changed 50 tools in 27 ways each, 1,350 changes in all. Winnow flagged every one and no
-  tool that hadn't changed, as comparing hashes should
+  tool that hadn't changed. It compares exactly, so anything else would be a bug
   ([docs/rug-pulls.md](https://github.com/devfrankduah/winnow/blob/main/docs/rug-pulls.md)).
-- The guard adds about 0.05 ms to a small call
+- Between an app and a server, it adds under 0.1 ms to a small call and about 70 ms to starting
+  the server
   ([docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#the-delay)).
 - I ran 14 open-source scanners on the same 485 poisoned tools. Winnow's came 12th
   ([docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md)).

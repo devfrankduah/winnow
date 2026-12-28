@@ -67,9 +67,10 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | It reads the config formats in docs/compat.md, as each client's documentation shows them | `test_live_reads_the_config_of_each_client` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
 | `winnow.guard` leaves a tool that isn't approved out of every list the client gets, and refuses calls to it until the tool is approved | `test_guard_holds_back_what_isnt_approved`, `test_guard_holds_calls_until_it_has_checked` |
-| It passes every other line on byte for byte, in both directions | `test_guard_passes_everything_else_on_byte_for_byte` |
+| It passes every other line on byte for byte, in both directions, apart from [three cases](guard.md#what-it-checks-and-what-it-doesnt) | `test_guard_passes_everything_else_on_byte_for_byte` |
 | A list written so that two programs could read it differently doesn't get an unapproved tool past it, in 1,533 lines with one to three tricks each | `test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool`, `test_guard_leaves_out_what_isnt_one_clear_message` |
-| If it can't check the server's tools, it refuses the calls that wait for that | `test_guard_refuses_calls_when_it_cant_check` |
+| If it can't check the server's tools, it refuses the calls that wait for that | `test_guard_refuses_calls_when_it_cant_check`, `test_guard_doesnt_wait_for_an_answer_that_wont_come` |
+| A server that changes a tool after someone read the saved list can't change what they approve | `test_guard_cant_have_a_list_changed_after_someone_read_it` |
 | It ends the server and every process the server started, whoever ends first, before an SDK would kill the guard | `test_guard_ends_the_server_whoever_ends_first`, `test_guard_stops_the_server_when_it_is_told_to_end` |
 | It starts no server if it can't read the pins | `test_guard_starts_nothing_without_pins_it_can_read` |
 | `winnow.guard_demo` keeps a tool that changes in the middle of a session from its client, and says so if that ever fails | `test_guard_demo_keeps_the_changed_tool_from_the_client` |
