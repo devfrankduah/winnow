@@ -421,6 +421,7 @@ class _Guarded:
     """A guard that runs, with the test as its client."""
 
     def __init__(self, folder, how, *approved, start=("-m", "winnow.guard")):
+        folder = tempfile.mkdtemp(dir=folder)       # two that run at once can have the same server
         self.pids = os.path.join(folder, how)
         self.saved = os.path.join(folder, how + ".saved.json")
         pinned = os.path.join(folder, how + ".pins")
