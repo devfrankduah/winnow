@@ -140,7 +140,19 @@ python experiments/external_eval.py
 ```
 
 In a clone whose scanner is still v3, the last three commands score that one and write
-`experiments/external_results_v3.json`.
+`experiments/external_results_v3.json`. For v2, or for v1 without another worktree, put that
+version's three files in the clone first. The third set below has a script of its own:
+
+```bash
+git checkout 25b7b2a -- winnow/scan.py winnow/confusables.py winnow/pins.py    # v2. d4c2fe5 is v1
+python experiments/external_eval.py score ../winnow-eval-data
+python experiments/shootout_eval.py fetch ../winnow-third-set
+python experiments/shootout_eval.py score ../winnow-third-set
+git checkout HEAD -- winnow
+```
+
+Each `score` writes the results file for the version it finds. If `git diff` shows no change to
+those files, every verdict is the published one.
 
 ## Results
 
