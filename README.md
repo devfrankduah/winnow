@@ -314,8 +314,8 @@ python -m winnow.guard_demo
 ```
 
 It reads tool definitions and never a tool's results. For hidden text in the web pages your
-agent reads there's [loupe](https://github.com/devfrankduah/loupe). It adds about 0.05 ms to a
-small call.
+agent reads there's [loupe](https://github.com/devfrankduah/loupe). The guard adds under
+0.1 ms to a small call.
 
 ## How much it saves
 

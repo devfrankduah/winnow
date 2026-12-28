@@ -85,12 +85,15 @@ and Python 3.13.9, with other programs running:
 
 | What the client asks for | Without the guard, p50 | With it, p50 | Delay, p50 | Delay, p95 | The guard's memory |
 | ------------------------ | ---------------------: | -----------: | ---------: | ---------: | -----------------: |
-| a call with a 1 KB result | 0.02 ms | 0.06 ms | 0.05 ms | 0.06 ms | 29 MB |
-| a call with a 100 KB result | 0.26 ms | 0.60 ms | 0.34 ms | 0.52 ms | 35 MB |
-| a call with a 5 MB result | 10.74 ms | 22.25 ms | 11.51 ms | 11.25 ms | 296 MB |
-| the list of 20 approved tools | 0.09 ms | 1.45 ms | 1.36 ms | 2.86 ms | 29 MB |
-| the list of 200 approved tools | 0.49 ms | 13.36 ms | 12.87 ms | 21.39 ms | 36 MB |
-| a first call, from starting it | 78 ms | 145 ms | 67 ms | | |
+| a call with a 1 KB result | 0.01 ms | 0.04 ms | 0.03 ms | 0.06 ms | 28 MB |
+| a call with a 100 KB result | 0.17 ms | 0.37 ms | 0.20 ms | 0.27 ms | 35 MB |
+| a call with a 5 MB result | 9.46 ms | 17.61 ms | 8.57 ms | 23.27 ms | 233 MB |
+| the list of 20 approved tools | 0.05 ms | 0.99 ms | 0.94 ms | 1.89 ms | 29 MB |
+| the list of 200 approved tools | 0.46 ms | 10.00 ms | 9.54 ms | 17.71 ms | 36 MB |
+| a first call, from starting it | 49 ms | 123 ms | 72 ms | | |
+
+Each number is the middle of three runs, so a delay can differ from the two columns before it. In
+those runs the delay of a small call was 0.02 to 0.05 ms and that of starting 46 to 73 ms.
 
 The server in this test answers at once, so what's left is the guard. p50 is the time half of
 the requests stayed within, and p95 the time 95% did. A list takes longer because every pin
