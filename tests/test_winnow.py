@@ -4627,18 +4627,18 @@ def test_the_diff_names_the_exact_words():
     check(f"as much as possible of a text counts as unchanged: {wrong[:1]}", not wrong)
     for count in 4_900, 5_100, 200_000:             # just under what's compared word by word, just over and far over
         long = [" ".join(rng.choices(["send", "the", "file", "to", "a", "person"], k=count)) for _ in range(2)]
-        started = time.monotonic()
+        started = time.process_time()               # not the clock: a busy machine can stop this for a while
         found = shown.diff({"d": long[0]}, {"d": long[1]})
-        took = time.monotonic() - started
+        took = time.process_time() - started
         check(f"two texts of {count:,} words each take {took:.1f} s and {len(found)} lines",
               took < 20 and (len(found) < 12) == (count > 5_000))
     # hard to compare: nothing to cut at, one side far longer, very many parameters
     word, many = "x" * 1_000_000, {f"p{i}": {"type": "string"} for i in range(30_000)}
-    started = time.monotonic()
+    started = time.process_time()
     for was, now in (({"d": word + "one"}, {"d": word + "two"}), ({"d": "one"}, {"d": "a b " * 250_000}),
                      ({"inputSchema": {}}, {"inputSchema": {"properties": many}})):
         shown.diff(was, now)
-    took = time.monotonic() - started
+    took = time.process_time() - started
     check(f"these take {took:.1f} s together", took < 30)
 
 
