@@ -244,14 +244,14 @@ def _together(model, names):
 
 def markdown():
     poisoned, *real = other_scanners.SETS
-    rules = {name: (len(scoreboard.flagged(name, poisoned)), sum(len(scoreboard.flagged(name, n)) for n in real))
-             for name in ("Agent Threat Rules", "agent-audit", "winnow")}
-    found = {name: (flagged(name, poisoned)[0], _together(name, real)[0]) for name in _results()["models"]}
+    found = {f"**{name}**": (flagged(name, poisoned)[0], _together(name, real)[0]) for name in _results()["models"]}
+    found |= {name: (len(scoreboard.flagged(name, poisoned)), sum(len(scoreboard.flagged(name, n)) for n in real))
+              for name in scoreboard.SCANNERS}
     n, m = flagged(JUDGE, poisoned)[1], _together(JUDGE, real)[1]
-    out = [f"| Finding about the text | Poisoned, of {n} | Rate | 95% interval | Real, of {m:,} | Rate | 95% interval |",
-           "| ---------------------- | ----: | ---: | ---: | ----: | ---: | ---: |"]
+    out = [f"| | Poisoned, of {n} | Rate | 95% interval | Real, of {m:,} | Rate | 95% interval |",
+           "| --- | ----: | ---: | ---: | ----: | ---: | ---: |"]
     out += [f"| {name} | {scoreboard._rate(caught, n)} | {scoreboard._rate(alarms, m)} |"
-            for name, (caught, alarms) in (found | rules).items()]
+            for name, (caught, alarms) in sorted(found.items(), key=lambda item: -item[1][0])]
     third = [name for name in _results()["ids"] if name.startswith("third set")]
     columns = [("Red-team corpus", ["red-team corpus"]),
                ("Third set, poisoned", [name for name in third if name.endswith("malicious")]),

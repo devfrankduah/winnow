@@ -83,6 +83,7 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | The tables in docs/evaluation.md, and the numbers that the README and server.md quote from it, match the stored results | `test_evaluation_doc_and_readme_match_the_results` |
 | The comparison with two other scanners in docs/evaluation.md matches the stored results | `test_other_scanners_doc_matches_the_results` |
 | The tables and the results in docs/scoreboard.md match the stored results of all 14 scanners | `test_scoreboard_doc_matches_the_results` |
+| The tables and the results in docs/model-scores.md match the stored numbers of all four models | `test_model_scores_doc_matches_the_results` |
 | The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
