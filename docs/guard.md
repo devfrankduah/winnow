@@ -17,7 +17,8 @@ or that changed since you approved it, stays out of the client's reach until you
 ```
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
-middle of a session.
+middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
+that, with the guard and without.
 
 What follows `--` is the server's own command. It gets the same environment and folder as
 before, and its log goes where it went before.
