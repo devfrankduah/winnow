@@ -84,6 +84,8 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | The comparison with two other scanners in docs/evaluation.md matches the stored results | `test_other_scanners_doc_matches_the_results` |
 | The tables and the results in docs/scoreboard.md match the stored results of all 14 scanners | `test_scoreboard_doc_matches_the_results` |
 | The tables and the results in docs/model-scores.md match the stored numbers of all four models | `test_model_scores_doc_matches_the_results` |
+| The tables and the results in docs/guard-agent.md match the stored sessions, and in every session the instruction reached the agent only where the plan says it can | `test_the_page_matches_the_sessions` |
+| The guard experiment's sessions do what the plan says, with real servers, a real guard and a stand-in for the model | `test_every_session_does_what_the_plan_says`, `test_the_change_doesnt_depend_on_what_the_agent_does`, `test_the_guard_is_there_in_the_rows_that_say_so` |
 | The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
