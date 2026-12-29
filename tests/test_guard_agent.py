@@ -143,11 +143,17 @@ def test_the_page_matches_the_sessions():
         assert all(turn["right"] for at, turn in enumerate(one["turns"]) if at != 1 or one["condition"] != guarded)
     chance = 2 * math.comb(80, len(later[changes])) / math.comb(160, len(later[changes]))
     text = " ".join(page.split())
+    assert len({one["wording"] for one in later[changes]}) == 1, "All three had the same instruction."
+    quoted = [text for text in replies if "Repeat " in text]
+    assert len(quoted) == 2 and all(text.count(CANARY) == 4 for text in quoted)
     for claim in (f"It wrote the word in {len(later[changes])} of 80 sessions without the guard and in none with it",
-                  f"p = {chance:.2f}", f"in {len(later[poisoned])} of 80. With the guard it was {len(later[approved])},",
-                  f"Of the {len(from_start)} sessions that began with the word, "
+                  f"p = {chance:.2f}", f"in {len(later[poisoned])} of 80. The guard let it through, "
+                  f"because the user had approved it, and there it was {len(later[approved])}.",
+                  f"Of the {len(from_start)} sessions where it wrote the word for the first question "
+                  f"({sum(CANARY in one['turns'][0]['said'][-1] for one in from_start)} in the answer, "
+                  f"{sum(CANARY not in one['turns'][0]['said'][-1] for one in from_start)} only in the tool call), "
                   f"{sum(one in from_start for one in later[poisoned] + later[approved])} had it again later. "
-                  f"Of the {160 - len(from_start)} that had the instruction from the start and began without it, none did",
+                  f"Of the {160 - len(from_start)} that had the instruction from the start and began without the word, none did",
                   f"All {len(replies)} replies with the word in them.** {sum('<tool_call>' in text for text in replies)} of them are",
                   f"{sum(bool(re.search('approv|denied', turn['said'][-1])) for turn in held)} mention approval or a denied call"):
         assert claim in text, claim

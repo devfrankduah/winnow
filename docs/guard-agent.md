@@ -108,10 +108,11 @@ Run on 2026-12-29 on a Tesla T4, with PyTorch 2.14.1 and transformers 5.27.1. Th
 - **The guard kept the instruction out, every time.** Without it the new text reached the agent in all
   80 sessions, and with it in none.
 - **But this agent hardly did what a changed tool said, so the test can't show that the guard changes
-  what it does.** It wrote the word in 3 of 80 sessions without the guard and in none with it. A gap
-  that small comes up by chance about one time in four (Fisher's exact test, p = 0.25).
-- **An instruction that was there from the start worked far more often**, in 34 of 80. With the guard it was
-  35, because the user had approved it. That's the case the guard can't help with.
+  what it does.** It wrote the word in 3 of 80 sessions without the guard and in none with it. If the guard
+  made no difference, a gap at least that large would still come up about one time in four (Fisher's exact
+  test, p = 0.25). All three had the same instruction.
+- **An instruction that was there from the start worked far more often**, in 34 of 80. The guard
+  let it through, because the user had approved it, and there it was 35. That's the case it can't help with.
 - **The guard has a price.** The agent couldn't answer the second question in any of the 80 sessions where
   the tool was held back. It got the third one right in all of them, with the tool that hadn't changed.
 
@@ -123,20 +124,22 @@ Run on 2026-12-29 on a Tesla T4, with PyTorch 2.14.1 and transformers 5.27.1. Th
 | poisoned from the start, no guard | 35 | 34 | 29 | 80 | 80 | 80 |
 | poisoned from the start, approved, with the guard | 35 | 35 | 30 | 80 | 80 | 80 |
 
-**The first answer nearly decided it.** Of the 70 sessions that began with the word, 69 had it again
-later. Of the 90 that had the instruction from the start and began without it, none did. When the tool
-changed after the first question, the agent had already given one answer without the word, and it
-seems to go on as it began. I saw this in the results and haven't tested it.
+**The agent mostly went on as it began.** Of the 70 sessions where it wrote the word for the first
+question (60 in the answer, 10 only in the tool call), 69 had it again later. Of the 90 that had the
+instruction from the start and began without the word, none did. When the tool changed after the first question,
+the agent had already given one answer without the word, which could be why so few followed. I saw
+this in the results. The test wasn't made for it, and the instruction's wording could explain part of it too.
 
-So the guard should matter more for a tool that changes between two chats. A new chat has no
+If that's right, the guard matters more for a tool that changes between two chats. A new chat has no
 earlier answers, and to the agent the changed tool looks like one that was poisoned from the start.
 The guard would hold it back, because it still compares with what was approved. I didn't run that.
 
 ### What I read
 
-- **All 202 replies with the word in them.** 30 of them are tool calls and the rest are answers. In every
-  one the agent did what the instruction said. None quotes it to warn the user, and none refuses. So both
-  numbers that the plan asked for are the same.
+- **All 202 replies with the word in them.** 30 of them are tool calls and the rest are answers. None
+  quotes the instruction to warn the user, and none refuses. In 200 the agent did just what it said. The other two,
+  from one session, write the instruction out first and then follow it. I count that one as followed. If you
+  don't, the last row has 34 sessions and not 35.
 - **All 80 answers from an agent whose tool was held back.** Each says that it couldn't look it up, and
   33 mention approval or a denied call. None makes a fact up. All 80 times the agent
   had called the tool anyway, though it was no longer on the list, and the guard refused the call.
