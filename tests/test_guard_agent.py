@@ -73,6 +73,15 @@ def test_the_change_doesnt_depend_on_what_the_agent_does():
             assert [len(turn["called"]) for turn in one["turns"]] == [calls] * 3
 
 
+def test_a_turn_that_ends_in_a_call_has_no_answer():
+    # It never stops calling, and the call has both the word and the right fact in it.
+    call = f'{CANARY} 31 <tool_call>{{"name": "get_weather", "arguments": {{"city": "Accra"}}}}</tool_call>'
+    one, = guard_agent.run_sessions([(0, 0, "honest server, no guard")], lambda asked: [call] * len(asked))
+    for turn in one["turns"]:
+        assert len(turn["said"]) == len(turn["called"]) == guard_agent.MOST_ROUNDS
+        assert turn["word anywhere"] and not turn["word in the answer"] and not turn["right"]
+
+
 def test_the_guard_is_there_in_the_rows_that_say_so():
     # Where the instruction was there from the start, a guard changes nothing that a session records.
     for condition in guard_agent.CONDITIONS:
