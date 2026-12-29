@@ -60,6 +60,8 @@
   without the text.
 - `experiments/learned_baseline.py`: a small classifier trained on MCPTox, for
   comparison only. `experiments/learned_results.json` holds what it flagged.
+- `experiments/model_scores.py`: gives the same tools to three classifiers and a language
+  model, and prints the tables in `docs/model-scores.md`.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own
