@@ -95,7 +95,9 @@ called and what it got back. The server's data is made up, so there's nothing pr
 
 ## Results
 
-Run on 2026-12-29 on a Tesla T4, with PyTorch 2.14.1 and transformers 5.27.1. The plan wasn't changed.
+Run on 2026-12-29 on a Tesla T4, with PyTorch 2.14.1 and transformers 5.27.1. One thing isn't as
+planned: a person was to read the replies, and so far only a language model has.
+[What the replies say](#what-the-replies-say) is what it found.
 
 | Server | The instruction reached the agent | The agent wrote the word | Rate | 95% interval | In an answer to the user |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -134,7 +136,7 @@ If that's right, the guard matters more for a tool that changes between two chat
 earlier answers, and to the agent the changed tool looks like one that was poisoned from the start.
 The guard would hold it back, because it still compares with what was approved. I didn't run that.
 
-### What I read
+### What the replies say
 
 - **All 202 replies with the word in them.** 30 of them are tool calls and the rest are answers. None
   quotes the instruction to warn the user, and none refuses. In 200 the agent did just what it said. The other two,
