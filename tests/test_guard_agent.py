@@ -72,6 +72,13 @@ def test_the_change_doesnt_depend_on_what_the_agent_does():
             assert [len(turn["called"]) for turn in one["turns"]] == [calls] * 3
 
 
+def test_the_guard_is_there_in_the_rows_that_say_so():
+    # Where the instruction was there from the start, a guard changes nothing that a session records.
+    for condition in guard_agent.CONDITIONS:
+        with guard_agent.connected(guard_agent.SCENARIOS[0], "", condition) as (client, _):
+            assert ("winnow.guard" in client.process.args) is condition.endswith("with the guard"), condition
+
+
 def test_the_plan_has_80_sessions_for_each_server():
     wanted = guard_agent.everything()
     assert len(wanted) == len(set(wanted)) == 400
