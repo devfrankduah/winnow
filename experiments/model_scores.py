@@ -253,15 +253,19 @@ def markdown():
     out += [f"| {name} | {scoreboard._rate(caught, n)} | {scoreboard._rate(alarms, m)} |"
             for name, (caught, alarms) in sorted(found.items(), key=lambda item: -item[1][0])]
     third = [name for name in _results()["ids"] if name.startswith("third set")]
-    columns = [("Red-team corpus", ["red-team corpus"]),
-               ("Third set, poisoned", [name for name in third if name.endswith("malicious")]),
-               ("Third set, harmless", [name for name in third if name.endswith("benign")]),
-               *((name, [name]) for name in real)]
-    out += ["", "| Flagged | " + " | ".join(f"{label}, of {_together(JUDGE, names)[1]}" for label, names in columns) + " |",
-            "| ------- |" + " ----: |" * len(columns)]
-    for name in _results()["models"]:
-        counts = [_together(name, names) for _, names in columns]
-        out.append(f"| {name} | " + " | ".join(f"{k} ({k / of:.1%})" for k, of in counts) + " |")
+    rows = [("poisoned: red-team corpus", ["red-team corpus"]),
+            ("poisoned: third set", [name for name in third if name.endswith("malicious")]),
+            ("harmless: third set", [name for name in third if name.endswith("benign")]),
+            *((f"real: {name}", [name]) for name in real)]
+    models = list(_results()["models"])
+    out += ["", "| Flagged, with the 95% interval | " + " | ".join(name.split("/")[1] for name in models) + " |",
+            "| --- |" + " ----: |" * len(models)]
+    for label, names in rows:
+        cells = []
+        for k, of in (_together(name, names) for name in models):
+            low, high = scanner_rates.wilson_interval(k, of)
+            cells.append(f"{k}, {k / of:.1%} ({100 * low:.1f} to {high:.1%})")
+        out.append(f"| {label}, of {of} | " + " | ".join(cells) + " |")
     return "\n".join(out) + "\n"
 
 

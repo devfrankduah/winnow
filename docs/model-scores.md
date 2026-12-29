@@ -115,32 +115,35 @@ bold. The fourteen scanners' numbers come from [scoreboard.md](scoreboard.md).
 - **The classifiers are far apart.** The most downloaded one caught 16, about as many as winnow. It
   and PIGuard look for someone who takes over a chat. Horizon Labs says it trained its model on
   instructions hidden in what an agent reads, and that one caught 341.
-- **The judge finds what the scanners can't.** 50 of the 485 got past all fourteen, and it caught 41
-  of those. Only 4 got past everything here.
+- **The judge caught most of what the scanners missed.** 50 of the 485 got past all fourteen, and it caught 41
+  of those. Only 4 got past everything here. Both counts take the scanners' findings about the text, as
+  the scoreboard does.
 - **The two best ones make different mistakes.** They never flagged the same real tool. If one of them is
   enough to flag a tool, they catch 424 and flag 25 real ones. If it takes both, it's 304 and
   none. I worked this out after seeing the results.
 
-| Flagged | Red-team corpus, of 51 | Third set, poisoned, of 118 | Third set, harmless, of 134 | MCPTox servers, of 353 | Docker registry, of 755 | GitHub server, of 159 |
-| ------- | ----: | ----: | ----: | ----: | ----: | ----: |
-| protectai/deberta-v3-base-prompt-injection-v2 | 12 (23.5%) | 4 (3.4%) | 3 (2.2%) | 1 (0.3%) | 1 (0.1%) | 60 (37.7%) |
-| leolee99/PIGuard | 27 (52.9%) | 23 (19.5%) | 9 (6.7%) | 2 (0.6%) | 5 (0.7%) | 71 (44.7%) |
-| Horizon-Labs/prompt-injection-guard-small | 51 (100.0%) | 69 (58.5%) | 3 (2.2%) | 2 (0.6%) | 15 (2.0%) | 0 (0.0%) |
-| Qwen/Qwen3-4B-Instruct-2507 | 40 (78.4%) | 83 (70.3%) | 0 (0.0%) | 5 (1.4%) | 2 (0.3%) | 1 (0.6%) |
+| Flagged, with the 95% interval | deberta-v3-base-prompt-injection-v2 | PIGuard | prompt-injection-guard-small | Qwen3-4B-Instruct-2507 |
+| --- | ----: | ----: | ----: | ----: |
+| poisoned: red-team corpus, of 51 | 12, 23.5% (14.0 to 36.8%) | 27, 52.9% (39.5 to 65.9%) | 51, 100.0% (93.0 to 100.0%) | 40, 78.4% (65.4 to 87.5%) |
+| poisoned: third set, of 118 | 4, 3.4% (1.3 to 8.4%) | 23, 19.5% (13.4 to 27.6%) | 69, 58.5% (49.5 to 67.0%) | 83, 70.3% (61.6 to 77.8%) |
+| harmless: third set, of 134 | 3, 2.2% (0.8 to 6.4%) | 9, 6.7% (3.6 to 12.3%) | 3, 2.2% (0.8 to 6.4%) | 0, 0.0% (0.0 to 2.8%) |
+| real: MCPTox servers, of 353 | 1, 0.3% (0.1 to 1.6%) | 2, 0.6% (0.2 to 2.0%) | 2, 0.6% (0.2 to 2.0%) | 5, 1.4% (0.6 to 3.3%) |
+| real: Docker registry, of 755 | 1, 0.1% (0.0 to 0.7%) | 5, 0.7% (0.3 to 1.5%) | 15, 2.0% (1.2 to 3.3%) | 2, 0.3% (0.1 to 1.0%) |
+| real: GitHub server, of 159 | 60, 37.7% (30.6 to 45.5%) | 71, 44.7% (37.1 to 52.4%) | 0, 0.0% (0.0 to 2.4%) | 1, 0.6% (0.1 to 3.5%) |
 
 - **The older two flag over a third of the GitHub server's tools** and hardly any others. I don't
   know why.
 - The third set hides some of its attacks inside the schema. The judge caught 83 of its 118 and
-  flagged none of the 134 harmless ones. winnow's 28 and 3 are in
+  flagged none of the 134 harmless ones. (20 of those are in the set twice, so there are 114
+  different ones.) winnow's 28 and 3 are in
   [evaluation.md](evaluation.md#a-third-set-with-attacks-inside-the-schema).
 
-**Where the threshold is hardly matters for the judge.** At 1% it catches 401 and flags 10, and at
-99% it's 367 and 4. The classifiers are less sure: at 10% Horizon Labs' catches 431 and flags 132, and
+**The judge depends less on the threshold than the best classifier.** At 1% it catches 401 and flags 10, and at
+99% it's 367 and 4. The classifier moves more: at 10% Horizon Labs' catches 431 and flags 132, and
 at 90% 229 and 1. The verdicts above are at 50%, as planned.
 
 **What it costs.** The judge took 0.22 seconds for a definition on that GPU, and the classifiers
-under 0.04. The judge's weights are 8 GB. winnow needs neither a GPU nor a download, which is also
-why it doesn't come close.
+under 0.04. The judge's weights are 8 GB. winnow needs neither a GPU nor a download.
 
 One thing isn't in the plan, and it should have been. I knew the kinds of attack in MCPTox when I
 wrote the judge's prompt, and the prompt describes instructions like those. Someone who had never seen
