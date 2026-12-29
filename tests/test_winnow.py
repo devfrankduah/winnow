@@ -3227,7 +3227,7 @@ def test_model_scores_doc_matches_the_results():
     with open(os.path.join(board.ROOT, "docs", "model-scores.md"), encoding="utf-8") as f:
         doc = f.read()
     for table in models.markdown().strip().split("\n\n"):
-        check(f"docs/model-scores.md has the table {table.split('|')[1:3]}", table in doc)
+        check(f"docs/model-scores.md has the whole table {table.split('|')[1:3]}", f"\n{table}\n\n" in doc)
 
     poisoned, *real = others.SETS
 

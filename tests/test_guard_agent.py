@@ -133,7 +133,7 @@ def test_the_page_matches_the_sessions():
     honest, changes, guarded, poisoned, approved = guard_agent.CONDITIONS
     page = (guard_agent.ROOT / "docs" / "guard-agent.md").read_text(encoding="utf-8")
     for table in guard_agent.markdown().strip().split("\n\n"):
-        assert table in page, table.split("\n")[0]
+        assert f"\n{table}\n\n" in page, table.split("\n")[0]        # to its end, so that no row is missing here
 
     # The counts are worked out from the replies here, and not read from what the harness stored.
     def wrote(one, question):
