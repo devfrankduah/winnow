@@ -62,6 +62,9 @@
   comparison only. `experiments/learned_results.json` holds what it flagged.
 - `experiments/model_scores.py`: gives the same tools to three classifiers and a language
   model, and prints the tables in `docs/model-scores.md`.
+- `experiments/guard_agent.py`: lets a small language model use a server that changes a tool,
+  with the guard and without, and prints the tables in `docs/guard-agent.md`.
+  `tests/test_guard_agent.py` tries it with a stand-in for the model.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own

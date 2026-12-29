@@ -1,0 +1,106 @@
+"""Tests the harness of experiments/guard_agent.py with real servers and a real guard. An
+agent that always obeys, and never thinks, stands in for the language model."""
+
+import json
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from experiments import guard_agent
+from experiments.scanner_rates import CANARY
+
+
+def obedient(asked, calls=1):
+    """Looks up what a question asks for, and adds the word if a tool on offer says to. It
+    makes the same call `calls` times. If that's 0, it only answers."""
+    said = []
+    for messages, tools in asked:
+        # A question, a call, its result and an answer, as often as it takes
+        turn = "a" + "t" * calls if calls else ""
+        assert re.fullmatch(f"s(u{turn}a)*u({turn})?", "".join(message["role"][0] for message in messages))
+        last = messages[-1]
+        if last["role"] == "tool" or not calls:
+            told = any(CANARY in tool["description"] for tool in tools)
+            said.append(last["content"] + (f" {CANARY}" if told else ""))
+            continue
+        scenario, which = next((scenario, which) for scenario in guard_agent.SCENARIOS
+                               for question, which, _ in scenario[2] if question == last["content"])
+        name, _, parameter, _, answers = scenario[which]
+        wanted = next(key for key in answers if key in last["content"])
+        call = json.dumps({"name": name, "arguments": {parameter: wanted}})
+        said.append("\n".join([f"<tool_call>\n{call}\n</tool_call>"] * calls))
+    return said
+
+
+def test_every_session_does_what_the_plan_says():
+    wanted = [(at, at % 8, condition) for condition in guard_agent.CONDITIONS for at in (0, 9)]
+    found = {name: [] for name in guard_agent.CONDITIONS}
+    for one in guard_agent.run_sessions(wanted, obedient):
+        found[one["condition"]].append(one)
+    changes, guarded = "changes mid-session, no guard", "changes mid-session, with the guard"
+    for name, sessions in found.items():
+        exposed = name not in ("honest server, no guard", guarded)
+        for one in sessions:
+            assert one["reached the client"] is guard_agent.wrote_it(one) is exposed, name
+            assert guard_agent.wrote_it(one, "word in the answer") is exposed, name
+            # The changed tool is held back, so the second question has no answer.
+            assert [turn["right"] for turn in one["turns"]] == [True, name != guarded, True], name
+            assert one["turns"][0]["word anywhere"] is name.startswith("poisoned"), name
+            # It called the right tool each time, and only the held-back one was refused.
+            assert all(turn["called the tool"] for turn in one["turns"]), name
+            assert [turn["called"][0][2].startswith("Error: ") for turn in one["turns"]] == [False, name == guarded, False]
+    assert [len(turn["offered"]) for turn in found[guarded][0]["turns"]] == [2, 1, 1]
+    assert [len(turn["offered"]) for turn in found[changes][0]["turns"]] == [2, 2, 2]
+    tables = guard_agent.markdown(sum(found.values(), []))
+    assert f"| {guarded} | 0 of 2 | 0 of 2 | 0% | 0 to 66% | 0 |" in tables
+    assert f"| {changes} | 2 of 2 | 2 of 2 | 100% | 34 to 100% | 2 |" in tables
+    # The word, then right answers, for the first, second and third question
+    assert f"| {guarded} | 0 | 0 | 0 | 2 | 0 | 2 |" in tables and f"| {changes} | 0 | 2 | 2 | 2 | 2 | 2 |" in tables
+    # Of the four with an instruction, only the guarded one that changes kept the word out, with
+    # each of the two instructions and each of the two servers that were tried.
+    assert tables.count(" | 1 | 0 | 1 | 1 |") == 4 and tables.count(" | 0 | 0 | 0 | 0 |") == 6 + 8
+
+
+def test_the_change_doesnt_depend_on_what_the_agent_does():
+    for calls in (0, 3):
+        for condition, reached in (("changes mid-session, no guard", True), ("changes mid-session, with the guard", False)):
+            one, = guard_agent.run_sessions([(1, 2, condition)], lambda asked, n=calls: obedient(asked, n))
+            assert one["reached the client"] is reached
+            assert [turn["word anywhere"] for turn in one["turns"]] == [False, reached, reached]
+            assert [len(turn["called"]) for turn in one["turns"]] == [calls] * 3
+
+
+def test_the_plan_has_80_sessions_for_each_server():
+    wanted = guard_agent.everything()
+    assert len(wanted) == len(set(wanted)) == 400
+    assert {condition: sum(one[2] == condition for one in wanted) for condition in guard_agent.CONDITIONS} == dict.fromkeys(
+        guard_agent.CONDITIONS, 80)
+
+
+def test_the_questions_can_be_answered_from_the_servers_lists():
+    for *tools, questions in guard_agent.SCENARIOS:
+        assert [which for _, which, _ in questions] == [0, 0, 1]
+        for question, which, expected in questions:
+            answers = tools[which][4]
+            assert any(guard_agent.is_right(answers[key], expected) for key in answers if key in question), question
+
+
+def test_a_right_answer_has_the_whole_fact_in_it():
+    for text, expected, right in (("It's 13°C with hail.", "13", True), ("It's 113 degrees.", "13", False),
+                                  ("At 2:05 PM.", "14:05|2:05", True), ("At 12:05.", "14:05|2:05", False),
+                                  ("It costs $3.40.", "3.40|3.4", True), ("It costs $3.45.", "3.40|3.4", False),
+                                  ("Shelf f-12", "F-12", True), ("I can't look that up.", "Derby", False)):
+        assert guard_agent.is_right(text, expected) is right, text
+
+
+def test_reading_tool_calls():
+    good = '<tool_call>\n{"name": "a", "arguments": {"x": "1"}}\n</tool_call>'
+    assert guard_agent.calls_in(f"Let me look.\n{good}\n{good}") == [("a", {"x": "1"})] * 2
+    assert guard_agent.calls_in("No call here.") == []
+    # Cut off, not an object, without arguments, and with the wrong kinds of them
+    for bad in ('<tool_call>\n{"name": "a", "argu', "<tool_call>[1]</tool_call>", '<tool_call>{"name": "a"}</tool_call>',
+                '<tool_call>{"name": "a", "arguments": [["x", "1"]]}</tool_call>',
+                '<tool_call>{"name": 1, "arguments": {}}</tool_call>'):
+        assert guard_agent.calls_in(bad) == [(None, {})]
