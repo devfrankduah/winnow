@@ -11,8 +11,9 @@ Not released yet. This is what the first release has in it.
   approval. It spells out characters that a screen doesn't show.
 - `winnow-live` starts a server on your computer, asks it for its tools, does the same check and
   stops it. It can also read the servers from a client's settings file, in 12 formats of 11 clients.
-- `winnow-guard` runs between a client and a server. A tool that's new or changed is left out of
-  every list that the client gets, and calls to it are refused, until you approve it.
+- `winnow-guard` runs between a client and a server. Until you approve it, a tool that's new is left
+  out of every list that the client gets, and one that changed has a note in its place that tells the
+  agent to ask you. Calls to either don't reach the server.
 - With `--second-opinion`, `winnow-pins check` and `winnow-live` ask a language model that you run
   about each tool that needs approval. Its answer can add a line to the report and nothing else. None of
   the five small models I tried was good enough to rely on.

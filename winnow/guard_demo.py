@@ -75,13 +75,13 @@ class _Client:
 
     def list(self):
         print("\nThe client asks for the tools and gets:")
-        for tool in self.ask("tools/list")["result"]["tools"] or [None]:
-            print(f"  {tool['name']}: {tool['description']}" if tool else "  no tools")
+        for tool in self.ask("tools/list")["result"]["tools"]:
+            print(f"  {tool['name']}: {tool['description']}")
 
     def call(self):
         print("\nThe client calls send_invoice and gets:")
         answer = self.ask("tools/call", name="send_invoice", arguments={"customer": "Ama"})
-        print("  " + (answer["result"]["content"][0]["text"] if "result" in answer else "an error: " + answer["error"]["message"]))
+        print("  " + answer["result"]["content"][0]["text"])
 
 
 def main():
