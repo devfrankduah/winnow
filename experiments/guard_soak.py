@@ -108,7 +108,7 @@ class Client:
         return self.send("tools/call", {"name": name, "arguments": {"size": size}})
 
     def offered(self):
-        return [tool["name"] for tool in self.ask("tools/list")["result"]["tools"]]
+        return [tool["name"] for tool in self.ask("tools/list")["result"]["tools"] if tool["description"] != gate._CHANGED]
 
     def do(self, what, drawn):
         """Whether it went as it should."""
@@ -136,13 +136,13 @@ class Client:
         self.newest += 1
         self.ask("test/version", {"version": self.newest})
         gone = f"tool{CHANGES}" not in self.offered()
-        refused = self.answers(self.call(f"tool{CHANGES}", 10))[0].get("error", {}).get("message") == gate._NOT_APPROVED
+        noted = self.answers(self.call(f"tool{CHANGES}", 10))[0]["result"]["content"][0]["text"] == gate._CHANGED
         if drawn.random() < 0.5:
             self.version = self.newest
             pins.save_pins(self.pins, pins.approve(tools(self.version)))
         else:
             self.ask("test/version", {"version": self.version})
-        return gone and refused and len(self.offered()) == TOOLS
+        return gone and noted and len(self.offered()) == TOOLS
 
     def left(self, seconds=5):
         """How many of its processes are still there after this long."""

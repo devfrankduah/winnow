@@ -28,6 +28,11 @@ _ENVELOPE = ("jsonrpc", "id", "method", "params", "result", "error")
 _ABOUT_THE_CLIENT = tuple(_META + key for key in ("protocolVersion", "clientInfo", "clientCapabilities"))
 _NOT_APPROVED = ("winnow didn't pass this call on. The tool isn't approved, or it changed since it was. "
                  "A person has to read it and approve it: this server's log says how.")
+# A tool that changed keeps its name in the list, with this in place of all that it says. An agent
+# that finds the tool gone may answer from another one and not say so.
+_CHANGED = ("winnow is holding this tool back. It changed after the user approved it, and it can't be used until "
+            "the user approves it again. If you need it, tell the user that, and don't guess what it would have "
+            "said. This server's log says how to approve it.")
 _NOT_CHECKED = ("winnow didn't pass this call on, because it couldn't check the server's tools. "
                 "This server's log says why.")
 _LIST_NOT_CHECKED = "winnow held back this list of tools, because it couldn't check it. This server's log says why."
@@ -84,6 +89,17 @@ def _line(message):
 
 def _error(request_id, code, text):
     return _line({"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": text}})
+
+
+def _changed_in(held_back):
+    """The names in what _unapproved gives that have a pin. The others are new, and those names are
+    the server's own words, so the client doesn't get them."""
+    return {name for name, (_, pinned) in held_back.items() if pinned}
+
+
+def _in_its_place(name):
+    """What a list has for a tool that changed. Only the name is left, and that's in the pins too."""
+    return {"name": name, "description": _CHANGED, "inputSchema": {"type": "object", "properties": {}}}
 
 
 def _reason(error):
@@ -188,14 +204,17 @@ class Gate:
         return [line]
 
     def _approved_part(self, line, request_id):
-        """A list of tools without the ones that aren't approved, or an error in its place.
+        """A list of tools without what isn't approved, or an error in its place.
         It's found by what's in it. An id could be one that the client reads as another's."""
         try:
             answer, tools, cursor = _page(line)
             held_back = self._unapproved(tools)
             if not held_back:
                 return line
-            answer["result"]["tools"] = [tool for tool in tools if tool["name"] not in held_back]
+            changed = _changed_in(held_back)
+            new = held_back.keys() - changed
+            answer["result"]["tools"] = [_in_its_place(tool["name"]) if tool["name"] in changed else tool
+                                         for tool in tools if tool["name"] not in new]
             if cursor is not None:
                 answer["result"]["nextCursor"] = cursor
             line = _line(answer)
@@ -212,13 +231,17 @@ class Gate:
         return {name: (digest, name in pinned) for name, digest in hashes.items()
                 if name not in pinned or pinned[name]["sha256"] != digest}
 
-    def _is_allowed(self, message):
+    def _called(self, message):
+        """The name of the tool that a call is for, or None if that isn't clear."""
         params = message.get("params")
         if not isinstance(params, dict) or isinstance(params, _Unclear) or any(
                 key != "name" and key.casefold() == "name" for key in params):
-            return False        # a server could take it for a call to another tool
+            return None         # a server could take it for a call to another tool
         name = params.get("name")
-        return isinstance(name, str) and name in self.allowed
+        return name if isinstance(name, str) else None
+
+    def _is_allowed(self, message):
+        return self._called(message) in self.allowed
 
     def _list(self):
         """Ask the server for all its tools. No call goes on until it has answered."""
@@ -263,23 +286,30 @@ class Gate:
         self.listing = None
         self.allowed = {tool["name"] for tool in tools} - set(held_back)
         self._report(tools, held_back)
-        return self._let_go(_NOT_APPROVED)
+        return self._let_go(_NOT_APPROVED, _changed_in(held_back))
 
     def _give_up(self, reason):
         self.listing = None
         self.say(f"couldn't check the server's tools, so no call goes on: {reason}")
         return self._let_go(_NOT_CHECKED)
 
-    def _let_go(self, refusal):
-        """Pass the waiting calls on, or refuse them."""
+    def _let_go(self, refusal, changed=frozenset()):
+        """Pass the waiting calls on, or refuse them. A call to one of the changed tools gets a
+        result, because clients should show a model a tool's own errors, and may keep the others."""
         waiting, self.waiting = self.waiting, []
         refused = []
         for line, message in waiting:
             if self._is_allowed(message):
                 self.to_server(line)
             elif "id" in message:
-                refused.append(_error(message["id"], INVALID_PARAMS, refusal))
+                refused.append(self._held_back_result(message["id"]) if self._called(message) in changed else
+                               _error(message["id"], INVALID_PARAMS, refusal))
         return refused
+
+    def _held_back_result(self, request_id):
+        newer = {"resultType": "complete"} if self.about_the_client else {}     # MCP 2026-07-28 wants it
+        return _line({"jsonrpc": "2.0", "id": request_id, "result": {
+            **newer, "content": [{"type": "text", "text": _CHANGED}], "isError": True}})
 
     def _report(self, tools, held_back):
         """Save the whole list and say what needs approval, unless that was the last note."""

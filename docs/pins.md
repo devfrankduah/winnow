@@ -119,8 +119,9 @@ it connects. The guard, described next, is for that.
 ## Hold a changed tool back while a client uses the server
 
 `winnow.guard` does sit in between. Your client starts it in place of the server, and it
-starts the server. A tool that's new, or that changed since you approved it, is left out of
-the list your client gets, and a call to it is refused. Everything else goes on as it was.
+starts the server. A tool that's new is left out of the list your client gets. One that changed
+since you approved it has a note in its place, which tells your agent to ask you. Calls to either
+don't reach the server, and everything else goes on as it was.
 [docs/guard.md](guard.md) has a config to
 copy, what happens when something goes wrong, and what gets past it. To watch it on a small
 server of its own first:
