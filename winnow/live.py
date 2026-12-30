@@ -49,13 +49,8 @@ _TAKEN_NAME = re.compile(r"(?:con|prn|aux|nul|com\d|lpt\d)|.*-[0-9a-f]{16}")
 
 
 def described(server: configs.Server) -> list[str]:
-    """What would be run, as lines. An argument like TOKEN=abc sets a variable too."""
-    argv = [_masked(server.argv[0], server.env)]
-    for argument in server.argv[1:]:
-        setting = re.match(r"(?:-e|--?[\w-]+=)?[A-Za-z_]\w*=(?=.)", argument, re.DOTALL)
-        kept = setting[0] if setting else argument
-        argv.append(_masked(kept, server.env, alone=True)
-                    + ("(not shown)" if setting else ""))
+    """What would be run, as lines."""
+    argv = without_values(server)
     lines = ["  " + _joined(argv)]
     folder = _masked(server.cwd or "", server.env)
     if server.cwd is not None:
@@ -67,6 +62,17 @@ def described(server: configs.Server) -> list[str]:
     if any(map(shown.can_change_places, lines)):
         lines.append(f"  It has {shown.CHANGES_PLACES}.")
     return [part for line in lines for part in shown.wrapped(shown.visible(line))]
+
+
+def without_values(server):
+    """Its command without the values of variables. An argument like TOKEN=abc sets one too."""
+    argv = [_masked(server.argv[0], server.env)]
+    for argument in server.argv[1:]:
+        setting = re.match(r"(?:-e|--?[\w-]+=)?[A-Za-z_]\w*=(?=.)", argument, re.DOTALL)
+        kept = setting[0] if setting else argument
+        argv.append(_masked(kept, server.env, alone=True)
+                    + ("(not shown)" if setting else ""))
+    return argv
 
 
 def _joined(argv):
@@ -209,7 +215,7 @@ class _Conversation:
                 raise ValueError(f"its listing has the value of {name} in it, so winnow won't show or save it")
 
 
-def _folder_name(name):
+def folder_name(name):
     """A folder for a server's pins. A name that isn't plain gets a hash, as a tool's pin
     does, so it can't lead out of the folder or share one with another name."""
     if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name) and not _TAKEN_NAME.fullmatch(name):
@@ -259,8 +265,8 @@ def _check(server, opts) -> int:
     who = "the server" if server.name is None else pins._quoted(server.name)
     folder, saved = opts.pins, opts.save
     if server.name is not None:
-        folder = os.path.join(folder, _folder_name(server.name))
-        saved = saved and os.path.join(saved, _folder_name(server.name) + ".json")
+        folder = os.path.join(folder, folder_name(server.name))
+        saved = saved and os.path.join(saved, folder_name(server.name) + ".json")
     if server.off:
         _say(f"SKIPPED {who}: it's turned off in the config")
         return 0

@@ -4,6 +4,35 @@
 the server is being used: it starts a local server for your client, and a tool that's new,
 or that changed since you approved it, stays out of the client's reach until you approve it.
 
+## Turning it on
+
+Winnow can change your client's config for you. Install it first, from your clone with
+`python -m pip install .`, because the client starts the guard from another folder. Then:
+
+```bash
+python -m winnow.guard_setup path/to/config.json --pins ~/pins
+```
+
+That shows the new entry of each server and changes nothing. It leaves out the values of variables, and
+passwords in an argument like `TOKEN=abc`. If it looks right, run it again with `--write`. Winnow then puts a copy
+of the file beside it, named `config.json.before-winnow`, and changes the command and arguments of
+each server. Comments and everything else stay as they are. To go back, put the copy in the file's place.
+
+- Name servers after the file to change only those.
+- It reads the [configs of 11 clients](compat.md#which-config-files-the-live-check-reads). It doesn't write
+  TOML, which Codex and Grok Build use. For those it shows the lines to put in yourself.
+- A server at a web address is left alone, and so is one that's turned off or runs in the client's sandbox.
+- It starts no server. To approve the tools before the guard is there, run
+  `python -m winnow.live --config path/to/config.json --pins ~/pins --save ~/listings` first. It keeps each
+  server's pins in the same folder.
+- Close your client first. If it changes the file at the same moment, winnow writes nothing and says so.
+
+I tried it in Claude Code 2.1.358 on 2026-12-30, in an empty project with winnow's own server. With nothing
+approved, Claude Code got no tools. With three of the four approved it got those three, and a call to one of
+them came back as usual.
+
+This is what an entry looks like afterwards, and you can write it by hand too:
+
 ```json
 {
   "mcpServers": {

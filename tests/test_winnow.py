@@ -5298,8 +5298,8 @@ def test_live_checks_each_server_in_a_config():
         code, out = _live("--pins", folder, "--config", toml, "--yes")
         check("one that's in it twice is refused", code == 2 and "error: " in out)
     from winnow import live
-    names = ["notes", "", "my server", live._folder_name("my server"), "con", "com1", "../up", "Notes"]
-    folders = [live._folder_name(name) for name in names]
+    names = ["notes", "", "my server", live.folder_name("my server"), "con", "com1", "../up", "Notes"]
+    folders = [live.folder_name(name) for name in names]
     check("each name gets a folder of its own, and a plain one keeps its name",
           folders[0] == "notes" and len(set(folders)) == len(names) and not {"", "con", "com1"} & set(folders)
           and all(re.fullmatch(r"[\w-]+", folder) for folder in folders))

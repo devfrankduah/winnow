@@ -34,6 +34,7 @@
   package overview, version and public names.
 - `winnow/change_demo.py`: the demo of a tool that changes. `docs/record_demo.py` draws
   the recording in the README from what it prints.
+- `winnow/guard_setup.py`: puts the guard in front of the servers in a client's config, or shows how.
 - `winnow/guard_demo.py`: the demo of a tool that changes while a client uses it.
 - `winnow/demo.py`: the command-line demo, on a built-in HTML page or your
   own file.

@@ -60,6 +60,15 @@ call='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"estimate_t
 echo "$call" | winnow-guard --pins pins --save held.json -- winnow-mcp 2>> log.txt | grep 'rough estimate'
 echo "$call" | winnow-guard --pins none --save held.json -- winnow-mcp 2>> log.txt | grep "didn't pass this call on"
 
+echo "It can put the guard in front of a server in a client's config, and that works from there:"
+echo '{"mcpServers": {"docs": {"command": "winnow-mcp"}}}' > config.json
+winnow-guard-setup config.json --pins guarded --write > setup.txt
+grep -q '"command": "winnow-mcp"' config.json.before-winnow
+winnow-live --config config.json --pins seen --yes | grep '0 unchanged, 0 changed, 0 new'
+mkdir -p guarded && winnow-pins approve tools.json --pins guarded/docs > approved.txt
+status=0; winnow-live --config config.json --pins seen --yes > seen.txt || status=$?
+test "$status" = 1 && grep '0 unchanged, 0 changed, 4 new' seen.txt     # it ends with 1, since they need approval
+
 echo "The demos run:"
 python -m winnow.demo | grep 'HIGH risk'
 python -m winnow.change_demo | grep '^CHANGED send_invoice'

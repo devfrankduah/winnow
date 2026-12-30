@@ -85,8 +85,8 @@ checking every server in a settings file at once, and
 check in GitHub Actions or before a commit.
 
 **To keep a changed tool away from your app**, put `winnow.guard` in front of that command in the
-settings file. [docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md) has
-an example to copy. When it holds a tool back, the app's log for that server says so, with the
+settings file. `python -m winnow.guard_setup` shows the change, or makes it and keeps a copy of the
+file ([docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#turning-it-on)). When it holds a tool back, the app's log for that server says so, with the
 commands to read it and to approve it.
 
 **To give Claude the document tools**, follow

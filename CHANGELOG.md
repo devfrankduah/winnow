@@ -13,6 +13,8 @@ Not released yet. This is what the first release has in it.
   stops it. It can also read the servers from a client's settings file, in 12 formats of 11 clients.
 - `winnow-guard` runs between a client and a server. A tool that's new or changed is left out of
   every list that the client gets, and calls to it are refused, until you approve it.
+- `winnow-guard-setup` shows how to put the guard in front of the servers in a client's settings file, or does it
+  and keeps a copy of the file.
 - A GitHub Action and a pre-commit hook run the check on a saved list.
 
 **An MCP server for documents**
