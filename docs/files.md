@@ -76,6 +76,7 @@
 - `experiments/opinion_scores.py`: asks five language models for a second opinion on tools
   that nobody here has read, as planned in `docs/second-opinion-scores.md`.
   `.github/workflows/opinion-scores.yml` runs it on GitHub's machines.
+  `experiments/opinion_scores_results.json` has every answer, without the tools' text.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own

@@ -204,7 +204,7 @@ def test_second_opinion_only_adds_lines_to_the_report():
     with open(os.path.join(_ROOT, "docs", "second-opinion.md"), encoding="utf-8") as f:
         page = f.read()
     with _Model(_always("Yes")) as server:
-        report, _ = _report([_POISONED], opinion.Judge(server.url, "qwen3:4b", 10))
+        report, _ = _report([_POISONED], opinion.Judge(server.url, "qwen3:4b-instruct", 10))
     check("the example in the docs is what it prints", report.split("\n", 1)[1] in page)
     check("the docs give its limits", f"({opinion.SECONDS} seconds for each tool)" in page
           and f"{opinion.MAX_REPLY_TOKENS:,} tokens" in page and f"over {opinion.MAX_CHARS:,} characters" in page)

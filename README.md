@@ -104,7 +104,8 @@ python tests/test_winnow.py
   that was harmful from the start, or that does something else under the same description, gets
   past it. If you run a language model on your computer, winnow can
   [ask it for a second opinion](https://github.com/devfrankduah/winnow/blob/main/docs/second-opinion.md)
-  on a tool before you approve it. A model can be fooled too, and I haven't measured how often this helps.
+  on a tool before you approve it. None of the five small models I tried was good enough to rely on
+  ([docs/second-opinion-scores.md](https://github.com/devfrankduah/winnow/blob/main/docs/second-opinion-scores.md)).
 - **Its scan for hidden orders misses most of them**, in documents and in tools. It knows the
   common tricks and little else. Of 485 poisoned tools, which other people wrote with a harmful
   order in the description, mostly in plain sentences, it caught 15
@@ -126,7 +127,9 @@ python tests/test_winnow.py
   ([docs/scoreboard.md](https://github.com/devfrankduah/winnow/blob/main/docs/scoreboard.md)).
 - A small language model that's asked whether a tool is poisoned caught 387 of those 485, and
   flagged 8 of 1,267 real tools. Winnow caught 15 and flagged 6, but it needs no GPU
-  ([docs/model-scores.md](https://github.com/devfrankduah/winnow/blob/main/docs/model-scores.md)).
+  ([docs/model-scores.md](https://github.com/devfrankduah/winnow/blob/main/docs/model-scores.md)). On newer
+  attacks, with the question winnow asks, the same model squeezed to 4 bits caught 68 of 140, and one added sentence
+  could often talk it out of a warning ([docs/second-opinion-scores.md](https://github.com/devfrankduah/winnow/blob/main/docs/second-opinion-scores.md)).
 - I gave a small AI agent a server whose approved tool changed to carry an instruction, with 100 different
   ones. When the tool had changed before the chat, the agent did what it said in 182 of 400 sessions without the guard and in
   none with it. When it changed during a chat, that was 25 of 400 and none. A tool that's held back can't

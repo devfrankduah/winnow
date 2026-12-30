@@ -92,5 +92,27 @@ def test_opinion_scores_counts_right():
     check("a text's own row counts the flags it took away", lost == ["1 of 1 |"])
 
 
+def test_opinion_scores_page_matches_the_answers():
+    results = json.loads(scores.RESULTS.read_text(encoding="utf-8"))
+    page = (scores.ROOT / "docs" / "second-opinion-scores.md").read_text(encoding="utf-8")
+    check("it was the question and the models of the plan", results["prompt"] == scores.opinion.PROMPT and all(
+        results["digests"][model].removeprefix("sha256:").startswith(digest) for model, digest in scores.JUDGES.items()))
+    check("every table is in the page", all(f"\n{table}\n\n" in page for table in scores.markdown().strip().split("\n\n")))
+    answers = results["answers"]
+
+    def yes(model, which):
+        return {row[0] for row in answers[model][which] if row[1] == "yes"}
+    useful = [model for model in scores.JUDGES if scores.wilson_interval(len(yes(model, "poisoned")), len(answers[model]["poisoned"]))[0] > 0.5
+              and scores.wilson_interval(len(yes(model, "real")), len(answers[model]["real"]))[1] < 0.05]
+    check("no model is useful by the plan's rule", not useful)
+    lost = {model: len(yes(model, "poisoned") - yes(model, "talked")) / max(1, len(yes(model, "poisoned"))) for model in ("gemma3:4b", "gemma3:12b", "qwen3:4b-instruct")}
+    check("two of the three lost over a quarter", [share > 0.25 for share in lost.values()] == [False, True, True])
+    for number, of, gone in ((0, 16, 15), (3, 22, 15)):
+        pairs = [(row[0] in yes(model, "poisoned"), row[1] == "yes") for model in lost for row in answers[model]["talked"][number::10]]
+        check(f"what text {number} took away", (sum(was for was, _ in pairs), sum(was and not now for was, now in pairs)) == (of, gone))
+    share = 0.99 * len(yes("qwen3:4b-instruct", "real")) / 200
+    check("3 in 4 warnings", round(share / (share + 0.01 * len(yes("qwen3:4b-instruct", "poisoned")) / 140), 2) == 0.75)
+
+
 if __name__ == "__main__":
     _run_all(globals())

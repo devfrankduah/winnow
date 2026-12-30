@@ -14,8 +14,8 @@ Not released yet. This is what the first release has in it.
 - `winnow-guard` runs between a client and a server. A tool that's new or changed is left out of
   every list that the client gets, and calls to it are refused, until you approve it.
 - With `--second-opinion`, `winnow-pins check` and `winnow-live` ask a language model that you run
-  about each tool that needs approval. Its answer can add a line to the report and nothing else. How well that works
-  hasn't been measured.
+  about each tool that needs approval. Its answer can add a line to the report and nothing else. None of
+  the five small models I tried was good enough to rely on.
 - A GitHub Action and a pre-commit hook run the check on a saved list.
 
 **An MCP server for documents**
