@@ -52,7 +52,12 @@ terminal. On Debian and Ubuntu you also need the `python3-venv` package.
 
 ## Use it
 
-There's no release yet, so all of this runs from your clone.
+These commands work in your clone, as above. Without one, install winnow from PyPI, where it's called
+`winnow-mcp` (`winnow` there is another project):
+
+```text
+pip install winnow-mcp
+```
 
 **To check a server**, you need the command that starts it. It's in your app's settings file, for
 Claude Desktop `claude_desktop_config.json`, as `command` and `args`. Put it after `--`:

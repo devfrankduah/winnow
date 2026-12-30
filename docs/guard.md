@@ -6,8 +6,8 @@ or that changed since you approved it, can't be used until you approve it.
 
 ## Turning it on
 
-Winnow can change your client's config for you. Install it first, from your clone with
-`python -m pip install .`, because the client starts the guard from another folder. Then:
+Winnow can change your client's config for you. Install it first with `pip install winnow-mcp`, because the
+client starts the guard from another folder. Then:
 
 ```bash
 python -m winnow.guard_setup path/to/config.json --pins ~/pins

@@ -2,7 +2,7 @@
 
 ## 0.1.0
 
-Not released yet. This is what the first release has in it.
+The first release, on 2026-12-30. This is what it has in it.
 
 **Checking the tools of an MCP server**
 
@@ -15,6 +15,9 @@ Not released yet. This is what the first release has in it.
 - `winnow-guard` runs between a client and a server. Until you approve it, a tool that's new is left
   out of every list that the client gets, and one that changed has a note in its place that tells the
   agent to ask you. Calls to either don't reach the server.
+- `winnow-live` and `winnow-guard` stop the server together with the programs it started.
+  [docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#when-something-goes-wrong) names the
+  exceptions.
 - A GitHub Action and a pre-commit hook run the check on a saved list.
 - `winnow-guard-setup` shows how to put the guard in front of the servers in a client's settings file, or does it
   and keeps a copy of the file.
@@ -32,6 +35,8 @@ Not released yet. This is what the first release has in it.
   flagged 6 of 1,267 real ones. Don't take a clean scan for a safe text.
 - The checks work for servers that run on your computer and talk over stdin and stdout. They can't
   check one at a web address.
+- An agent that has full access to your shell can still approve a tool, for example by editing its file.
+  Keep the folder of pins where your agent can't write.
 - It needs Python 3.11 or newer and no other package. The tests run on Linux with Python 3.11 to
   3.15, and on Windows.
 - Four things are different from copies of the repository from before 2026-12-30:
