@@ -1,12 +1,12 @@
 name: guard-soak
 
 # A two-hour session with the guard in the middle, and 300 short ones: experiments/guard_soak.py.
-# It runs when someone starts it by hand, and for a pull request that changes the test.
+# It runs when someone starts it by hand, or pushes to a branch called run-guard-soak.
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [ experiments/guard_soak.py, .github/workflows/guard-soak.yml ]
+  push:
+    branches: [ run-guard-soak ]
 
 permissions:
   contents: read

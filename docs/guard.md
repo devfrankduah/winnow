@@ -104,6 +104,37 @@ went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
 
 `python experiments/guard_delay.py` measures it again.
 
+## A long session
+
+On 2026-12-30 one client used a server through the guard for 2 hours without a break, on a machine of
+GitHub's. It sent 13,032,528 requests: calls with small and large results, ten at once, lists, calls that it
+cancelled, and lines that weren't messages. 174,226 times a tool changed, and was then approved or changed
+back. Every answer was the right one.
+
+| Quarter of the session | First | Second | Third | Last |
+| --- | ---: | ---: | ---: | ---: |
+| The guard's memory, median | 26.2 MB | 26.2 MB | 26.2 MB | 26.2 MB |
+
+I looked once a second, and the most I saw was under 41 MB. A 5 MB result can take more than that for a
+moment, as the table above shows.
+
+Then came 300 short sessions, with a server that starts a program of its own. Afterwards I looked for anything of
+theirs that was still running:
+
+| How a short session ended | Sessions | With something left running |
+| --- | ---: | ---: |
+| the client closes the connection | 50 | 0 |
+| the client goes away during a call | 50 | 0 |
+| SIGTERM to the guard | 50 | 0 |
+| SIGINT to the guard | 50 | 0 |
+| the server ends by itself | 50 | 0 |
+| SIGKILL to the guard | 50 | 50 |
+
+Nothing can clean up after itself when it's killed with `SIGKILL`. The server's input closes, so the server can
+end, but the program that it had started goes on.
+
+`python experiments/guard_soak.py run 120` does it again, on Linux.
+
 ## What gets past it
 
 - **A tool that does something else under the same definition.** Only what a tool says about

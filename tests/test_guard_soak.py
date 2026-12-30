@@ -1,6 +1,7 @@
 """Checks that experiments/guard_soak.py would notice what it's looking for."""
 
 import json
+import math
 import pathlib
 import random
 import sys
@@ -20,7 +21,11 @@ def test_soak_checks_every_kind_of_work():
         client, drawn = guard_soak.Client(folder), random.Random(2)
         try:
             assert all(client.do(what, drawn) for what in guard_soak.WORK for _ in range(4))
-            # A guard that lets the change through, as if somebody had approved it already
+            # A guard that refuses calls to the changed tool, and lists it all the same
+            offered, client.offered = client.offered, lambda: [tool["name"] for tool in guard_soak.tools(0)]
+            assert not client.do("a tool that changes", drawn)
+            client.offered = offered
+            # one that lets the change through, as if somebody had approved it already
             pins.save_pins(client.pins, pins.approve(guard_soak.tools(client.newest + 1)))
             assert not client.do("a tool that changes", drawn)
             # and one that holds back a tool that didn't change
@@ -60,7 +65,8 @@ def test_soak_page_matches_the_results():
     for each in guard_soak.table(results).split("\n\n"):
         assert f"\n{each}\n\n" in page
     assert one["flat"] and not one["wrong"] and not one["left running"]
-    for claim in (f"{one['minutes'] / 60:.0f} hours", f"{one['requests']:,} requests", f"at most {one['most memory']:.0f} MB"):
+    for claim in (f"{one['minutes'] / 60:.0f} hours", f"{one['requests']:,} requests", f"under {math.ceil(one['most memory'])} MB",
+                  f"{one['done']['a tool that changes']:,} times a tool changed", f"{len(results['short']) * guard_soak.SHORT_ONES} short sessions"):
         assert claim in text, claim
 
 
