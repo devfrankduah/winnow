@@ -66,7 +66,8 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
 | It reads the config formats in docs/compat.md, as each client's documentation shows them | `test_live_reads_the_config_of_each_client` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
-| `winnow.guard` leaves a tool that isn't approved out of every list the client gets, and refuses calls to it until the tool is approved | `test_guard_holds_back_what_isnt_approved`, `test_guard_holds_calls_until_it_has_checked` |
+| `winnow.guard` leaves a new tool out of every list the client gets, puts a note in the place of one that changed, and passes no call to either on until the tool is approved | `test_guard_holds_back_what_isnt_approved`, `test_guard_holds_calls_until_it_has_checked` |
+| The note is always the same words, whatever the changed tool says | `test_guard_says_nothing_of_a_changed_tool_but_that_it_changed` |
 | It passes every other line on byte for byte, in both directions, apart from [three cases](guard.md#what-it-checks-and-what-it-doesnt) | `test_guard_passes_everything_else_on_byte_for_byte` |
 | A list written so that two programs could read it differently doesn't get an unapproved tool past it, in 1,533 lines with one to three tricks each | `test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool`, `test_guard_leaves_out_what_isnt_one_clear_message` |
 | If it can't check the server's tools, it refuses the calls that wait for that | `test_guard_refuses_calls_when_it_cant_check`, `test_guard_doesnt_wait_for_an_answer_that_wont_come` |

@@ -2,7 +2,7 @@
 
 `winnow.pins` tells you that a tool changed when you run it. `winnow.guard` is there while
 the server is being used: it starts a local server for your client, and a tool that's new,
-or that changed since you approved it, stays out of the client's reach until you approve it.
+or that changed since you approved it, can't be used until you approve it.
 
 ```json
 {
@@ -40,9 +40,9 @@ The guard judges tool definitions and nothing else.
 
 | Message | What happens |
 | ------- | ------------ |
-| a list of tools, from the server | A tool goes on only if its definition has the hash you approved. If all of them do, the line goes on byte for byte. |
+| a list of tools, from the server | A tool goes on only if its definition has the hash you approved. If all of them do, the line goes on byte for byte. A tool that changed gets [a note](#what-your-agent-is-told) in its place. A new one is left out. |
 | `notifications/tools/list_changed` | It goes on. Once the client has asked for tools or called one, the guard also asks the server for the whole list itself, and calls wait until it has checked that. |
-| `tools/call`, from the client | It goes on if the tool was in the last list the guard asked for, with the definition you approved. Otherwise the guard asks again, and refuses the call if that doesn't help. |
+| `tools/call`, from the client | It goes on if the tool was in the last list the guard asked for, with the definition you approved. Otherwise the guard asks again. If that doesn't help, the call is refused, or gets the note if the tool changed. |
 | anything else, in either direction | It goes on byte for byte, apart from the three cases below. |
 
 Three things don't go on exactly as they came. A batch, which one version of MCP had, becomes a
@@ -55,6 +55,22 @@ In [a test with 13 well-known servers](guard-compat.md) the guard changed none o
 A tool's result is in the table's last row. What a page or a file tells your agent is a different
 problem, and [loupe](https://github.com/devfrankduah/loupe) works on that one, for web pages.
 The guard doesn't judge what a result says, so it can't tell you that one is safe.
+
+## What your agent is told
+
+A tool that changed keeps its name in the list, and the guard's own words take the place of everything
+else about it:
+
+> winnow is holding this tool back. It changed after the user approved it, and it can't be used until the
+> user approves it again. If you need it, tell the user that, and don't guess what it would have said. This
+> server's log says how to approve it.
+
+A call to it gets the same words, as an error of the tool. MCP says that clients should show a model
+those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
+name is the one you approved.
+
+A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
+has it.
 
 ## When something goes wrong
 
@@ -81,7 +97,7 @@ It never lets a definition through because it couldn't check it.
 - **A program that the server cut loose on purpose**, as a daemon is, can't be told from any
   other on the computer. It keeps running.
 
-A refused call gets an error in the guard's words. Text from the server isn't in it.
+A call that the guard doesn't pass on gets an error in the guard's words. Text from the server isn't in it.
 
 ## The delay
 
@@ -160,4 +176,4 @@ end, but the program that it had started goes on.
   talk over stdin and stdout.
 
 `winnow.live --config` starts what the config says. If that's the guard, it sees what your
-client sees, without the tools that are held back.
+client sees: the note for a tool that changed, and nothing of a new one.
