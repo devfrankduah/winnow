@@ -69,6 +69,11 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
+In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
+400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
+to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
+and 59 of those were wrong.
+
 A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
 has it.
 
@@ -170,8 +175,9 @@ end, but the program that it had started goes on.
 - **A faked note.** The server writes to the same log, so it can print a command that looks like
   the guard's and approves a file of its own. The guard's own commands have your `--save` and
   `--pins` paths in them. Run `check` on a file before you approve it.
-- **Someone who can write to the pins folder**, which goes for an agent that has a shell. Keep
-  the folder where your agent can't write.
+- **Someone who can write to the pins folder**, which goes for an agent that has a shell. The note tells it that the
+  log says how to approve the tool, and in the test above 15 of 400 answers offered to see to the approval. Keep the
+  folder where your agent can't write.
 - **A server that isn't started by its client.** The guard is for servers on this computer that
   talk over stdin and stdout.
 
