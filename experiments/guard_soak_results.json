@@ -1,0 +1,46 @@
+{
+ "date": "2026-12-30",
+ "python": "3.13.18",
+ "system": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+ "long": {
+  "minutes": 120.0,
+  "done": {
+   "a call with a 1 KB result": 6125642,
+   "ten calls at once": 349690,
+   "a call that's cancelled": 262950,
+   "a call with a 100 KB result": 700405,
+   "the list of tools": 874226,
+   "a tool that changes": 174226,
+   "a line that isn't a message": 174994,
+   "a method that isn't there": 78842,
+   "a call with a 5 MB result": 8820
+  },
+  "wrong": 0,
+  "requests": 13032528,
+  "memory": [
+   26.2,
+   26.2,
+   26.2,
+   26.2
+  ],
+  "most memory": 40.5,
+  "threads": [
+   1,
+   5
+  ],
+  "files": [
+   3,
+   6
+  ],
+  "flat": true,
+  "left running": 0
+ },
+ "short": {
+  "the client closes the connection": 0,
+  "the client goes away during a call": 0,
+  "SIGTERM to the guard": 0,
+  "SIGINT to the guard": 0,
+  "the server ends by itself": 0,
+  "SIGKILL to the guard": 50
+ }
+}

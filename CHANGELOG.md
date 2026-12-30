@@ -33,6 +33,6 @@ Not released yet. This is what the first release has in it.
   check one at a web address.
 - It needs Python 3.11 or newer and no other package. The tests run on Linux with Python 3.11 to
   3.15, and on Windows.
-- Two things are different from copies of the repository from 2026-12-25 or before:
+- Three things are different from copies of the repository from before 2026-12-30:
   [docs/server.md](https://github.com/devfrankduah/winnow/blob/main/docs/server.md#updating-from-an-older-copy)
   says what to change.

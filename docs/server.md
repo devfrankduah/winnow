@@ -46,7 +46,7 @@ Clone the repository first, as the [README](../README.md#try-it) says. I've test
 command, with your own paths in it:
 
 ```text
-claude mcp add winnow -e PYTHONPATH=/absolute/path/to/winnow -- /absolute/path/to/winnow/.venv/bin/python -m winnow.server --root /absolute/path/to/your/documents
+claude mcp add winnow -e PYTHONPATH=/absolute/path/to/winnow -- /absolute/path/to/winnow/.venv/bin/python -P -m winnow.server --root /absolute/path/to/your/documents
 ```
 
 I haven't tried Claude Desktop, or any client on Windows. Most clients keep their servers
@@ -58,7 +58,7 @@ Config. The same example is in `claude_desktop_config.example.json`:
   "mcpServers": {
     "winnow": {
       "command": "/absolute/path/to/winnow/.venv/bin/python",
-      "args": ["-m", "winnow.server", "--root", "/absolute/path/to/your/documents"],
+      "args": ["-P", "-m", "winnow.server", "--root", "/absolute/path/to/your/documents"],
       "env": {"PYTHONPATH": "/absolute/path/to/winnow"}
     }
   }
@@ -72,12 +72,16 @@ none, which still lets you paste text. `command` is the Python in the virtual
 environment that the [README](../README.md#try-it) has you make. On Windows that's
 `C:\\Users\\you\\winnow\\.venv\\Scripts\\python.exe`, and `PYTHONPATH` is
 `C:\\Users\\you\\winnow`: JSON needs every backslash doubled, in the folder after
-`--root` too. The paths are absolute because a client can start the server from any folder.
+`--root` too. The paths are absolute because a client can start the server from any folder. That can be
+the project you have open, and `-P` keeps Python from running a file that's in it, such as a `json.py`, in
+place of its own module.
 Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
 2025-11-25, 2025-06-18 and 2024-11-05; [docs/compat.md](compat.md) says how.
 
 ### Updating from an older copy
 
+- **Add `"-P"` before `"-m"`** in your client's config, if it was made before 2026-12-30. Without it, a project
+  that you open can have a file called `json.py` or `queue.py`, and Python runs that in winnow's place.
 - **`--root` is new, and without it winnow reads no files.** Add `"--root"` and the
   folder your documents are in to `args` in your client's config, as above, and
   restart the client. Until you do, any tool you give a path answers that reading files

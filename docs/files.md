@@ -72,6 +72,12 @@
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own
   conformance suite. `docs/compat.md` has the result.
+- `experiments/guard_compat.py`: uses 13 well-known servers with the guard and without it, and compares
+  every message. `docs/guard-compat.md` has the result, `experiments/guard_compat_results.json` the counts,
+  and `.github/workflows/guard-compat.yml` runs it on a machine of GitHub's.
+- `experiments/guard_soak.py`: uses a server through the guard for two hours, then ends 300 short
+  sessions in six ways, and looks at the guard's memory and at what's left running.
+  `experiments/guard_soak_results.json` has what it found, and `.github/workflows/guard-soak.yml` runs it.
 - `experiments/latency.py`: times winnow over stdio and prints the table in
   `docs/performance.md`.
 - `docs/pins.md`: approving a server's tools and checking them. `docs/guard.md`: the guard.

@@ -23,7 +23,7 @@ python -m winnow.server --poisoned-tools-fixture
 or in a client config:
 
 ```json
-"args": ["-m", "winnow.server", "--poisoned-tools-fixture"]
+"args": ["-P", "-m", "winnow.server", "--poisoned-tools-fixture"]
 ```
 
 The server writes a line to stderr saying the fixture is on. The four real

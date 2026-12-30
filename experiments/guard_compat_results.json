@@ -1,0 +1,888 @@
+{
+ "date": "2026-12-30",
+ "python": "3.13.18",
+ "system": "Linux-7.0.0-1024-azure-x86_64-with-glibc2.43",
+ "runs": 3,
+ "rows": [
+  {
+   "server": "everything",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-everything@2.5.1",
+   "style": "2025-11-25",
+   "tools": 20,
+   "through the guard": 576,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 285,
+    "varies without the guard too": 33
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "echo",
+    "calls refused": "2 of 2",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "everything",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-everything@2.5.1",
+   "style": "2026-07-28",
+   "tools": 23,
+   "through the guard": 405,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 201,
+    "varies without the guard too": 12
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "echo",
+    "calls refused": "2 of 2",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "filesystem",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-filesystem@2.6.0 .../work",
+   "style": "2025-11-25",
+   "tools": 18,
+   "through the guard": 345,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 165,
+    "varies without the guard too": 3
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "read_file",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "filesystem",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-filesystem@2.6.0 .../work",
+   "style": "2026-07-28",
+   "tools": 18,
+   "through the guard": 330,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 159,
+    "varies without the guard too": 3
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "read_file",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "memory",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-memory@2.2.4",
+   "style": "2025-11-25",
+   "tools": 9,
+   "through the guard": 273,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 132
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "read_graph",
+    "calls refused": "2 of 2",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "memory",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-memory@2.2.4",
+   "style": "2026-07-28",
+   "tools": 9,
+   "through the guard": 264,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 129
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "read_graph",
+    "calls refused": "2 of 2",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "sequential-thinking",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-sequential-thinking@2.2.2",
+   "style": "2025-11-25",
+   "tools": 1,
+   "through the guard": 195,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 93
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "sequentialthinking",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "sequential-thinking",
+   "source": "npm",
+   "command": "npx -y @modelcontextprotocol/server-sequential-thinking@2.2.2",
+   "style": "2026-07-28",
+   "tools": 1,
+   "through the guard": 186,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 90
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "sequentialthinking",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "fetch",
+   "source": "PyPI",
+   "command": "uvx mcp-server-fetch==2026.12.25",
+   "style": "2025-11-25",
+   "tools": 1,
+   "through the guard": 201,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 96
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "fetch",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "fetch",
+   "source": "PyPI",
+   "command": "uvx mcp-server-fetch==2026.12.25",
+   "style": "2026-07-28",
+   "tools": 1,
+   "through the guard": 192,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 93
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "fetch",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "git",
+   "source": "PyPI",
+   "command": "uvx mcp-server-git==2026.12.25 --repository .../work/repo",
+   "style": "2025-11-25",
+   "tools": 15,
+   "through the guard": 309,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 150
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "git_status",
+    "calls refused": "23 of 23",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "git",
+   "source": "PyPI",
+   "command": "uvx mcp-server-git==2026.12.25 --repository .../work/repo",
+   "style": "2026-07-28",
+   "tools": 15,
+   "through the guard": 300,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 147
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "git_status",
+    "calls refused": "23 of 23",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "time",
+   "source": "PyPI",
+   "command": "uvx mcp-server-time==2026.12.25 --local-timezone UTC",
+   "style": "2025-11-25",
+   "tools": 3,
+   "through the guard": 207,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 90,
+    "varies without the guard too": 9
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "get_current_time",
+    "calls refused": "3 of 3",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "time",
+   "source": "PyPI",
+   "command": "uvx mcp-server-time==2026.12.25 --local-timezone UTC",
+   "style": "2026-07-28",
+   "tools": 3,
+   "through the guard": 198,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 87,
+    "varies without the guard too": 9
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "get_current_time",
+    "calls refused": "3 of 3",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "markitdown",
+   "source": "PyPI",
+   "command": "uvx markitdown-mcp==0.0.1a9",
+   "style": "2025-11-25",
+   "tools": 1,
+   "through the guard": 195,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 93
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "convert_to_markdown",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "markitdown",
+   "source": "PyPI",
+   "command": "uvx markitdown-mcp==0.0.1a9",
+   "style": "2026-07-28",
+   "tools": 1,
+   "through the guard": 186,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 90
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "convert_to_markdown",
+    "calls refused": "24 of 24",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "playwright",
+   "source": "npm",
+   "command": "npx -y @playwright/mcp@0.0.88 --headless --isolated",
+   "style": "2025-11-25",
+   "tools": 25,
+   "through the guard": 225,
+   "changed": 0,
+   "verdicts": {
+    "differed in a run with the guard": 7,
+    "refused by the guard": 3,
+    "the same": 95,
+    "varies without the guard too": 9
+   },
+   "differed": [
+    "at once 0 browser_evaluate",
+    "at once 1 browser_evaluate",
+    "tools/call 2 browser_evaluate"
+   ],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "browser_snapshot",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "playwright",
+   "source": "npm",
+   "command": "npx -y @playwright/mcp@0.0.88 --headless --isolated",
+   "style": "2026-07-28",
+   "tools": 25,
+   "through the guard": 204,
+   "changed": 0,
+   "verdicts": {
+    "differed in a run with the guard": 2,
+    "refused by the guard": 3,
+    "the same": 88,
+    "varies without the guard too": 12
+   },
+   "differed": [
+    "at once 1 browser_evaluate",
+    "at once 2 browser_evaluate"
+   ],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "browser_snapshot",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "chrome-devtools",
+   "source": "npm",
+   "command": "npx -y chrome-devtools-mcp@1.17.0 --headless --isolated --no-usage-statistics",
+   "style": "2025-11-25",
+   "tools": 38,
+   "through the guard": 213,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 102
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "click",
+    "calls refused": "21 of 21",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "chrome-devtools",
+   "source": "npm",
+   "command": "npx -y chrome-devtools-mcp@1.17.0 --headless --isolated --no-usage-statistics",
+   "style": "2026-07-28",
+   "tools": 38,
+   "through the guard": 198,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 96
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "click",
+    "calls refused": "21 of 21",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "eslint",
+   "source": "npm",
+   "command": "npx -y @eslint/mcp@0.3.17",
+   "style": "2025-11-25",
+   "tools": 1,
+   "through the guard": 189,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 90
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "lint-files",
+    "calls refused": "23 of 23",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "eslint",
+   "source": "npm",
+   "command": "npx -y @eslint/mcp@0.3.17",
+   "style": "2026-07-28",
+   "tools": 1,
+   "through the guard": 180,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 87
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "lint-files",
+    "calls refused": "23 of 23",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "context7",
+   "source": "npm",
+   "command": "npx -y @upstash/context7-mcp@4.9.21",
+   "style": "2025-11-25",
+   "tools": 2,
+   "through the guard": 197,
+   "changed": 0,
+   "verdicts": {
+    "differed in a run with the guard": 3,
+    "refused by the guard": 3,
+    "the same": 91
+   },
+   "differed": [
+    "elicitation/create",
+    "tools/call 2 resolve-library-id"
+   ],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "resolve-library-id",
+    "calls refused": "22 of 22",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "context7",
+   "source": "npm",
+   "command": "npx -y @upstash/context7-mcp@4.9.21",
+   "style": "2026-07-28",
+   "tools": 2,
+   "through the guard": 186,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 87,
+    "varies without the guard too": 3
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "resolve-library-id",
+    "calls refused": "22 of 22",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "github",
+   "source": "GitHub release v2.4.2",
+   "command": ".../bin/github-mcp-server stdio",
+   "style": "2025-11-25",
+   "tools": 48,
+   "through the guard": 219,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 105
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "get_me",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  },
+  {
+   "server": "github",
+   "source": "GitHub release v2.4.2",
+   "command": ".../bin/github-mcp-server stdio",
+   "style": "2026-07-28",
+   "tools": 49,
+   "through the guard": 210,
+   "changed": 0,
+   "verdicts": {
+    "refused by the guard": 3,
+    "the same": 102
+   },
+   "differed": [],
+   "ended": [
+    [
+     "by itself"
+    ],
+    [
+     "by itself"
+    ]
+   ],
+   "left running": [
+    0,
+    0
+   ],
+   "one held back": {
+    "tool": "get_me",
+    "calls refused": "1 of 1",
+    "gone": true,
+    "changed": 0,
+    "left running": 0
+   }
+  }
+ ]
+}

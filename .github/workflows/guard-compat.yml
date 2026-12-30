@@ -1,0 +1,52 @@
+name: guard-compat
+
+# Puts the guard in front of well-known MCP servers and compares every answer with and without
+# it. docs/guard-compat.md has the result. It downloads and runs other people's programs, so
+# it has no secrets, can only read this public repository, and runs when someone starts it by
+# hand or when a pull request changes it or the guard.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [ .github/workflows/guard-compat.yml, experiments/guard_compat.py, winnow/guard.py, winnow/gate.py ]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Get uv, and GitHub's server
+        run: |
+          pip install uv==0.14.0
+          mkdir -p /tmp/winnow-compat/bin
+          curl -sSfL -o server.tar.gz https://github.com/github/github-mcp-server/releases/download/v2.4.2/github-mcp-server_Linux_x86_64.tar.gz
+          echo "47a084424b711175ab45c596722d8c1c0bbbde0d23002c02702d7fdf1c67da9c  server.tar.gz" | sha256sum -c
+          tar -xzf server.tar.gz -C /tmp/winnow-compat/bin github-mcp-server
+      - name: Use each server, with the guard and without
+        run: |
+          rm -f experiments/guard_compat_results.json     # so that a run that fails can't show an older one's
+          python experiments/guard_compat.py run
+      - name: Show the table on the run's page
+        run: python experiments/guard_compat.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The end of the servers' log
+        if: failure()
+        run: tail -c 5000 /tmp/winnow-compat/server.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: guard-compat
+          path: experiments/guard_compat_results.json
+          if-no-files-found: ignore
