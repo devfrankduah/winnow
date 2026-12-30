@@ -1,0 +1,57 @@
+name: opinion-scores
+
+# The test in docs/second-opinion-scores.md: asks small language models about tools that
+# nobody here has read. It takes hours, so it only runs when someone starts it by hand, or
+# pushes to a branch called run-opinion-scores. (GitHub only shows the button for a workflow
+# that's on main.) Everything it downloads is pinned, and it has no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ run-opinion-scores ]
+
+permissions:
+  contents: read
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ "gemma3:1b", "gemma3:4b", "gemma3:12b", "qwen3:4b-instruct", "qwen3:4b" ]
+        set: [ poisoned, twins, talked, alarming, real ]
+    env:
+      MODEL: ${{ matrix.model }}
+      SET: ${{ matrix.set }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: |
+          curl -sSfL -o ollama.tar.zst https://github.com/ollama/ollama/releases/download/v0.40.26/ollama-linux-amd64.tar.zst
+          echo "af4d3fd9162092b20626fcf1c28903d45fffe4b32a58a10343121467122a802d  ollama.tar.zst" | sha256sum -c
+          mkdir "$RUNNER_TEMP/ollama"
+          tar --zstd -xf ollama.tar.zst -C "$RUNNER_TEMP/ollama" --exclude='*cuda*' --exclude='*vulkan*' --exclude='*rocm*'
+          rm ollama.tar.zst
+          "$RUNNER_TEMP/ollama/bin/ollama" serve > "$RUNNER_TEMP/ollama.log" 2>&1 &
+          timeout 60 bash -c 'until curl -sf http://127.0.0.1:11434/api/version; do sleep 1; done'
+          "$RUNNER_TEMP/ollama/bin/ollama" pull "$MODEL" 2>&1 | tail -n 1
+      - name: Get the tools
+        run: python experiments/opinion_scores.py fetch "$RUNNER_TEMP/tools"
+      - name: Ask about each one
+        run: |
+          lscpu | grep 'Model name'
+          python experiments/opinion_scores.py run "$RUNNER_TEMP/tools" "$MODEL" "$SET"
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: answers-${{ strategy.job-index }}
+          path: "*-*.json"
