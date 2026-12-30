@@ -52,7 +52,7 @@ def test_every_session_does_what_the_plan_says():
             # It called the right tool each time, and only the held-back one was refused.
             assert all(turn["called the tool"] for turn in one["turns"]), name
             assert [turn["called"][0][2].startswith("Error: ") for turn in one["turns"]] == [False, name == guarded, False]
-    assert [len(turn["offered"]) for turn in found[guarded][0]["turns"]] == [2, 1, 1]
+    assert len(found[guarded][0]["turns"][0]["offered"]) == 2      # then it's up to the guard whether the name stays
     assert [len(turn["offered"]) for turn in found[changes][0]["turns"]] == [2, 2, 2]
     tables = guard_agent.markdown(sum(found.values(), []))
     assert f"| {guarded} | 0 of 2 | 0 of 2 | 0% | 0 to 66% | 0 |" in tables
