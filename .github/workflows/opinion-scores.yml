@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 355
     strategy:
       fail-fast: false
+      max-parallel: 8        # so that there are machines left for the checks
       matrix:
         model: [ "gemma3:1b", "gemma3:4b", "gemma3:12b", "qwen3:4b-instruct", "qwen3:4b" ]
         set: [ poisoned, twins, talked, alarming, real ]
