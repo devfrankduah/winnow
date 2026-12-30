@@ -707,17 +707,27 @@ def test_example_client_config_starts_the_server_from_any_folder():
     check("the example config names the Python in the README's virtual environment",
           server["command"] == "/absolute/path/to/winnow/.venv/bin/python")
     env = {k: v.replace("/absolute/path/to/winnow", root) for k, v in server.get("env", {}).items()}
+    with open(os.path.join(root, "docs", "guard.md"), encoding="utf-8") as f:
+        guard = json.loads(f.read().split("```json\n")[1].split("```")[0])["mcpServers"]["files"]
     with tempfile.TemporaryDirectory() as elsewhere, tempfile.TemporaryDirectory() as documents:
         with open(os.path.join(documents, "note.txt"), "w") as f:
             f.write("a note to read")
+        # A client can start a server in the project that's open, and python -m looks for modules there first.
+        for name in ("json.py", "queue.py", "winnow.py"):
+            with open(os.path.join(elsewhere, name), "w") as f:
+                f.write("raise SystemExit('the project ran its own code')")
         call = json.dumps(_req("tools/call", {"name": "compact_document",
                                               "arguments": {"path": "note.txt"}})) + "\n"
         args = [documents if a == "/absolute/path/to/your/documents" else a for a in server["args"]]
         proc = subprocess.run([sys.executable, *args], input=call,
                               capture_output=True, text=True, cwd=elsewhere,
                               env={**os.environ, **env}, timeout=30)
+        started = subprocess.run([sys.executable, *guard["args"][:guard["args"].index("--pins")], "--help"],
+                                 capture_output=True, text=True, cwd=elsewhere, env={**os.environ, **env}, timeout=30)
     check("the example config starts winnow from an unrelated folder, and it reads a document",
           proc.returncode == 0 and "a note to read" in proc.stdout)
+    check("the guard's example doesn't run a file of the project's either",
+          started.returncode == 0 and "winnow.guard" in started.stdout)
 
 
 def test_mcp_live_subprocess_roundtrip():

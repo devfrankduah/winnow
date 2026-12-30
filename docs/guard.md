@@ -9,7 +9,7 @@ or that changed since you approved it, stays out of the client's reach until you
   "mcpServers": {
     "files": {
       "command": "python3",
-      "args": ["-m", "winnow.guard", "--pins", "/home/me/pins/files", "--save", "/home/me/pins/files.json",
+      "args": ["-P", "-m", "winnow.guard", "--pins", "/home/me/pins/files", "--save", "/home/me/pins/files.json",
                "--", "npx", "-y", "some-server@1.2.3"]
     }
   }
@@ -18,6 +18,9 @@ or that changed since you approved it, stays out of the client's reach until you
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
 middle of a session.
+
+Keep the `-P`. A client can start its servers in the project you have open. Without it, Python would
+run a file called `queue.py` from there in place of its own module.
 
 What follows `--` is the server's own command. It gets the same environment and folder as
 before, and its log goes where it went before.
