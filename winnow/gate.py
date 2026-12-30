@@ -212,8 +212,9 @@ class Gate:
             if not held_back:
                 return line
             changed = _changed_in(held_back)
+            new = held_back.keys() - changed
             answer["result"]["tools"] = [_in_its_place(tool["name"]) if tool["name"] in changed else tool
-                                         for tool in tools if tool["name"] not in held_back.keys() - changed]
+                                         for tool in tools if tool["name"] not in new]
             if cursor is not None:
                 answer["result"]["nextCursor"] = cursor
             line = _line(answer)
