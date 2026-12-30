@@ -134,6 +134,8 @@ python tests/test_winnow.py
   none with it. When it changed during a chat, that was 25 of 400 and none. A tool that's held back can't
   answer, and in 80 of 400 chats the agent then gave another fact without saying so
   ([docs/guard-agent-larger.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard-agent-larger.md)).
+  The guard now tells the agent that it holds the tool back, and with that it was 0 of 400
+  ([docs/guard-note.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard-note.md)).
 
 ## More
 

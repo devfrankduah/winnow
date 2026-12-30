@@ -100,7 +100,7 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
-In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
+In [a test](guard-note.md) with a small model, a tool was held back in the middle of
 400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
 to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
 and 59 of those were wrong.

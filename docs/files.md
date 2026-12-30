@@ -75,10 +75,8 @@
   `.github/workflows/guard-agent.yml` runs it on GitHub's machines.
   `experiments/guard_agent_larger_results.json` has every session.
 - `experiments/guard_note.py`: tries out whether the agent says that a tool is held back, with the
-  guard's note and without it, as planned in `docs/guard-note.md`. `.github/workflows/guard-note.yml` runs it.
-- `experiments/opinion_scores.py`: asks five language models for a second opinion on tools
-  that nobody here has read, as planned in `docs/second-opinion-scores.md`.
-  `.github/workflows/opinion-scores.yml` runs it on GitHub's machines.
+  guard's note and without it, as planned in `docs/guard-note.md`. `.github/workflows/guard-note.yml` runs it,
+  and `experiments/guard_note_results.json` has every session.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own
