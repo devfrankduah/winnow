@@ -22,7 +22,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _run_all, check
+from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _is_running, _run_all, check
 
 from winnow import gate, guard, guard_demo, pins
 
@@ -643,6 +643,24 @@ def test_guard_starts_nothing_without_pins_it_can_read():
         check("the server wasn't started", not os.path.exists(os.path.join(d, "started")))
         code, out, log = run("--pins", "good", "--save", "l.json", command=("no-such-program-here",))
         check(f"a server that can't be started: {log}", code == 2 and "couldn't be started" in log and not out)
+
+
+def test_guard_leaves_only_what_the_docs_say_when_it_is_killed():
+    with tempfile.TemporaryDirectory() as d:
+        for how, stays in ("plain", 0), ("leaves", 1):      # the second one's server ends too, but not what it started
+            session = _Guarded(d, how, _TOOL)
+            session.ask(1, *_HELLO)
+            session.process.kill()
+            session.process.wait(30)
+            for pipe in session.process.stdin, session.process.stdout, session.process.stderr:
+                pipe.close()        # without reading to the end, since what stays has them open
+            with open(session.pids, encoding="utf-8") as f:
+                server, *started = [int(line) for line in f]
+            check(f"{how}: the server ends, because its input closes", _all_end([server]))
+            left = [pid for pid in started if _is_running(pid)]
+            check(f"{how}: what it had started stays", len(left) == len(started) == stays)
+            for pid in left:
+                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
 
 
 def test_guard_demo_keeps_the_changed_tool_from_the_client():
