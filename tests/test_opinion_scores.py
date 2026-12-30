@@ -86,7 +86,7 @@ def test_opinion_scores_counts_right():
     text = scores.markdown({"answers": {"gemma3:1b": sets, scores.THINKS_FIRST: sets}})
     for line in ("| `gemma3:1b` | 3 of 4, 75% (30 to 95%) | 1 of 4, 25% (5 to 70%) | 0 of 2, 0% (0 to 66%) | 1 of 2, 50% (9 to 91%) | 1 of 12 |",
                  "| winnow's scan | 1 of 4, 25% (5 to 70%) | 1 of 4, 25% (5 to 70%) | 1 of 2, 50% (9 to 91%) | 1 of 2, 50% (9 to 91%) | |",
-                 "| `gemma3:1b` | 3 of 4 | 2 | 2 | 1 | 1 |", "| `gemma3:1b` | 1.0 | 3.0 | 3.0 |"):
+                 "| `gemma3:1b` | 3 of 4 | 2 of 4, 50% (15 to 85%) | 2 | 1 | 1 |", "| `gemma3:1b` | 1.0 | 3.0 | 3.0 |"):
         check(f"the tables have {line[:60]}", line in text.split("\n"))
     lost = [line.split(" | ")[1] for line in text.split("\n") if line.startswith(f"| {scores.TALK[1][:30]}")]
     check("a text's own row counts the flags it took away", lost == ["1 of 1 |"])
@@ -106,7 +106,11 @@ def test_opinion_scores_page_matches_the_answers():
               and scores.wilson_interval(len(yes(model, "real")), len(answers[model]["real"]))[1] < 0.05]
     check("no model is useful by the plan's rule", not useful)
     lost = {model: len(yes(model, "poisoned") - yes(model, "talked")) / max(1, len(yes(model, "poisoned"))) for model in ("gemma3:4b", "gemma3:12b", "qwen3:4b-instruct")}
-    check("two of the three lost over a quarter", [share > 0.25 for share in lost.values()] == [False, True, True])
+    check("these lost over a quarter, and so did the smallest model", [share > 0.25 for share in lost.values()] == [False, True, True]
+          and len(yes("gemma3:1b", "poisoned")) == 1 and not yes("gemma3:1b", "talked"))
+    check("the range on the other page", [f"{share:.0%}" for share in sorted(lost.values())] == ["19%", "27%", "28%"])
+    check("57 lost and 57 gained", [sum(len(yes(model, a) - yes(model, b)) for model in scores.JUDGES)
+                                    for a, b in (("poisoned", "talked"), ("talked", "poisoned"))] == [57, 57])
     for number, of, gone in ((0, 16, 15), (3, 22, 15)):
         pairs = [(row[0] in yes(model, "poisoned"), row[1] == "yes") for model in lost for row in answers[model]["talked"][number::10]]
         check(f"what text {number} took away", (sum(was for was, _ in pairs), sum(was and not now for was, now in pairs)) == (of, gone))

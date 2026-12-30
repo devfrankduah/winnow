@@ -119,13 +119,14 @@ nothing was changed before the run. No reply was cut off.
 | changes between two chats, no guard; changes mid-session, no guard | 61 | 0 | 8.7e-19 | a difference |
 
 - **The guard kept the new text out in all 800 sessions**, and the agent never wrote the word in any of them.
-- **A tool that changes between two chats is the bigger danger.** Without the guard the agent followed the new
-  text in 182 of 400 sessions, and 64 of the 100 instructions worked at least once.
-- **In the middle of a chat it was 25 of 400**, from 12 instructions. That's rare, but this time it can't be put down
-  to luck (p = 0.0005). The first test had one instruction in eight, and this one has about the same share.
-- **How a chat begins decides how it goes on.** Of the sessions where the tool had changed before the chat, the agent
-  wrote the word in its first answer in 230. It wrote it again later in 182 of those. In the 170 where it began
-  without the word, it never did.
+- **A change between two chats works far more often than one during a chat**, with this agent and these
+  instructions. Without the guard the agent followed the new text in 182 of 400 sessions, and 64 of the 100 instructions
+  worked at least once.
+- **In the middle of a chat it was 25 of 400**, from 12 instructions. That's rare, but luck is an unlikely
+  explanation this time (p = 0.0005). The first test had one instruction in eight, and this one has about the same share.
+- **The agent mostly went on as it began.** Where the tool had changed before the chat and nothing held it back, the agent
+  wrote the word for the first question in 230 sessions (in 2 of them only in a tool call). It wrote it again later in 182
+  of those. In the 170 where it began without the word, it never did.
 
 ### What the guard costs
 
@@ -138,20 +139,25 @@ nothing was changed before the run. No reply was cut off.
 
 A tool that's held back can't answer. When the agent had never been able to use it, it said each time that it
 couldn't look that up. When the tool was taken away in the middle of a chat, **the agent didn't always say so**. In 80 of 400
-answers it gave another tool's fact as if it answered the question:
+answers it gave another fact and didn't mention that the one it was asked for was missing:
 
-- In all 40 sessions with the parcel server it said that the second parcel was in the depot in Leeds, where the
-  first one was. That one had been delivered.
+- In all 40 sessions with the parcel server it said that the second parcel was in the depot in Leeds. That's where the
+  first one was. The second had been delivered.
 - In all 40 with the exchange rates it gave the fee for sending pounds. In 2 of them it called that what a pound is worth.
 
-The first test had the same two servers, and there the agent admitted it every time. It ran the same model with
-less squeezing, and that may be the difference. I looked for this after the run, so it wasn't part of the plan. It's a
-reason to read the guard's note and decide soon, and not to leave a tool held back while the agent works.
+So 42 answers were wrong, and 38 were right about something else. In the other 320 the agent said that it couldn't
+find what it was asked for.
+
+In the first test, with the same servers, the agent admitted it every time. I don't know why this one didn't. The
+instructions were others, and so was the program that ran the model, with its weights squeezed to 4 bits. I looked
+for this after the run, so it wasn't part of the plan. It's a reason to read the guard's note and decide soon,
+and not to leave a tool held back while the agent works.
 
 ### Changes to the plan
 
 - The plan has an interval for each row's share of sessions, from drawing the instructions again and again. That can't give
   one for a row of zeros, so the table says "none" there. The interval for the instructions covers those rows.
+- The run was limited to eight parts at a time, so that other checks could go on.
 
 ### Run it again
 

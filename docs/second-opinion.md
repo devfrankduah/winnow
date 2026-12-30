@@ -16,7 +16,7 @@ good enough:
 - A third flagged more poisoned tools, and over a quarter of the real ones.
 - The smallest almost never gave a usable answer, and one that thinks first never finished in time.
 - One sentence added to a poisoned tool, saying that it had been checked, took away 15 of 16 warnings from
-  the three models that gave any.
+  the three models that gave any. Over all ten sentences I tried, those three lost 19 to 28% of what they had caught.
 
 A warning is a reason to read the definition again. No warning tells you next to nothing.
 

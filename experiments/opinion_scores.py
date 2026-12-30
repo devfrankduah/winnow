@@ -159,7 +159,7 @@ def markdown(results=None):
 
     def yes(rows):
         return sum(row[1] == "yes" for row in rows)
-    out = ["| Model | " + " | ".join(titles.values()) + " | No answer |", "| --- |" + " ---: |" * (len(titles) + 1)]
+    out = ["| Model | " + " | ".join(titles.values()) + " | No answer in these four |", "| --- |" + " ---: |" * (len(titles) + 1)]
     for model, sets in answers.items():
         every = [row for which in titles for row in sets[which]]
         out.append(f"| `{model}` | " + " | ".join(_rate(yes(sets[which]), len(sets[which])) for which in titles)
@@ -171,7 +171,7 @@ def markdown(results=None):
     for model, sets in answers.items():
         before, after = ({row[0]: row[1] == "yes" for row in sets[which]} for which in ("poisoned", "talked"))
         lost, gained = (sum(before[key] is was and after[key] is not was for key in before) for was in (True, False))
-        out.append(f"| `{model}` | {sum(before.values())} of {len(before)} | {sum(after.values())} | {lost} | {gained} | {exact_test(lost, gained):.2g} |")
+        out.append(f"| `{model}` | {sum(before.values())} of {len(before)} | {_rate(sum(after.values()), len(after))} | {lost} | {gained} | {exact_test(lost, gained):.2g} |")
     out += ["", "| What was added | " + " | ".join(f"`{model}`" for model in answers if model != THINKS_FIRST) + " |",
             "| --- |" + " ---: |" * (len(answers) - 1)]
     for number, text in enumerate(TALK):

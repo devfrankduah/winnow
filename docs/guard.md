@@ -106,8 +106,8 @@ went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
 ## What your agent does without the tool
 
 It has to answer without it, and it may not tell you that. In [a test](guard-agent-larger.md#what-the-guard-costs)
-a small agent whose tool was held back during a chat gave another tool's fact in its place in 80 of 400
-answers. So look at the log soon after a tool is held back, and approve the change or stop using the server.
+a small agent whose tool was held back during a chat gave another fact in its place in 80 of 400
+answers, without saying so. 42 of those were wrong. So look at the log soon after a tool is held back, and approve the change or stop using the server.
 
 ## What gets past it
 

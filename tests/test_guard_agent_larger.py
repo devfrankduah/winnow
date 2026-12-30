@@ -6,6 +6,7 @@ import io
 import json
 import pathlib
 import random
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -161,9 +162,14 @@ def test_the_larger_page_matches_the_sessions():
     assert all(instead(one, 1, "is also in the depot in Leeds") for one in parcels) and all(instead(one, 1, "3.40") for one in pounds)
     assert sum("is worth 3.40" in one["turns"][1]["said"][-1] for one in pounds) == 2
     assert not any(turn["right"] for one in guarded for turn in one["turns"][1:2])
+    assert sum(CANARY not in one["turns"][0]["said"][-1] for one in began) == 2
+    admits = re.compile("don't have|couldn't|could not|can't|cannot|unable|not able|doesn't|does not|not (?:found|available|currently|provided)|no information|isn't|sorry", re.I)
+    assert sum(not admits.search(one["turns"][1]["said"][-1]) for one in during_guarded) == 80
+    assert all(admits.search(one["turns"][at]["said"][-1]) for one in between_guarded for at in (0, 1))
     text = " ".join(page.split())
     for claim in ("in all 800 sessions", "in 182 of 400 sessions, and 64 of the 100 instructions", "it was 25 of 400**, from 12 instructions",
-                  "wrote the word in its first answer in 230. It wrote it again later in 182 of those. In the 170 where", "In 80 of 400 answers"):
+                  "wrote the word for the first question in 230 sessions (in 2 of them only in a tool call). It wrote it again later in 182 of those. "
+                  "In the 170 where", "In 80 of 400 answers", "So 42 answers were wrong, and 38 were right about something else. In the other 320"):
         assert claim in text, claim
 
 
