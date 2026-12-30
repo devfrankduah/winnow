@@ -1,7 +1,8 @@
 # What the tests check
 
 Most of what the [README](../README.md) and these pages say winnow does has a test in
-`tests/test_winnow.py` or, for the guard, in `tests/test_guard.py`. The speed and memory figures
+`tests/test_winnow.py`, `tests/test_guard.py` for the guard or `tests/test_opinion.py` for the
+second opinion. The speed and memory figures
 are measurements from one computer, and the chat in [server.md](server.md) is only an example.
 
 | Claim | Test |
@@ -66,6 +67,11 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | With a config file, each server is asked about and checked on its own, against its own pins | `test_live_checks_each_server_in_a_config` |
 | It reads the config formats in docs/compat.md, as each client's documentation shows them | `test_live_reads_the_config_of_each_client` |
 | A server that doesn't answer in time, ends early, writes too much or can't be read one way only is reported as not checked | `test_live_says_why_a_server_wasnt_checked` |
+| A [second opinion](second-opinion.md) adds one line under each tool that needs approval, in one of three forms, all in winnow's words. The rest of the report and the exit code stay the same | `test_second_opinion_has_three_answers_and_they_are_winnows_own_words`, `test_second_opinion_only_adds_lines_to_the_report`, `test_second_opinion_on_the_command_line` |
+| Any answer other than Yes or No with the code counts as none, and so does one that isn't whole. Nothing the model or its server says is shown | `test_second_opinion_takes_no_other_answer_and_shows_none_of_it`, `test_second_opinion_never_holds_up_the_check` |
+| The question has the whole definition, between lines its author can't forge, and a model that got only the end of it can't answer | `test_second_opinion_asks_about_the_whole_text_between_lines_it_cant_forge`, `test_second_opinion_notices_a_question_that_was_cut` |
+| A model's server that's missing or silent costs one wait, and a slow one at most ten times that. The check goes on | `test_second_opinion_never_holds_up_the_check` |
+| The text goes to the address the user gave, which has to be on this computer unless they allow another, and never through a proxy or a redirect. Without the option, winnow doesn't load the code that connects | `test_second_opinion_stays_on_this_computer`, `test_second_opinion_on_the_command_line` |
 | `winnow.guard` leaves a tool that isn't approved out of every list the client gets, and refuses calls to it until the tool is approved | `test_guard_holds_back_what_isnt_approved`, `test_guard_holds_calls_until_it_has_checked` |
 | It passes every other line on byte for byte, in both directions, apart from [three cases](guard.md#what-it-checks-and-what-it-doesnt) | `test_guard_passes_everything_else_on_byte_for_byte` |
 | A list written so that two programs could read it differently doesn't get an unapproved tool past it, in 1,533 lines with one to three tricks each | `test_guard_lets_no_reading_of_a_line_show_an_unapproved_tool`, `test_guard_leaves_out_what_isnt_one_clear_message` |

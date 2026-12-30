@@ -343,6 +343,14 @@ class Arguments(argparse.ArgumentParser):
         super().error(visible(message))
 
 
+def seconds(text: str) -> float:
+    """An option's number of seconds, up to an hour."""
+    number = float(text)
+    if not 0 < number <= 3600:
+        raise ValueError
+    return number
+
+
 def document(text: str) -> str:
     """A whole text for a screen, line by line and otherwise as it is, tabs included."""
     return "\n".join("\t".join(map(visible, line.split("\t"))) for line in text.replace("\r\n", "\n").split("\n"))

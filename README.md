@@ -102,7 +102,9 @@ python tests/test_winnow.py
 
 - **It can't tell you that a tool is safe.** It compares a tool with what you approved. One
   that was harmful from the start, or that does something else under the same description, gets
-  past it.
+  past it. If you run a language model on your computer, winnow can
+  [ask it for a second opinion](https://github.com/devfrankduah/winnow/blob/main/docs/second-opinion.md)
+  on a tool before you approve it. A model can be fooled too, and I haven't measured how often this helps.
 - **Its scan for hidden orders misses most of them**, in documents and in tools. It knows the
   common tricks and little else. Of 485 poisoned tools, which other people wrote with a harmful
   order in the description, mostly in plain sentences, it caught 15

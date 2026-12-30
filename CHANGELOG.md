@@ -13,6 +13,9 @@ Not released yet. This is what the first release has in it.
   stops it. It can also read the servers from a client's settings file, in 12 formats of 11 clients.
 - `winnow-guard` runs between a client and a server. A tool that's new or changed is left out of
   every list that the client gets, and calls to it are refused, until you approve it.
+- With `--second-opinion`, `winnow-pins check` and `winnow-live` ask a language model that you run
+  about each tool that needs approval. Its answer can add a line to the report and nothing else. How well that works
+  hasn't been measured.
 - A GitHub Action and a pre-commit hook run the check on a saved list.
 
 **An MCP server for documents**

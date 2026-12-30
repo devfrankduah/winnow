@@ -31,7 +31,8 @@ can't catch:
 
 - a tool that was already malicious when you approved it. For a new tool, `check` and
   `approve` print the whole definition and what the scanner finds in it, but the scanner
-  misses most attacks.
+  misses most attacks. If you run a language model on your computer, `check` can
+  [ask it for a second opinion](second-opinion.md).
 - a change made after the last check, until you check a new listing.
 - a server that sends your client something other than the listing you saved.
 - a tool that starts doing something else and keeps its definition.
@@ -96,7 +97,7 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
   SSH agent that only your shell knows about doesn't reach it. For a command, name others with `--env`. winnow prints the names of those and
   leaves their values out. Where one is part of the command, winnow says so and tells you to
   look at it, since what's left out could be what runs. If a server puts one in its
-  listing, winnow won't show or save that. A value under 8 characters could be anywhere by
+  listing, winnow won't show or save that, or ask a model about it. A value under 8 characters could be anywhere by
   chance, so it's only left out where it stands alone in the command. A secret that's only a
   plain argument does get printed.
 - It has 30 seconds to answer (`--timeout` changes that). Then winnow stops it and the

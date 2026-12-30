@@ -21,6 +21,7 @@
 - `winnow/pins.py`: pins each approved tool definition by its sha256 and
   flags changed, new and lookalike-named tools in a listing saved later, with a
   small command line.
+- `winnow/opinion.py`: asks a language model that the user runs about a tool that needs approval.
 - `winnow/configs.py`: reads the servers from a client's config file.
 - `winnow/processes.py`: starts a server's process, and ends it with every process it started.
 - `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
@@ -83,6 +84,7 @@
 - `experiments/latency.py`: times winnow over stdio and prints the table in
   `docs/performance.md`.
 - `docs/pins.md`: approving a server's tools and checking them. `docs/guard.md`: the guard.
+  `docs/second-opinion.md`: asking a language model about a tool before you approve it.
   `docs/server.md`: the document tools, and how to connect them. `docs/tests.md`: each claim and
   its test. `docs/concepts/mcp.md`: MCP from scratch, using this server as the
   example. `docs/compat.md`: the protocol versions winnow speaks.
@@ -94,8 +96,8 @@
   checklist for a release.
 - `tests/data`: a copy of [cleave](https://github.com/devfrankduah/cleave)'s list of invisible
   characters and lookalikes, for the tests. winnow shares no code with it.
-- `tests/test_winnow.py` and, for the guard, `tests/test_guard.py`: every test the claims
-  table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
+- `tests/test_winnow.py`, `tests/test_guard.py` for the guard and `tests/test_opinion.py` for
+  the second opinion: every test the claims table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs the README's commands as a newcomer would, and
   `tests/wheel.sh` builds the package and uses it from an empty folder. `tests/hook.sh`
   commits to a repository that has the pre-commit hook.
