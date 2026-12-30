@@ -23,6 +23,8 @@ These would be vulnerabilities:
   passes `winnow.pins check`
 - a tool whose text can pass for winnow's own words in what `check` prints, or
   whose name makes `approve` write outside the folder
+- a way to make `winnow.pins approve` record a tool when nobody typed the answer at its
+  terminal
 
 ## What doesn't
 
@@ -32,6 +34,12 @@ These would be vulnerabilities:
 - **A tool that was bad when you approved it, or that changed after your last check.**
   `winnow.pins` compares a listing you saved with what you approved, when you run it. It
   doesn't watch a running server.
+- **An agent with full access to your shell, running as you.** It can approve a tool by
+  itself. `winnow.pins approve` wants an answer typed at a terminal, which stops an agent
+  that only runs the command from the guard's log. One that sets out to get around it can
+  edit the file in the pins folder, or open a terminal of its own and type the answer
+  there. I tried both, and both work. winnow can't prevent that, because the agent can do
+  whatever you can. Keep the pins where your agent can't write.
 - **The poisoned tools behind `--poisoned-tools-fixture`.** They're meant to be
   there, and they only ask for a harmless phrase.
 - **Another program on your computer** that changes files while winnow reads

@@ -6,7 +6,8 @@ using the server.
 
 It writes a small MCP server to a temporary folder and is that server's client. The server
 changes its one tool after the first call. Every command it shows is one it runs, there and
-nowhere else, and the folder is deleted at the end.
+nowhere else, and the folder is deleted at the end. The one that approves would ask you
+to type a word, and here the demo gives that answer itself.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 
-from .change_demo import AFTER, BEFORE, _in_package, _run
+from .change_demo import AFTER, BEFORE, _approve, _in_package, _run
 
 _TOOL = {"name": "send_invoice", "description": BEFORE,
          "inputSchema": {"type": "object", "properties": {"customer": {"type": "string"}}}}
@@ -89,7 +90,7 @@ def main():
         pathlib.Path(folder, "server.py").write_text(_SERVER, encoding="utf-8")
         pathlib.Path(folder, "listing.json").write_text(json.dumps({"tools": [_TOOL]}), encoding="utf-8")
         print("An MCP server has one tool, send_invoice. You read what it says and approve it:")
-        _run(folder, 0, "-m", "winnow.pins", "approve", "listing.json", "--pins", "pins")
+        _approve(folder)
 
         python = os.path.basename(sys.executable)
         guard = ["-m", "winnow.guard", "--pins", "pins", "--save", "held.json", "--", python, "server.py"]

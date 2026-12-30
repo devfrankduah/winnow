@@ -20,7 +20,7 @@ cd "$work/project"
 cat .pre-commit-config.yaml
 echo said.txt > .gitignore
 echo '[{"name": "lookup", "description": "Looks up a word."}]' > tools.json
-PYTHONPATH="$repo" python3 -m winnow.pins approve tools.json --pins pins
+PYTHONPATH="$repo" python3 "$repo/tests/at_a_terminal.py" approve python3 -m winnow.pins approve tools.json --pins pins
 "${pre_commit[@]}" install
 
 echo "A commit goes through while the tools are as approved:"

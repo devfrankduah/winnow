@@ -23,6 +23,7 @@ class Server:
     cwd: str | None = None
     problem: str = ""               # why it can't be started
     off: bool = False
+    unfilled: list[str] = dataclasses.field(default_factory=list)       # its command, if only its client can fill in the rest
 
 
 # Where a client's config lists its servers, and the setting that turns one off there. Claude's apps,
@@ -41,27 +42,40 @@ def read(path):
     most clients allow."""
     with open(path, encoding="utf-8-sig") as f:
         text = f.read()
-    if path.lower().endswith(".toml"):
-        return tomllib.loads(text)
+    return tomllib.loads(text) if is_toml(path) else pins._parse(plain_json(text))
+
+
+def is_toml(path):
+    return path.lower().endswith(".toml")
+
+
+def plain_json(text):
+    """The text with blanks in place of comments and last commas, so everything else stays where it was."""
     text = _COMMENTS.sub(lambda m: m[0] if m[1] or m[2] else re.sub(r"[^\n]", " ", m[0]), text)
-    return pins._parse(_LAST_COMMAS.sub(lambda m: m[1] or " ", text))
+    return _LAST_COMMAS.sub(lambda m: m[1] or " ", text)
 
 
 def servers_in(config) -> list[Server]:
-    """The servers in a client's config. Claude Code keeps the ones for a single project in the
-    same file as the others, so they're here too."""
+    """The servers in a client's config."""
+    return [server for server, _ in with_places(config)]
+
+
+def with_places(config):
+    """[(server, the keys that lead to its entry)]. Claude Code keeps the servers for a single project
+    in the same file as the others, so they're here too."""
     config = config if isinstance(config, dict) else {}
     lists = {**config, "mcp.servers": config["mcp"].get("servers") if isinstance(config.get("mcp"), dict) else None}
     found = [key for key in _LISTS if isinstance(lists.get(key), dict)]
     if len(found) > 1:
         raise ValueError(f"the config has {' and '.join(found)}, and winnow can't tell which one your client reads")
-    servers = [_server(name, entry, _LISTS[key]) for key in found for name, entry in lists[key].items()]
+    servers = [(_server(name, entry, _LISTS[key]), (*key.split("."), name)) for key in found for name, entry in lists[key].items()]
     projects = config.get("projects")
     for folder, project in projects.items() if isinstance(projects, dict) else ():
         listed = project.get("mcpServers") if isinstance(project, dict) else None
         if isinstance(listed, dict):
             found.append(folder)
-            servers += [_server(f"{name} in {folder}", entry, _LISTS["mcpServers"], folder) for name, entry in listed.items()]
+            servers += [(_server(f"{name} in {folder}", entry, _LISTS["mcpServers"], folder),
+                         ("projects", folder, "mcpServers", name)) for name, entry in listed.items()]
     if not found:
         raise ValueError(f"the config has none of {', '.join(_LISTS)}")
     if not servers:
@@ -76,8 +90,7 @@ def _server(name, entry, turned_off, folder=None):
         return Server(name, off=True)
     if {"url", "httpUrl", "serverUrl"} & set(entry) or entry.get("type", "stdio") not in ("stdio", "local"):
         return Server(name, problem="it's reached at an address, and winnow only checks servers it can start")
-    for needs, what in ((entry.get("envFile"), "gets variables from a file (envFile)"),
-                        (entry.get("sandboxEnabled"), "runs in the client's sandbox (sandboxEnabled)"),
+    for needs, what in ((entry.get("sandboxEnabled"), "runs in the client's sandbox (sandboxEnabled)"),
                         (entry.get("environment_id", "local") != "local", "runs somewhere else (environment_id)")):
         if needs:
             return Server(name, problem=f"it {what}, and winnow can't do that")
@@ -95,7 +108,11 @@ def _server(name, entry, turned_off, folder=None):
     texts = [*command, *args, *env.values(), cwd or ""]
     if not all(isinstance(text, str) for text in texts + passed_on):
         return Server(name, problem=_UNUSABLE)
+    if entry.get("envFile"):
+        return Server(name, env=env, unfilled=[*command, *args],
+                      problem="it gets variables from a file (envFile), and winnow can't do that")
     if any(map(_FILLED_IN.search, texts)) or any(map(_VARIABLE.fullmatch, env.values())):
-        return Server(name, problem="it has a ${...}, {env:...} or $NAME in it that a client fills in, and winnow doesn't")
+        return Server(name, env=env, unfilled=[*command, *args],
+                      problem="it has a ${...}, {env:...} or $NAME in it that a client fills in, and winnow doesn't")
     env = {key: os.environ[key] for key in passed_on if key in os.environ} | env
     return Server(name, [*command, *args], env, cwd or folder)

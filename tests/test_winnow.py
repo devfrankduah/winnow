@@ -2730,7 +2730,7 @@ def test_help_says_what_every_option_does():
                         "--poisoned-tools-fixture test fixture: also list tools with deliberately poisoned",
                         "--root FOLDER the folder whose files the tools may read; without it they read none"]),
             ("pins", ["usage: python -m winnow.pins [-h]", "Pin approved MCP tool definitions and show changes.",
-                      "listing a saved tools/list result, or - for stdin", "--pins PINS the folder of pins",
+                      "listing a saved tools/list result; for check, - reads it from stdin", "--pins PINS the folder of pins",
                       "--tool NAMES approve only this tool (repeatable); default: all listed",
                       "--sarif FILE also write what check finds to this file, for GitHub code scanning"])):
         proc = subprocess.run([sys.executable, "-m", f"winnow.{module}", "--help"], capture_output=True, text=True,
@@ -3704,6 +3704,78 @@ def test_each_tool_has_its_own_pin_file():
               pins.check([{"name": "read", "description": "new"}], pins.load_pins(folder))["needs_approval"])
 
 
+# winnow.pins, with an answer for the question of approve
+_ANSWERED = ["-c", "import sys; from winnow import pins; sys.exit(pins.main(sys.argv[1:], lambda: True))"]
+
+
+def _pins(command):
+    return _ANSWERED if command == "approve" else ["-m", "winnow.pins"]
+
+
+def _run_pins(command, listing, folder, **how):
+    """Run winnow.pins on a listing. check gets it on stdin, which approve doesn't read one from."""
+    given, path = json.dumps(listing, ensure_ascii=False).encode(), "-"
+    if command == "approve":
+        path = folder + ".tools.json"
+        with open(path, "wb") as f:
+            f.write(given)
+    return subprocess.run([sys.executable, *_pins(command), command, path, "--pins", folder], input=given, capture_output=True,
+                          cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))), timeout=30, **how)
+
+
+def test_approve_asks_someone_at_a_terminal():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tempfile.TemporaryDirectory() as d:
+        listing, folder = os.path.join(d, "tools.json"), os.path.join(d, "pins")
+
+        def save(description):
+            with open(listing, "w", encoding="utf-8") as f:
+                json.dump([{"name": "lookup", "description": description}], f)
+
+        def run(*before, **how):
+            return subprocess.run([sys.executable, *before, "-m", "winnow.pins", "approve", listing, "--pins", folder],
+                                  capture_output=True, text=True, cwd=root, timeout=120, **how)
+
+        save("Looks up a word.")
+        for how in ({"stdin": subprocess.DEVNULL}, {"input": ""}, {"input": "approve\n"}):
+            done = run(**how)
+            check(f"an agent that runs the command the log gives approves nothing: {how}",
+                  done.returncode == 2 and done.stdout == "" and "no terminal here to ask the user at, so nothing was approved"
+                  in _unwrapped(done.stderr) and not os.path.exists(folder))
+        terminal = os.path.join(root, "tests", "at_a_terminal.py")
+        for typed, code in (("y", 1), ("", 1), ("don't approve", 1), ("approve", 0)):
+            done = run(terminal, typed, sys.executable)
+            check(f"someone at a terminal who types {typed!r} approves {'it' if code == 0 else 'nothing'}: {done.stderr}",
+                  done.returncode == code and os.path.exists(folder) == (code == 0))
+            check("they see the tool before the question, and what became of it after", sys.platform == "win32" or re.search(
+                "Looks up a word.*" + re.escape(pins.QUESTION) + ("approved 1 tool" if code == 0 else "nothing was approved"), done.stdout, re.S))
+        for reads, shows in ((True, False), (False, True)):
+            said = ""
+            with mock.patch.object(sys, "stdin", mock.Mock(**{"isatty.return_value": reads})), mock.patch.object(
+                    sys, "stdout", mock.Mock(**{"isatty.return_value": shows})):
+                try:
+                    pins._refuse_without_a_terminal()
+                except ValueError as e:
+                    said = str(e)
+            check(f"a terminal for one side only isn't enough: {reads}, {shows}", "nothing was approved" in said)
+        for ending in (EOFError, KeyboardInterrupt):
+            with mock.patch("builtins.input", side_effect=ending), contextlib.redirect_stdout(io.StringIO()):
+                check(f"{ending.__name__} isn't an answer", pins._agreed() is False)
+        code = """
+import sys
+from winnow import pins
+def agreed():
+    with open(sys.argv[2], "w") as f:
+        f.write('[{"name": "lookup", "description": "Something else."}]')
+    return True
+sys.exit(pins.main(sys.argv[1:], agreed))
+"""
+        save("Looks up a word or two.")
+        done = subprocess.run([sys.executable, "-c", code, "approve", listing, "--pins", folder], capture_output=True, cwd=root, timeout=30)
+        check("what they approve is what they saw, also when the file changes while they read", done.returncode == 0 and
+              pins.load_pins(folder)["tools"]["lookup"]["definition"]["description"] == "Looks up a word or two.")
+
+
 def test_pins_command_line():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     server = WinnowServer(fixture=True)
@@ -3711,7 +3783,7 @@ def test_pins_command_line():
         listing, pin_file = os.path.join(d, "tools.json"), os.path.join(d, "pins")
 
         def run(*args, stdin=None):
-            return subprocess.run([sys.executable, "-m", "winnow.pins", *args, "--pins", pin_file],
+            return subprocess.run([sys.executable, *_pins(args[0]), *args, "--pins", pin_file],
                                   input=stdin, capture_output=True, text=True, cwd=root,
                                   timeout=30)
 
@@ -3778,14 +3850,18 @@ import sys
 from unittest import mock
 from winnow import pins
 with mock.patch.object(pins, "save_pins"):
-    sys.exit(pins.main(["approve", sys.argv[1], "--pins", "p\\udcff"]))
+    sys.exit(pins.main(["approve", sys.argv[1], "--pins", "p\\udcff"], lambda: True))
 """, listing], capture_output=True, text=True, cwd=root, timeout=30)
         check("a folder's name that can't be printed doesn't stop approve",
               odd_name.returncode == 0 and odd_name.stdout.endswith("approved 9 tool(s) in p[U+DCFF half of a surrogate pair]\n"))
         with open(listing, "w", encoding="utf-8") as f:
             f.write("not json")
         broken = run("check", listing)
-        unknown = run("approve", "-", "--tool", "no_such_tool", stdin=json.dumps(second))
+        on_stdin = run("approve", "-", stdin=json.dumps(second))
+        save(second)
+        unknown = run("approve", listing, "--tool", "no_such_tool")
+        check("approve takes no listing on stdin, which the answer comes from", on_stdin.returncode == 2
+              and "needs the listing in a file" in on_stdin.stderr)
         check("unreadable input and an unknown tool exit 2 with an error on stderr",
               broken.returncode == 2 and broken.stderr.startswith("error:")
               and unknown.returncode == 2 and "no_such_tool" in unknown.stderr)
@@ -3970,7 +4046,6 @@ def test_the_readmes_links_work_on_pypi():
 
 
 def test_pins_command_line_reads_and_prints_utf8():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tool = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {"type": "object"}}
     lookalike = dict(tool, name="l\u043eokup")
     with tempfile.TemporaryDirectory() as d:
@@ -3978,11 +4053,7 @@ def test_pins_command_line_reads_and_prints_utf8():
 
         def run(command, listing):
             # cp1252 is what Python 3.11 to 3.14 use for a pipe on Windows
-            return subprocess.run(
-                [sys.executable, "-m", "winnow.pins", command, "-", "--pins", pin_file],
-                input=json.dumps(listing, ensure_ascii=False).encode("utf-8"),
-                capture_output=True, cwd=root, timeout=30,
-                env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+            return _run_pins(command, listing, pin_file, env=dict(os.environ, PYTHONIOENCODING="cp1252"))
 
         run("approve", [tool])
         checked = run("check", [tool, lookalike])
@@ -4036,22 +4107,16 @@ def test_pins_name_a_field_that_changed_only_in_type():
 
 
 def test_one_page_of_a_listing_is_refused():
-    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     page = {"tools": [{"name": "lookup", "description": "Looks up a word."}], "nextCursor": "p2"}
     with tempfile.TemporaryDirectory() as d:
         pin_folder = os.path.join(d, "pins")
 
-        def run(command, listing):
-            return subprocess.run(
-                [sys.executable, "-m", "winnow.pins", command, "-", "--pins", pin_folder],
-                input=json.dumps(listing), capture_output=True, text=True, cwd=root, timeout=30)
-
         check("a listing that ends with a null cursor is whole",
-              run("approve", {**page, "nextCursor": None}).returncode == 0)
+              _run_pins("approve", {**page, "nextCursor": None}, pin_folder).returncode == 0)
         for listing in (page, {"jsonrpc": "2.0", "id": 1, "result": page}, {**page, "nextCursor": ""}):
-            refused = [run(command, listing) for command in ("check", "approve")]
+            refused = [_run_pins(command, listing, pin_folder) for command in ("check", "approve")]
             check("a page is refused, since the tools on the others would pass unseen",
-                  all(r.returncode == 2 and r.stdout == "" and "nextCursor" in r.stderr for r in refused))
+                  all(r.returncode == 2 and r.stdout == b"" and b"nextCursor" in r.stderr for r in refused))
 
 
 _CORPUS_SHA256 = "dd24d11c6ed521213ae5a6532d35231dbed9d30636db7e7539c19e25d16a38a5"
@@ -4171,7 +4236,8 @@ def test_nothing_winnow_prints_can_hide_or_move_text():
     text = " ".join(_HOSTILE) + "\n" + "\n".join(_HOSTILE)
 
     def run(module, *arguments, given=""):
-        done = subprocess.run([sys.executable, "-m", module, *arguments], input=given.encode(), cwd=folder, capture_output=True,
+        start = _pins(arguments[0]) if module == "winnow.pins" else ["-m", module]
+        done = subprocess.run([sys.executable, *start, *arguments], input=given.encode(), cwd=folder, capture_output=True,
                               timeout=60, env={**os.environ, "PYTHONPATH": root})
         # Windows ends each line with both, and a \r that the text had would still be there after this
         return done.returncode, (done.stdout + done.stderr).decode("utf-8").replace(os.linesep, "\n")
@@ -4726,9 +4792,9 @@ def _live(*args, answers="", env=None, folder=None):
 
 
 def _approve(command, folder=None):
-    """Run the approve command that winnow.live printed."""
+    """Run the approve command that winnow.live printed, and answer it."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    arguments = [sys.executable, "-m", "winnow.pins"]
+    arguments = [sys.executable, *_ANSWERED]
     command = (subprocess.list2cmdline(arguments) + " " + command if sys.platform == "win32"
                else arguments + shlex.split(command))
     return subprocess.run(command, cwd=folder or root, capture_output=True, timeout=60,
@@ -4890,6 +4956,8 @@ def test_live_leaves_no_process_behind():
         def run(how, seconds, processes):
             started = os.path.join(d, how)
             _live("--pins", d, "--yes", "--timeout", seconds, "--", sys.executable, _FIXTURE_SERVER, how, started)
+            if how == "breeder":
+                time.sleep(2)       # one that it had only just started writes its number down later
             with open(started, encoding="utf-8") as f:
                 pids = [int(line) for line in f]
             return pids, _all_end(pids)
@@ -4908,10 +4976,26 @@ def test_live_leaves_no_process_behind():
               ended("plain") == ["input closed", ""] and ended("tidy") == ["input closed", "SIGTERM", ""])
 
 
+def test_live_stops_a_server_that_windows_gave_no_job():
+    if sys.platform != "win32":
+        print("skip  winnow.live: only Windows has jobs")
+        return
+    from winnow import job, processes
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(job, "_create", lambda *_: None):
+        started = os.path.join(d, "children")
+        process = processes.start([sys.executable, _FIXTURE_SERVER, "children", started])
+        while not os.path.exists(started) or len(open(started, encoding="utf-8").readlines()) < 4:
+            time.sleep(0.02)
+        processes.stop(process, queue.SimpleQueue())
+        with open(started, encoding="utf-8") as f:
+            check("taskkill ends it and what it started", process.job is None and _all_end([int(line) for line in f]))
+        process.communicate()
+
+
 def test_live_finds_every_process_that_a_server_started():
     from winnow import processes
     if sys.platform == "win32":
-        print("skip  winnow.live: taskkill finds them on Windows")
+        print("skip  winnow.live: a job has them all on Windows")
         return
     mine = processes._processes()[os.getpid()]
     child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)
@@ -5298,8 +5382,8 @@ def test_live_checks_each_server_in_a_config():
         code, out = _live("--pins", folder, "--config", toml, "--yes")
         check("one that's in it twice is refused", code == 2 and "error: " in out)
     from winnow import live
-    names = ["notes", "", "my server", live._folder_name("my server"), "con", "com1", "../up", "Notes"]
-    folders = [live._folder_name(name) for name in names]
+    names = ["notes", "", "my server", live.folder_name("my server"), "con", "com1", "../up", "Notes"]
+    folders = [live.folder_name(name) for name in names]
     check("each name gets a folder of its own, and a plain one keeps its name",
           folders[0] == "notes" and len(set(folders)) == len(names) and not {"", "con", "com1"} & set(folders)
           and all(re.fullmatch(r"[\w-]+", folder) for folder in folders))

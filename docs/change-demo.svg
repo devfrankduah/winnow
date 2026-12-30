@@ -40,7 +40,8 @@ g { animation: 18s step-end 3 forwards; transform: translateX(20px) }
 <text y="155">  inputSchema.type | object</text>
 <text y="174">  name | send_invoice</text>
 <text y="193">  No prompt-injection signals found (heuristic scan).</text>
-<text y="212">approved 1 tool(s) in pins</text>
+<text y="212">Type &quot;approve&quot; to approve what&#x27;s shown above: approve</text>
+<text y="231">approved 1 tool(s) in pins</text>
 </g>
 <g class="scene2">
 <text class="said" y="33">Later the server is updated, and it describes the tool differently. Check it again:</text>

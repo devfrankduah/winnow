@@ -91,6 +91,8 @@ Restart the client and the tools appear. Winnow speaks MCP versions 2026-07-28,
   shows every definition as new and records nothing, so read them there, and then run
   `approve` with the same file and folder. A change made since you last approved a tool
   won't be pointed out.
+- **`approve` asks you first.** It shows the tools and waits for you to type `approve`. Without a terminal
+  it stops with an error, so a script that ran it no longer works.
 
 ## How much it saves
 

@@ -93,9 +93,9 @@ that a screen can draw them in another order. That goes for two Arabic numbers t
 A server can send its tools in pages. One page is refused, since a tool on another page
 would pass unseen: join the tools of all of them into one array first.
 
-`approve` prints the same thing for what it records, and it records without asking. Read
-the listing with `check` first. If you check a saved file and then approve what a server
-sends, `approve` records the second one, and what it prints is your first look at it.
+`approve` prints the same thing, asks you to type `approve`, and records what it printed, even
+if the file changes while you read. It needs a terminal for that, and
+[docs/pins.md](pins.md) says what happens without one.
 
 ## In CI
 
