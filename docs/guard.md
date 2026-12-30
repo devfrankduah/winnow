@@ -9,7 +9,7 @@ or that changed since you approved it, stays out of the client's reach until you
   "mcpServers": {
     "files": {
       "command": "python3",
-      "args": ["-m", "winnow.guard", "--pins", "/home/me/pins/files", "--save", "/home/me/pins/files.json",
+      "args": ["-P", "-m", "winnow.guard", "--pins", "/home/me/pins/files", "--save", "/home/me/pins/files.json",
                "--", "npx", "-y", "some-server@1.2.3"]
     }
   }
@@ -19,6 +19,9 @@ or that changed since you approved it, stays out of the client's reach until you
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
 middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
 that, with the guard and without.
+
+Keep the `-P`. A client can start its servers in the project you have open. Without it, Python would
+run a file called `queue.py` from there in place of its own module.
 
 What follows `--` is the server's own command. It gets the same environment and folder as
 before, and its log goes where it went before.
@@ -47,6 +50,8 @@ Three things don't go on exactly as they came. A batch, which one version of MCP
 line for each message in it. A carriage return inside a line becomes a space, because a client
 could end the line there. And if a client cancels a call that still waits for the guard's check,
 the server hears of neither.
+
+In [a test with 13 well-known servers](guard-compat.md) the guard changed none of their messages.
 
 A tool's result is in the table's last row. What a page or a file tells your agent is a different
 problem, and [loupe](https://github.com/devfrankduah/loupe) works on that one, for web pages.
@@ -102,6 +107,37 @@ is read again, so that an approval counts from the next list on. The memory for 
 went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
 
 `python experiments/guard_delay.py` measures it again.
+
+## A long session
+
+On 2026-12-30 one client used a server through the guard for 2 hours without a break, on a machine of
+GitHub's. It sent 13,032,528 requests: calls with small and large results, ten at once, lists, calls that it
+cancelled, and lines that weren't messages. 174,226 times a tool changed, and was then approved or changed
+back. Every answer was the right one.
+
+| Quarter of the session | First | Second | Third | Last |
+| --- | ---: | ---: | ---: | ---: |
+| The guard's memory, median | 26.2 MB | 26.2 MB | 26.2 MB | 26.2 MB |
+
+I looked once a second, and the most I saw was under 41 MB. A 5 MB result can take more than that for a
+moment, as the table above shows.
+
+Then came 300 short sessions, with a server that starts a program of its own. Afterwards I looked for anything of
+theirs that was still running:
+
+| How a short session ended | Sessions | With something left running |
+| --- | ---: | ---: |
+| the client closes the connection | 50 | 0 |
+| the client goes away during a call | 50 | 0 |
+| SIGTERM to the guard | 50 | 0 |
+| SIGINT to the guard | 50 | 0 |
+| the server ends by itself | 50 | 0 |
+| SIGKILL to the guard | 50 | 50 |
+
+Nothing can clean up after itself when it's killed with `SIGKILL`. The server's input closes, so the server can
+end, but the program that it had started goes on.
+
+`python experiments/guard_soak.py run 120` does it again, on Linux.
 
 ## What gets past it
 

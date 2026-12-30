@@ -137,7 +137,7 @@ python tests/test_winnow.py
 - [The claims in these pages and the test behind each](https://github.com/devfrankduah/winnow/blob/main/docs/tests.md)
 - [What each file is for](https://github.com/devfrankduah/winnow/blob/main/docs/files.md)
 - [Poisoned tools to test your own scanner with](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md)
-- [If you set winnow up on or before 2026-12-25](https://github.com/devfrankduah/winnow/blob/main/docs/server.md#updating-from-an-older-copy),
+- [If you set winnow up before 2026-12-30](https://github.com/devfrankduah/winnow/blob/main/docs/server.md#updating-from-an-older-copy),
   your config and your pins may need a change
 
 Related: [cleave](https://github.com/devfrankduah/cleave), a tokenizer,

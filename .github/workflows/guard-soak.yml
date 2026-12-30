@@ -1,0 +1,30 @@
+name: guard-soak
+
+# A two-hour session with the guard in the middle, and 300 short ones: experiments/guard_soak.py.
+# It runs when someone starts it by hand, or pushes to a branch called run-guard-soak.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ run-guard-soak ]
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python experiments/guard_soak.py run 120
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: guard-soak
+          path: experiments/guard_soak_results.json
