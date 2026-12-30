@@ -79,11 +79,15 @@ It never lets a definition through because it couldn't check it.
   If a client goes while a call waits for the list of tools, the guard waits for that first, for
   up to 30 seconds. A signal to end cuts that short, and the SDKs send one.
 - **A program that the server cut loose on purpose**, as a daemon is, can't be told from any
-  other on the computer. It keeps running.
+  other on the computer. It keeps running. On Windows it's stopped too, unless the server started it in a
+  way that leaves it out of the server's [job](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects).
 
 A refused call gets an error in the guard's words. Text from the server isn't in it.
 
 ## If the guard itself is killed
+
+On Windows, the server and everything in its job end with the guard. The rest of this section is about a Mac
+and Linux.
 
 `kill -9`, "Force Quit" and a computer that runs out of memory end the guard at once, before it can
 stop anything. The server's input closes then, and most servers end because of that: all 13 in
@@ -108,13 +112,6 @@ kill 12345
 
 Give it a few seconds, and use `kill -9 12345` if it's still there. Then look again: what it had started can be
 left over in turn.
-
-On Windows, this shows the same in PowerShell, and the second line stops one along with what it started:
-
-```text
-Get-CimInstance Win32_Process | Where-Object CommandLine -like "*some-server*" | Format-List ProcessId, ParentProcessId, CommandLine
-taskkill /T /F /PID 12345
-```
 
 ## The delay
 

@@ -102,8 +102,8 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
 - It has 30 seconds to answer (`--timeout` changes that). Then winnow stops it and the
   processes it started, except a container, which belongs to Docker, and one that was cut
   loose: put in a session of its own by a process that ended before winnow looked. A server
-  can do that on purpose or by crashing. On Windows, any process whose parent has ended
-  isn't found.
+  can do that on purpose or by crashing. On Windows, only one that the server
+  started outside its [job](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) goes on.
 - It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
   checked, even when a tool of another server needs approval. A server reached at a URL
   can't be checked, and neither can one whose config has something for the client to fill

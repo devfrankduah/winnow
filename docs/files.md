@@ -23,6 +23,7 @@
   small command line.
 - `winnow/configs.py`: reads the servers from a client's config file.
 - `winnow/processes.py`: starts a server's process, and ends it with every process it started.
+  `winnow/job.py`: the Windows job that keeps those together.
 - `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
   and stops it.
 - `winnow/guard.py`: runs a server for a client and passes their messages on.
