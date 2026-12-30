@@ -75,7 +75,7 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | If the guard itself is killed, a server that ends when its input closes ends, and only what it had started stays | `test_guard_leaves_only_what_the_docs_say_when_it_is_killed` |
 | It starts no server if it can't read the pins | `test_guard_starts_nothing_without_pins_it_can_read` |
 | The comparison with [13 well-known servers](guard-compat.md) notices a message that the guard loses, changes, adds or moves, and the page has what it found | the 6 tests in `tests/test_guard_compat.py` |
-| The test of why some replies differed puts programs in between that change no line, and counts what differed once for each session | the tests in `tests/test_guard_timing.py` |
+| The test of why some replies differed puts programs in between that change no line, and counts what differed once for each session. The page has what it found | the tests in `tests/test_guard_timing.py` |
 | In a long session every answer is checked, memory that grows is noticed, and nothing is left running after five ways of ending. docs/guard.md matches the two-hour run | `test_soak_checks_every_kind_of_work`, `test_soak_notices_memory_that_grows`, `test_soak_finds_nothing_left_after_each_ending`, `test_soak_page_matches_the_results` |
 | `winnow.guard_demo` keeps a tool that changes in the middle of a session from its client, and says so if that ever fails | `test_guard_demo_keeps_the_changed_tool_from_the_client` |
 | `winnow.change_demo` approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |

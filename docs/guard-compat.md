@@ -39,17 +39,56 @@ through, and a message that needs no check can overtake a call that waits for th
 What the client got was also compared with the runs without the guard, as in the last two columns. That's the
 answers, and also the notices and questions that a server sends. Of 3,148, 3,043 were the same. 93 differed
 between the runs without the guard too, for example because they have the time in them. The other 12 answers
-differed only in a run with the guard, and in all of them the client got exactly what the server had sent:
+differed only in a run with the guard, and in all of them the client got exactly what the server had sent.
+[The run's log](https://github.com/devfrankduah/winnow/actions/runs/52688951438) shows both sides of each. The guard wasn't
+the reason for any of them, as the next part shows.
 
-- **Playwright, 9.** It adds a list of open tabs to one of the calls that are made at once, and that can be the first, the second or
-  the third. That's 8 of them. The other one also mentions an error in the page's console.
-- **context7, 3.** Its search found one more library in two runs, and once it told the user how to get higher limits.
+## Why 12 answers differed
 
-The guard could still have a hand in the first kind. It takes a moment for each message, and which of 20 calls
-gets the list is a matter of moments. In the handshake style it was the second call in the three runs without the guard, and
-the first in the three with it. In an earlier run it was the first without the guard, and the second in one of the three with it.
+Nine were Playwright's and three were context7's. I used both servers again, many times, with four things in between that took
+turns: nothing, the guard, a small program that only copies lines, and that program with a wait of 2 ms before each
+line. **All of the differences turn up with nothing in between too.** For Playwright it's a matter of timing, inside
+Playwright itself. For context7 it isn't timing.
 
-[The run's log](https://github.com/devfrankduah/winnow/actions/runs/52688951438) shows both sides of each.
+- **Playwright's list of open tabs, 8 of the 12.** 20 calls are made at once, and Playwright adds the list to
+  whichever answer it puts together first after a tab has changed. With nothing in between, that was the first call in 61 of 80
+  sessions, the second in 12 and the third in 3. With the guard it was much the same, and so it was with the program that only
+  copies lines.
+- **Playwright's error in the page's console, 1.** The same call mentioned it in 4 of 80 sessions with nothing in
+  between, and in 4 of 80 with the guard.
+- **context7's extra library, 2.** Its search doesn't always find the same number of libraries. This one was there
+  in 3 of 8 sessions with nothing in between and in 4 of 8 with the guard.
+- **context7's message about higher limits, 1.** It comes in the fifth session on a new machine. The comparison's
+  fifth session always had the guard, because the three without it went first. In
+  [a run with nothing in between](https://github.com/devfrankduah/winnow/actions/runs/52777986915), on four new machines, it came in the
+  fifth of six sessions each time.
+
+| Playwright, in between | Style | 1st | 2nd | 3rd | another, several or none | p, against nothing |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| nothing | 2025-11-25 | 34 | 3 | 2 | 1 |  |
+| the guard | 2025-11-25 | 28 | 10 | 1 | 1 | 0.095 |
+| a relay | 2025-11-25 | 28 | 4 | 4 | 4 | 0.2 |
+| a relay that waits 2 ms for each line | 2025-11-25 | 33 | 5 | 1 | 1 | 0.89 |
+| nothing | 2026-07-28 | 27 | 9 | 1 | 3 |  |
+| the guard | 2026-07-28 | 25 | 10 | 3 | 2 | 0.95 |
+| a relay | 2026-07-28 | 29 | 6 | 4 | 1 | 0.79 |
+| a relay that waits 2 ms for each line | 2026-07-28 | 34 | 5 | 1 | 0 | 0.12 |
+
+| Sessions in which | nothing | the guard | a relay | a relay that waits 2 ms for each line |
+| --- | ---: | ---: | ---: | ---: |
+| Playwright's `document.title` call has the console's error, 2025-11-25 | 3 of 40 | 3 of 40 | 4 of 40 | 1 of 40 |
+| Playwright's `document.title` call has the console's error, 2026-07-28 | 1 of 40 | 1 of 40 | 1 of 40 | 1 of 40 |
+| context7 finds rust-numpy too | 3 of 8 | 4 of 8 | 3 of 8 | 1 of 8 |
+| context7 says how to get higher limits | 0 of 8 | 0 of 8 | 0 of 8 | 1 of 8 |
+
+p is the chance of a difference at least this large if what's in between made none. A small effect of the guard on which
+call gets the list could still be there: with 40 sessions of each kind, a test like this notices a shift of 30 points
+about three times in four. One thing I can't explain. In the comparison's handshake style, the second call got the list in all
+three sessions without the guard, and here that was 3 of 40. The machine may matter: of the four new ones, one
+had it in another call than the first in three of six sessions, and another in none.
+
+[The log](https://github.com/devfrankduah/winnow/actions/runs/52771924995) has every session, and
+[a workflow](../.github/workflows/guard-timing.yml) runs it again.
 
 ## What does change
 

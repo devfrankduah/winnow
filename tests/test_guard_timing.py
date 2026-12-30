@@ -1,7 +1,10 @@
-"""Checks experiments/guard_timing.py with lines and sessions that are made up."""
+"""Checks experiments/guard_timing.py with lines and sessions that are made up, and that
+docs/guard-compat.md matches what it found."""
 
+import collections
 import json
 import os
+import pathlib
 import subprocess
 import sys
 
@@ -53,3 +56,22 @@ def test_timing_tables_count_each_session_once():
     table = timing.markdown({"sessions": made_up(places)})
     assert "| nothing | 2025-11-25 | 0 | 3 | 1 | 0 |  |" in table and "| the guard | 2026-07-28 | 2 | 1 | 0 | 1 | " in table
     assert "2025-11-25 | 0 of 4 | 0 of 4 | 4 of 4 | 0 of 4 |" in table and "rust-numpy too | 1 of 1 | 0 of 1 | 0 of 1 | 0 of 1 |" in table
+
+
+def test_timing_page_matches_the_results():
+    root = pathlib.Path(timing.ROOT)
+    page = (root / "docs" / "guard-compat.md").read_text(encoding="utf-8")
+    results = json.loads(pathlib.Path(timing.RESULTS).read_text(encoding="utf-8"))
+    assert f"\n{timing.markdown(results)}\n" in page
+    assert sorted((one["server"], one["style"], one["round"], one["between"]) for one in results["sessions"]) == sorted(
+        (*which, turn, between) for which, rounds in timing.ROUNDS.items() for turn in range(rounds) for between in timing.BETWEEN)
+    text = " ".join(page.split())
+    some = {between: [one for one in results["sessions"] if one["between"] == between] for between in timing.BETWEEN[:2]}
+    playwright = {between: [one for one in sessions if one["server"] == "playwright"] for between, sessions in some.items()}
+    places = collections.Counter(map(timing.place, playwright["nothing"]))
+    assert (f"the first call in {places['1st']} of 80 sessions, the second in {places['2nd']} and the third in {places['3rd']}.") in text
+    errors = {between: sum("tools/call 2 browser_evaluate" in one["calls with the console's error"] for one in sessions)
+              for between, sessions in playwright.items()}
+    assert f"in {errors['nothing']} of 80 sessions with nothing in between, and in {errors['the guard']} of 80 with the guard" in text
+    found = {between: sum(one.get("has rust-numpy", False) for one in sessions) for between, sessions in some.items()}
+    assert f"in {found['nothing']} of 8 sessions with nothing in between and in {found['the guard']} of 8 with the guard" in text
