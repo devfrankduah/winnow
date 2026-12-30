@@ -1,0 +1,46 @@
+name: guard-timing
+
+# Uses two well-known servers many times, with the guard and with programs that only copy lines, to
+# see why some of their replies differed. docs/guard-compat.md has the result. It downloads and runs
+# other people's programs, so it has no secrets and can only read this public repository. It runs when
+# someone starts it by hand, or pushes to a branch called run-guard-timing.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ run-guard-timing ]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Use both servers, with four things in between
+        run: |
+          mkdir -p /tmp/winnow-compat
+          rm -f experiments/guard_timing_results.json     # so that a run that fails can't show an older one's
+          python experiments/guard_timing.py run
+      - name: Show the tables on the run's page
+        run: python experiments/guard_timing.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: The end of the servers' log
+        if: failure()
+        run: tail -c 5000 /tmp/winnow-compat/server.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: always()
+        with:
+          name: guard-timing
+          path: experiments/guard_timing_results.json
+          if-no-files-found: ignore
