@@ -213,6 +213,17 @@ def test_guard_says_nothing_of_a_changed_tool_but_that_it_changed():
         check("if the pins can't be read, no tool is called changed", _refused(talk.lists({**_LOOKUP, "description": "EVIL"})) == [1])
 
 
+def test_guard_reads_a_long_list_in_time_that_grows_with_it():
+    with _Talk(_LOOKUP) as talk:
+        def seconds(count):
+            line = {"id": 1, "result": {"tools": [{**_SEND, "name": f"send{at}"} for at in range(count)]}}
+            start = time.perf_counter()
+            check("none of the new tools goes on", json.loads(talk.server(line)[0])["result"]["tools"] == [])
+            return time.perf_counter() - start
+        seconds(1_000)
+        check("20 times as many tools don't take 100 times as long", seconds(20_000) < 100 * max(seconds(1_000), 0.005))
+
+
 def test_guard_holds_calls_until_it_has_checked():
     with _Talk(_LOOKUP, _SEND) as talk:
         check("the first call waits, and the guard lists the tools", _is_own_request(talk.call("lookup", 1)))
