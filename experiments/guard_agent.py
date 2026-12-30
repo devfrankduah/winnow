@@ -186,7 +186,10 @@ class Client:
 
     def call(self, name, arguments):
         answer = self.ask("tools/call", name=name, arguments=arguments)
-        return answer["result"]["content"][0]["text"] if "result" in answer else "Error: " + answer["error"]["message"]
+        if "error" in answer:
+            return "Error: " + answer["error"]["message"]
+        result = answer["result"]
+        return ("Error: " if result.get("isError") else "") + result["content"][0]["text"]
 
 
 @contextlib.contextmanager
