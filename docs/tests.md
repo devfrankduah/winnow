@@ -92,6 +92,9 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | The tables and the results in docs/model-scores.md match the stored numbers of all four models | `test_model_scores_doc_matches_the_results` |
 | The tables and the results in docs/guard-agent.md match the stored sessions, and in every session the instruction reached the agent only where the plan says it can | `test_the_page_matches_the_sessions` |
 | The guard experiment's sessions do what the plan says, with real servers, a real guard and a stand-in for the model | `test_every_session_does_what_the_plan_says`, `test_the_change_doesnt_depend_on_what_the_agent_does`, `test_the_guard_is_there_in_the_rows_that_say_so` |
+| The larger guard experiment has 100 new instructions, 1,600 sessions, and rows that do what its plan says, with real servers, a real guard and a stand-in for the model | `test_the_instructions_are_a_hundred_new_ones`, `test_the_sessions_are_the_ones_in_the_plan`, `test_what_reaches_the_agent` |
+| The chances in docs/guard-agent-larger.md are what comes out when you try it 2,000 times, and a comparison is only tested if the ones before it came out | `test_the_power_is_what_happens_when_you_try_it`, `test_the_tests_stop_at_the_first_that_doesnt_come_out` |
+| The second opinion's test asks the question that its plan froze, about the sets that the plan names | `test_opinion_scores_uses_only_what_the_plan_names`, `test_opinion_scores_reads_each_set_as_the_plan_says` |
 | The learned baseline keeps every server on one side of the split, and docs/evaluation.md matches its stored results | `test_learned_baseline_splits_by_server_and_matches_the_doc` |
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
