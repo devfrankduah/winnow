@@ -46,7 +46,7 @@ python -c 'import json; print("  " + ", ".join(t["name"] for t in json.load(open
     tee /dev/stderr | grep -qx '  compact_document, compact_text, scan_for_injection, estimate_tokens'
 
 echo "Its tools can be approved, and a change needs approval:"
-winnow-pins approve tools.json --pins pins > approved.txt
+python "$repo/tests/at_a_terminal.py" approve winnow-pins approve tools.json --pins pins > approved.txt
 winnow-pins check tools.json --pins pins
 sed 's/Markdown/markdown/' tools.json > changed.json
 status=0; winnow-pins check changed.json --pins pins > changed.txt || status=$?
@@ -65,7 +65,7 @@ echo '{"mcpServers": {"docs": {"command": "winnow-mcp"}}}' > config.json
 winnow-guard-setup config.json --pins guarded --write > setup.txt
 grep -q '"command": "winnow-mcp"' config.json.before-winnow
 winnow-live --config config.json --pins seen --yes | grep '0 unchanged, 0 changed, 0 new'
-mkdir -p guarded && winnow-pins approve tools.json --pins guarded/docs > approved.txt
+mkdir -p guarded && python "$repo/tests/at_a_terminal.py" approve winnow-pins approve tools.json --pins guarded/docs > approved.txt
 status=0; winnow-live --config config.json --pins seen --yes > seen.txt || status=$?
 test "$status" = 1 && grep '0 unchanged, 0 changed, 4 new' seen.txt     # it ends with 1, since they need approval
 

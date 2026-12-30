@@ -61,8 +61,8 @@ python -m winnow.live --pins pins --save tools.json -- npx -y some-server
 ```
 
 Winnow asks before it starts the server, prints what each tool says and saves that in
-`tools.json`. Once you've read it, approve it. That writes each tool to a file in the folder
-`pins`:
+`tools.json`. Once you've read it, approve it. Winnow shows it once more, asks you to type `approve`,
+and then writes each tool to a file in the folder `pins`:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
@@ -108,6 +108,9 @@ python tests/test_winnow.py
   order in the description, mostly in plain sentences, it caught 15
   ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A
   clean scan doesn't mean that a text is safe.
+- **It can't stop an agent that has full access to your shell.** Approving a tool takes an answer typed
+  at a terminal, so an agent can't do it by just running the command. If it runs as you, it can still get around
+  that, for example by editing the file in `pins`. Keep that folder where your agent can't write.
 - **It works with servers that run on your computer.** One that you reach at a web address
   can't be checked or guarded.
 - **It doesn't read PDFs or images**, and its token counts are estimates.

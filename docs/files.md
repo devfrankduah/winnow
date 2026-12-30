@@ -93,7 +93,8 @@
   table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs the README's commands as a newcomer would, and
   `tests/wheel.sh` builds the package and uses it from an empty folder. `tests/hook.sh`
-  commits to a repository that has the pre-commit hook.
+  commits to a repository that has the pre-commit hook. `tests/at_a_terminal.py` runs a command in a
+  terminal and types an answer there, for `approve`.
 - `action.yml` and `.pre-commit-hooks.yaml`: the pin check for GitHub Actions and
   for pre-commit. `server.json` describes the server for the MCP registry, and
   `.github/workflows/publish.yml` publishes to PyPI when someone starts it by

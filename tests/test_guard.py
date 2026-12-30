@@ -22,7 +22,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _is_running, _run_all, check
+from test_winnow import _ANSWERED, _FIXTURE_SERVER, _all_end, _at_once, _is_running, _run_all, check
 
 from winnow import gate, guard, guard_demo, pins
 
@@ -304,7 +304,7 @@ def test_guard_cant_have_a_list_changed_after_someone_read_it():
         talk.changes()
         talk.lists(_WORSE)
         check("another list gets another file, and the first is gone", _saved(talk.saved) != read and not os.path.exists(read))
-        done = subprocess.run([sys.executable, "-m", "winnow.pins", "approve", read, "--pins", talk.pins],
+        done = subprocess.run([sys.executable, *_ANSWERED, "approve", read, "--pins", talk.pins],
                               capture_output=True, text=True, encoding="utf-8", cwd=_ROOT)
         check(f"so a late approval approves nothing: {done.stderr}", done.returncode == 2 and set(pins.load_pins(talk.pins)["tools"]) == {"lookup"})
         talk.changes()

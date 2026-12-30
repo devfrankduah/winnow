@@ -8,7 +8,8 @@ Not released yet. This is what the first release has in it.
 
 - `winnow-pins` keeps each tool definition that you approve, in a file of its own. `check` compares
   a saved list of tools with those, shows what's new in each one and exits with 1 if anything needs
-  approval. It spells out characters that a screen doesn't show.
+  approval. It spells out characters that a screen doesn't show. `approve` asks you to type an answer at
+  a terminal, so an agent or a script can't approve a tool by just running the command.
 - `winnow-live` starts a server on your computer, asks it for its tools, does the same check and
   stops it. It can also read the servers from a client's settings file, in 12 formats of 11 clients.
 - `winnow-guard` runs between a client and a server. A tool that's new or changed is left out of
@@ -32,6 +33,6 @@ Not released yet. This is what the first release has in it.
   check one at a web address.
 - It needs Python 3.11 or newer and no other package. The tests run on Linux with Python 3.11 to
   3.15, and on Windows.
-- Three things are different from copies of the repository from before 2026-12-30:
+- Four things are different from copies of the repository from before 2026-12-30:
   [docs/server.md](https://github.com/devfrankduah/winnow/blob/main/docs/server.md#updating-from-an-older-copy)
   says what to change.

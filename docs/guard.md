@@ -56,7 +56,8 @@ before, and its log goes where it went before.
 
 With no pins yet, every tool is held back. The guard saves the server's whole list and puts the
 two commands to run in the client's log for that server: `winnow.pins check`, which shows you
-each definition, and `winnow.pins approve`. After you approve, have the client connect again, so
+each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It has to be
+you, in a terminal: an agent that runs the command gets an error. After you approve, have the client connect again, so
 that it asks for the list.
 
 The file is `files-` and a hash of the list, for `--save files.json`. If the server changes a tool
@@ -213,8 +214,9 @@ ended, but the program that it had started went on. [Here's how to find and stop
 - **A faked note.** The server writes to the same log, so it can print a command that looks like
   the guard's and approves a file of its own. The guard's own commands have your `--save` and
   `--pins` paths in them. Run `check` on a file before you approve it.
-- **Someone who can write to the pins folder**, which goes for an agent that has a shell. Keep
-  the folder where your agent can't write.
+- **Someone who can write to the pins folder**, which goes for an agent that has a shell. It can't approve
+  a tool by just running the command from the log, but it can edit the pin, or open a terminal
+  of its own and type the answer there. Keep the folder where your agent can't write.
 - **A server that isn't started by its client.** The guard is for servers on this computer that
   talk over stdin and stdout.
 
