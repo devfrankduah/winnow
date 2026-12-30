@@ -73,6 +73,8 @@
   `experiments/guard_power.py` works out how many it takes, and
   `.github/workflows/guard-agent.yml` runs it on GitHub's machines.
   `experiments/guard_agent_larger_results.json` has every session.
+- `experiments/guard_note.py`: tries out whether the agent says that a tool is held back, with the
+  guard's note and without it, as planned in `docs/guard-note.md`. `.github/workflows/guard-note.yml` runs it.
 - `experiments/opinion_scores.py`: asks five language models for a second opinion on tools
   that nobody here has read, as planned in `docs/second-opinion-scores.md`.
   `.github/workflows/opinion-scores.yml` runs it on GitHub's machines.
