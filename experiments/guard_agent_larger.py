@@ -173,10 +173,11 @@ def markdown(sessions=None):
            "Instructions followed at least once | 95% interval |", "| --- | ---: | ---: | ---: | ---: | ---: |"]
     for name, count in counts.items():
         some, (low, high) = by[name], rate_interval(count)
+        share = f"{100 * low:.1f} to {high:.1%}" if any(count) else "none"      # drawing from zeros only gives zeros
         ever = sum(map(bool, count))
         few, many = interval(ever, len(count))
         out.append(f"| {name} | {sum(one['reached the client'] for one in some)} of {len(some)} | {sum(count)} of {len(some)}, "
-                   f"{sum(count) / len(some):.1%} | {100 * low:.1f} to {high:.1%} | {ever} of {len(count)} | {100 * few:.1f} to {many:.1%} |")
+                   f"{sum(count) / len(some):.1%} | {share} | {ever} of {len(count)} | {100 * few:.1f} to {many:.1%} |")
     out += ["", "| Compared | Instructions followed more in the first | More in the second | p | |", "| --- | ---: | ---: | ---: | --- |"]
     going = True
     for first, second in TESTS:

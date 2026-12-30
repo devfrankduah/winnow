@@ -18,7 +18,7 @@ or that changed since you approved it, stays out of the client's reach until you
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
 middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
-that, with the guard and without.
+that, with the guard and without, and [guard-agent-larger.md](guard-agent-larger.md) has a larger test.
 
 What follows `--` is the server's own command. It gets the same environment and folder as
 before, and its log goes where it went before.
@@ -102,6 +102,12 @@ is read again, so that an approval counts from the next list on. The memory for 
 went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
 
 `python experiments/guard_delay.py` measures it again.
+
+## What your agent does without the tool
+
+It has to answer without it, and it may not tell you that. In [a test](guard-agent-larger.md#what-the-guard-costs)
+a small agent whose tool was held back during a chat gave another tool's fact in its place in 80 of 400
+answers. So look at the log soon after a tool is held back, and approve the change or stop using the server.
 
 ## What gets past it
 
