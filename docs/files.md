@@ -87,6 +87,9 @@
 - `experiments/guard_compat.py`: uses 13 well-known servers with the guard and without it, and compares
   every message. `docs/guard-compat.md` has the result, `experiments/guard_compat_results.json` the counts,
   and `.github/workflows/guard-compat.yml` runs it on a machine of GitHub's.
+- `experiments/guard_timing.py`: uses two of those servers many more times, also with programs in between
+  that only copy lines, to see why some of their replies differed. `experiments/guard_timing_results.json` has
+  every session, and `.github/workflows/guard-timing.yml` runs it.
 - `experiments/guard_soak.py`: uses a server through the guard for two hours, then ends 300 short
   sessions in six ways, and looks at the guard's memory and at what's left running.
   `experiments/guard_soak_results.json` has what it found, and `.github/workflows/guard-soak.yml` runs it.

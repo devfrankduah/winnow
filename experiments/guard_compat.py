@@ -19,6 +19,7 @@ a machine of GitHub's that is thrown away afterwards, and I wouldn't do it on my
 from __future__ import annotations
 
 import collections
+import contextlib
 import functools
 import glob
 import http.server
@@ -520,6 +521,16 @@ class _Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+@contextlib.contextmanager
+def site():
+    """The page that some of the servers are asked to open."""
+    os.makedirs(WORK + "/site", exist_ok=True)
+    with http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(_Quiet, directory=WORK + "/site")) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield
+        server.shutdown()
+
+
 def main(argv):
     if argv[:1] == ["write-down"]:
         write_down(argv[1], argv[2:])
@@ -527,17 +538,14 @@ def main(argv):
         with open(RESULTS, encoding="utf-8") as f:
             print(table(json.load(f)))
         return
-    names = argv[1:] or list(SERVERS)
-    os.makedirs(WORK + "/site", exist_ok=True)
-    site = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(_Quiet, directory=WORK + "/site"))
-    threading.Thread(target=site.serve_forever, daemon=True).start()
-    rows = []
-    for name in names:
-        for style in STYLES:
-            row = try_out(name, OURS if name == "ours" else SERVERS[name], style)
-            print(f"{name}, {style}: " + (json.dumps({key: row[key] for key in ("through the guard", "changed", "verdicts", "ended", "left running", "one held back")})
-                                          if row else "it doesn't speak this version"), flush=True)
-            rows += [row] if row else []
+    names, rows = argv[1:] or list(SERVERS), []
+    with site():
+        for name in names:
+            for style in STYLES:
+                row = try_out(name, OURS if name == "ours" else SERVERS[name], style)
+                print(f"{name}, {style}: " + (json.dumps({key: row[key] for key in ("through the guard", "changed", "verdicts", "ended", "left running", "one held back")})
+                                              if row else "it doesn't speak this version"), flush=True)
+                rows += [row] if row else []
     results = {"date": time.strftime("%Y-%m-%d", time.gmtime()), "python": platform.python_version(),
                "system": platform.platform(), "runs": RUNS, "rows": rows}
     if names == list(SERVERS):
