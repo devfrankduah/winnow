@@ -47,6 +47,8 @@ line for each message in it. A carriage return inside a line becomes a space, be
 could end the line there. And if a client cancels a call that still waits for the guard's check,
 the server hears of neither.
 
+In [a test with 13 well-known servers](guard-compat.md) the guard changed none of their messages.
+
 A tool's result is in the table's last row. What a page or a file tells your agent is a different
 problem, and [loupe](https://github.com/devfrankduah/loupe) works on that one, for web pages.
 The guard doesn't judge what a result says, so it can't tell you that one is safe.

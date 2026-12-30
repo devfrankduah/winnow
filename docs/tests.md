@@ -73,6 +73,7 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | A server that changes a tool after someone read the saved list can't change what they approve | `test_guard_cant_have_a_list_changed_after_someone_read_it` |
 | It ends the server and every process the server started, whoever ends first, before an SDK would kill the guard | `test_guard_ends_the_server_whoever_ends_first`, `test_guard_stops_the_server_when_it_is_told_to_end` |
 | It starts no server if it can't read the pins | `test_guard_starts_nothing_without_pins_it_can_read` |
+| The comparison with [13 well-known servers](guard-compat.md) notices a message that the guard loses, changes, adds or moves, and the page has what it found | the 6 tests in `tests/test_guard_compat.py` |
 | `winnow.guard_demo` keeps a tool that changes in the middle of a session from its client, and says so if that ever fails | `test_guard_demo_keeps_the_changed_tool_from_the_client` |
 | `winnow.change_demo` approves a tool and catches its change, stops if a step fails, and the README's recording shows what it prints | `test_change_demo_approves_a_tool_and_catches_its_change`, `test_the_readmes_recording_is_what_the_demo_prints` |
 | A listing is refused if the names of the fields would take over 10 million characters in the report | `test_a_definition_too_big_to_show_is_refused` |
