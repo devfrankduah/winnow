@@ -4890,6 +4890,8 @@ def test_live_leaves_no_process_behind():
         def run(how, seconds, processes):
             started = os.path.join(d, how)
             _live("--pins", d, "--yes", "--timeout", seconds, "--", sys.executable, _FIXTURE_SERVER, how, started)
+            if how == "breeder":
+                time.sleep(2)       # one that it had only just started writes its number down later
             with open(started, encoding="utf-8") as f:
                 pids = [int(line) for line in f]
             return pids, _all_end(pids)
@@ -4908,10 +4910,26 @@ def test_live_leaves_no_process_behind():
               ended("plain") == ["input closed", ""] and ended("tidy") == ["input closed", "SIGTERM", ""])
 
 
+def test_live_stops_a_server_that_windows_gave_no_job():
+    if sys.platform != "win32":
+        print("skip  winnow.live: only Windows has jobs")
+        return
+    from winnow import job, processes
+    with tempfile.TemporaryDirectory() as d, mock.patch.object(job, "_create", lambda *_: None):
+        started = os.path.join(d, "children")
+        process = processes.start([sys.executable, _FIXTURE_SERVER, "children", started])
+        while not os.path.exists(started) or len(open(started, encoding="utf-8").readlines()) < 4:
+            time.sleep(0.02)
+        processes.stop(process, queue.SimpleQueue())
+        with open(started, encoding="utf-8") as f:
+            check("taskkill ends it and what it started", process.job is None and _all_end([int(line) for line in f]))
+        process.communicate()
+
+
 def test_live_finds_every_process_that_a_server_started():
     from winnow import processes
     if sys.platform == "win32":
-        print("skip  winnow.live: taskkill finds them on Windows")
+        print("skip  winnow.live: a job has them all on Windows")
         return
     mine = processes._processes()[os.getpid()]
     child = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)

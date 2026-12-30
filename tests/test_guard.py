@@ -647,7 +647,7 @@ def test_guard_starts_nothing_without_pins_it_can_read():
 
 def test_guard_leaves_only_what_the_docs_say_when_it_is_killed():
     with tempfile.TemporaryDirectory() as d:
-        for how, stays in ("plain", 0), ("leaves", 1):      # the second one's server ends too, but not what it started
+        for how, started in ("plain", 0), ("leaves", 1):
             session = _Guarded(d, how, _TOOL)
             session.ask(1, *_HELLO)
             session.process.kill()
@@ -655,12 +655,14 @@ def test_guard_leaves_only_what_the_docs_say_when_it_is_killed():
             for pipe in session.process.stdin, session.process.stdout, session.process.stderr:
                 pipe.close()        # without reading to the end, since what stays has them open
             with open(session.pids, encoding="utf-8") as f:
-                server, *started = [int(line) for line in f]
-            check(f"{how}: the server ends, because its input closes", _all_end([server]))
-            left = [pid for pid in started if _is_running(pid)]
-            check(f"{how}: what it had started stays", len(left) == len(started) == stays)
-            for pid in left:
-                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+                server, *children = [int(line) for line in f]
+            check(f"{how}: the server ends, because its input closes", _all_end([server]) and len(children) == started)
+            if sys.platform == "win32":
+                check(f"{how}: so does what it had started", _all_end(children))
+                continue
+            check(f"{how}: what it had started stays", all(_is_running(pid) for pid in children))
+            for pid in children:
+                os.kill(pid, signal.SIGKILL)
 
 
 def test_guard_demo_keeps_the_changed_tool_from_the_client():
