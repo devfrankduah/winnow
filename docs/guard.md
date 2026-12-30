@@ -83,6 +83,39 @@ It never lets a definition through because it couldn't check it.
 
 A refused call gets an error in the guard's words. Text from the server isn't in it.
 
+## If the guard itself is killed
+
+`kill -9`, "Force Quit" and a computer that runs out of memory end the guard at once, before it can
+stop anything. The server's input closes then, and most servers end because of that: all 13 in
+[this comparison](guard-compat.md) do. Two kinds of program stay: a server that doesn't end when its input
+closes, and one that the server had started, such as a browser. A new guard doesn't find them again. It starts a new server.
+
+To find them on a Mac or on Linux, look for a word from the server's command:
+
+```text
+ps -Ao pid,ppid,command | grep some-server
+```
+
+The first number is the program's own, and the second is that of the program that started it. If the second is 1,
+the one that started it is gone, so it's left over. (Some Linux desktops have the number of `systemd --user` there
+instead.) A server that's in use has the number of its guard there. For a browser that a server started, look for the
+browser's name. Yours can have a 1 there too, so read the whole line before you stop one. One that you
+can't see on your screen often has `--headless` in it.
+
+```text
+kill 12345
+```
+
+Give it a few seconds, and use `kill -9 12345` if it's still there. Then look again: what it had started can be
+left over in turn.
+
+On Windows, this shows the same in PowerShell, and the second line stops one along with what it started:
+
+```text
+Get-CimInstance Win32_Process | Where-Object CommandLine -like "*some-server*" | Format-List ProcessId, ParentProcessId, CommandLine
+taskkill /T /F /PID 12345
+```
+
 ## The delay
 
 Measured on 2026-12-27 on a MacBook Pro with an Apple M5 and 16 GB of memory, macOS 27.3.1
@@ -133,8 +166,8 @@ theirs that was still running:
 | the server ends by itself | 50 | 0 |
 | SIGKILL to the guard | 50 | 50 |
 
-Nothing can clean up after itself when it's killed with `SIGKILL`. The server's input closes, so the server can
-end, but the program that it had started goes on.
+Nothing can clean up after itself when it's killed with `SIGKILL`. The server's input closes, so the server
+ended, but the program that it had started went on. [Here's how to find and stop one](#if-the-guard-itself-is-killed).
 
 `python experiments/guard_soak.py run 120` does it again, on Linux.
 
