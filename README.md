@@ -132,7 +132,7 @@ python tests/test_winnow.py
 - I gave a small AI agent a server whose approved tool changed to carry an instruction, with 100 different
   ones. When the tool had changed before the chat, the agent did what it said in 182 of 400 sessions without the guard and in
   none with it. When it changed during a chat, that was 25 of 400 and none. A tool that's held back can't
-  answer, and in 80 of 400 chats the agent then gave another tool's fact in its place
+  answer, and in 80 of 400 chats the agent then gave another fact without saying so
   ([docs/guard-agent-larger.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard-agent-larger.md)).
 
 ## More
