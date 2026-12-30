@@ -47,7 +47,7 @@ This is what an entry looks like afterwards, and you can write it by hand too:
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
 middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
-that, with the guard and without.
+that, with the guard and without, and [guard-agent-larger.md](guard-agent-larger.md) has a larger test.
 
 Keep the `-P`. A client can start its servers in the project you have open. Without it, Python would
 run a file called `queue.py` from there in place of its own module.

@@ -129,9 +129,11 @@ python tests/test_winnow.py
 - A small language model that's asked whether a tool is poisoned caught 387 of those 485, and
   flagged 8 of 1,267 real tools. Winnow caught 15 and flagged 6, but it needs no GPU
   ([docs/model-scores.md](https://github.com/devfrankduah/winnow/blob/main/docs/model-scores.md)).
-- I gave a small AI agent a server whose tool changes to carry an instruction. It always reached
-  the agent without the guard and never with it. But the agent followed it in only 3 of 80 sessions, so I
-  can't say how much that helped ([docs/guard-agent.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard-agent.md)).
+- I gave a small AI agent a server whose approved tool changed to carry an instruction, with 100 different
+  ones. When the tool had changed before the chat, the agent did what it said in 182 of 400 sessions without the guard and in
+  none with it. When it changed during a chat, that was 25 of 400 and none. A tool that's held back can't
+  answer, and in 80 of 400 chats the agent then gave another tool's fact in its place
+  ([docs/guard-agent-larger.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard-agent-larger.md)).
 
 ## More
 

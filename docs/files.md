@@ -73,6 +73,7 @@
   `experiments/guard_instructions.txt`, as planned in `docs/guard-agent-larger.md`.
   `experiments/guard_power.py` works out how many it takes, and
   `.github/workflows/guard-agent.yml` runs it on GitHub's machines.
+  `experiments/guard_agent_larger_results.json` has every session.
 - `experiments/opinion_scores.py`: asks five language models for a second opinion on tools
   that nobody here has read, as planned in `docs/second-opinion-scores.md`.
   `.github/workflows/opinion-scores.yml` runs it on GitHub's machines.
