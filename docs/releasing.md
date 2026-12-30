@@ -3,6 +3,30 @@
 Nothing has been released yet. Only the owner of the accounts can do these steps, in this
 order.
 
+## What goes into the first release
+
+Everything that's on `main`, which is pull requests #1 to #33, #35 to #41, #43 to #45, #47 to #56, #60, #62, #63 and
+#66. These are open and belong in it too. Merge them in this order:
+
+| Pull request | What it brings |
+| ------------ | -------------- |
+| [#65](https://github.com/devfrankduah/winnow/pull/65) | The guard tells your agent when it holds a changed tool back. |
+| [#67](https://github.com/devfrankduah/winnow/pull/67) | On Windows, a server that keeps starting programs leaves none behind. |
+| [#64](https://github.com/devfrankduah/winnow/pull/64) | One command puts the guard in a client's config. |
+| [#59](https://github.com/devfrankduah/winnow/pull/59) | The install line in the README and the release's date. Last, on the day itself. |
+
+[#57](https://github.com/devfrankduah/winnow/pull/57) is a test with four models and an agent. It changes nothing in the package, so it can go in before the release or
+after it, once a person has read the ten replies that its page mentions.
+
+These stay out:
+
+- [#58](https://github.com/devfrankduah/winnow/pull/58) and [#61](https://github.com/devfrankduah/winnow/pull/61), the second
+  opinion from a language model and its larger test. None of the five small models was good enough to rely on.
+- [#68](https://github.com/devfrankduah/winnow/pull/68), the test of the guard's note to the agent, because it builds on #61.
+- [#34](https://github.com/devfrankduah/winnow/pull/34), [#42](https://github.com/devfrankduah/winnow/pull/42) and
+  [#46](https://github.com/devfrankduah/winnow/pull/46), a study of how tools change over time. It has its own schedule, and
+  nothing in the package needs it.
+
 ## Once, before the first release
 
 - [ ] On GitHub, in the repository's Settings, under Environments, make one called `pypi`.
