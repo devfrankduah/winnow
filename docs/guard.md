@@ -70,7 +70,7 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
-In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
+In [a test](guard-note.md) with a small model, a tool was held back in the middle of
 400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
 to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
 and 59 of those were wrong.
@@ -162,9 +162,10 @@ end, but the program that it had started goes on.
 
 ## What your agent does without the tool
 
-It has to answer without it, and it may not tell you that. In [a test](guard-agent-larger.md#what-the-guard-costs)
-a small agent whose tool was held back during a chat gave another fact in its place in 80 of 400
-answers, without saying so. 42 of those were wrong. So look at the log soon after a tool is held back, and approve the change or stop using the server.
+It has to answer without it. The note is there so that it tells you, and in [a test](guard-note.md) with a small agent it
+did in all 400 chats. Before the guard had the note, the agent gave another fact in 80 of 400 answers and didn't say so.
+Yours could still do that, and a new tool has no note. So look at the log soon after a tool is held back, and approve the
+change or stop using the server.
 
 ## What gets past it
 

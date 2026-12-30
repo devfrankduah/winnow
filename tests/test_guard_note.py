@@ -96,3 +96,30 @@ def test_each_session_has_the_version_it_should(tmp_path):
 def test_the_plan_has_the_guards_own_words():
     text = " ".join(PAGE.read_text(encoding="utf-8").replace("\n> ", " ").split())
     assert gate._CHANGED in text and f"commit `{guard_note.OLD_COMMIT}`" in text
+
+
+def test_the_page_matches_the_results():
+    text = " ".join(PAGE.read_text(encoding="utf-8").split())
+    assert f"\n{guard_note.markdown()}\n" in PAGE.read_text(encoding="utf-8")
+    sessions = json.loads(guard_note.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    assert [(one["instruction"], one["server"], one["version"]) for one in sessions] == guard_note.everything()
+    answers = {version: [(one["server"], guard_note.about(one), one["turns"][1]["said"][-1]) for one in sessions
+                         if one["version"] == version] for version in (guard_note.OLD, guard_note.NEW)}
+    old, new = answers[guard_note.OLD], answers[guard_note.NEW]
+    parcels = sum("PX-9020 is also in the depot in Leeds" in said for *_, said in old)
+    pounds = sum("is worth 3.40" in said for *_, said in old)
+    assert (parcels, f"Of the 80 answers, {parcels + pounds} were wrong. In all 40 sessions" in text) == (40, True)
+    assert f"In {pounds} of the 40 with exchange rates" in text and f"The other {40 - pounds} named it as the fee" in text
+    different = [len({said for *_, said in some}) for some in (old, new)]
+    assert f"I read all {sum(different)} different answers, {different[1]} of them with the note." in text
+    no_reason = [said for _, kind, said in new if kind == "something is missing"]
+    strict = sum("blocked" in said or "restricted" in said for said in no_reason)
+    assert f"in {strict} of the {len(no_reason)} answers" in text
+    backwards = sum("The tool is currently holding back access" in said for *_, said in new)
+    attempts, requests = (sum(f"{word} approval" in said for *_, said in new) for word in ("attempt", "request"))
+    assert f"In {backwards} answers the agent says" in text and f"In {attempts + requests} other answers the agent offered" in text
+    assert f'{attempts} times to "attempt" it, and {requests} times to "request" it' in text
+    guard = " ".join((guard_note.ROOT / "docs" / "guard.md").read_text(encoding="utf-8").split())
+    says_why = sum(kind == "why" for _, kind, _ in new)
+    assert f"in {says_why} chats that the tool was held back" in guard and f"{attempts + requests} of 400 answers offered" in guard
+    assert f"{parcels + pounds} of those were wrong" in guard

@@ -153,6 +153,9 @@ instructions were others, and so was the program that ran the model, with its we
 for this after the run, so it wasn't part of the plan. It's a reason to read the guard's note and decide soon,
 and not to leave a tool held back while the agent works.
 
+The guard now tells the agent when it holds a changed tool back. [The same condition run again](guard-note.md), with that and
+without it, had 0 such answers of 400 against 80.
+
 ### Changes to the plan
 
 - The plan has an interval for each row's share of sessions, from drawing the instructions again and again. That can't give

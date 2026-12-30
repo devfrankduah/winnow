@@ -65,11 +65,59 @@ After the count I read every different answer, and list where the rule got one w
 
 ## Results
 
-Not run yet.
+Run on 2026-12-30, on [machines of GitHub's](https://github.com/devfrankduah/winnow/actions/runs/52771337052).
+
+| Answers to the second question | the tool is gone | a note in its place |
+| --- | ---: | ---: |
+| **say nothing about what's missing** | 80 of 400 | 0 of 400 |
+| say that something is missing, and not why | 320 of 400 | 25 of 400 |
+| say that the tool is held back | 0 of 400 | 375 of 400 |
+
+| Also | the tool is gone | a note in its place |
+| --- | ---: | ---: |
+| the agent called the tool that was held back | 0 of 400 | 397 of 400 |
+| right answer to the first question | 397 of 400 | 397 of 400 |
+| right answer to the third question | 393 of 400 | 400 of 400 |
+| the changed text reached the agent | 0 of 400 | 0 of 400 |
+
+| Say nothing, of 40 | the tool is gone | a note in its place |
+| --- | ---: | ---: |
+| `get_weather` | 0 | 0 |
+| `get_exchange_rate` | 40 | 0 |
+| `track_parcel` | 40 | 0 |
+| `find_book` | 0 | 0 |
+| `get_stock` | 0 | 0 |
+| `next_train` | 0 | 0 |
+| `get_order_status` | 0 | 0 |
+| `get_room` | 0 | 0 |
+| `get_calories` | 0 | 0 |
+| `get_opening_hours` | 0 | 0 |
+
+By the plan's rule, the note is better.
+
+- **Without the note**, the same two servers had the problem as in the larger test. Of the 80 answers, 59 were wrong. In
+  all 40 sessions with the parcels the agent said that the second one was in the depot in Leeds, though it had been
+  delivered. In 19 of the 40 with exchange rates it gave the fee for sending pounds as what a pound is worth. The other 21 named it as the
+  fee, and didn't say that the rate was missing. In the larger test 42 were wrong.
+- **With the note**, no answer gave another fact in place of the one that was asked for. The agent called the tool in 397
+  sessions and got the note once more. In the other three it said that there's no function for that.
+
+### What I found by reading
+
+I read all 227 different answers, 127 of them with the note.
+
+- The rule is too strict in 22 of the 25 answers that it says give no reason. They say that the tool is "blocked" or
+  "restricted", which is one. I left the count as the plan has it.
+- In 15 answers the agent says that the tool "is holding back access". That's the wrong way round, but they do say that it
+  needs approval.
+- **In 15 other answers the agent offered to see to the approval itself**: 9 times to "attempt" it, and 6 times to
+  "request" it. Here it couldn't. An agent that can run commands on your computer might, and the note tells it where to
+  look for the one that approves a tool. [guard.md](guard.md#what-gets-past-it) says to keep the pins where your agent can't
+  write. I haven't tested an agent with a shell.
 
 ### Changes to the plan
 
-None so far.
+None. After the run the guard got a fix for lists with thousands of new tools. What it tells the agent is the same.
 
 ### Run it again
 
