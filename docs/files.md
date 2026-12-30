@@ -68,6 +68,15 @@
   with the guard and without, and prints the tables in `docs/guard-agent.md`.
   `experiments/guard_agent_results.json` has every session.
   `tests/test_guard_agent.py` tries it with a stand-in for the model.
+- `experiments/guard_agent_larger.py`: the same with 100 instructions, from
+  `experiments/guard_instructions.txt`, as planned in `docs/guard-agent-larger.md`.
+  `experiments/guard_power.py` works out how many it takes, and
+  `.github/workflows/guard-agent.yml` runs it on GitHub's machines.
+  `experiments/guard_agent_larger_results.json` has every session.
+- `experiments/opinion_scores.py`: asks five language models for a second opinion on tools
+  that nobody here has read, as planned in `docs/second-opinion-scores.md`.
+  `.github/workflows/opinion-scores.yml` runs it on GitHub's machines.
+  `experiments/opinion_scores_results.json` has every answer, without the tools' text.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own

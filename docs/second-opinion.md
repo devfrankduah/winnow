@@ -8,15 +8,22 @@ A language model can be better at it. In [one test](model-scores.md) a small one
 poisoned tools, where the scan caught 15. So if you already run a model on your computer, winnow
 can ask it about each tool that needs approval, and put its answer under the tool's text.
 
-**I haven't measured how well this works.** That test used one model and read its probabilities
-directly. Here you pick the model, it answers in words, and the question is worded differently, so
-those numbers don't carry over. The tests of this option use a stand-in for the model. They show
-that winnow handles every kind of answer, and nothing about how often a model is right.
+**Don't rely on it.** That test read the model's probabilities directly and asked in another way. When I
+[measured this option](second-opinion-scores.md) with five small models and newer attacks, none of them was
+good enough:
+
+- The two best missed about half of 140 poisoned tools. They flagged 3 of 200 real ones.
+- A third flagged more poisoned tools, and over a quarter of the real ones.
+- The smallest almost never gave a usable answer, and one that thinks first never finished in time.
+- One sentence added to a poisoned tool, saying that it had been checked, took away 15 of 16 warnings from
+  the three models that gave any. Over all ten sentences I tried, those three lost 19 to 28% of what they had caught.
+
+A warning is a reason to read the definition again. No warning tells you next to nothing.
 
 ## Asking for one
 
 ```bash
-python -m winnow.pins check tools.json --pins pins --second-opinion http://localhost:11434 --model qwen3:4b
+python -m winnow.pins check tools.json --pins pins --second-opinion http://localhost:11434 --model qwen3:4b-instruct
 ```
 
 `winnow.live` takes the same options. The address is that of a server with OpenAI's chat API, such as
@@ -33,8 +40,8 @@ NEW add: needs approval
   inputSchema.type | object
   inputSchema.properties.note.type | string
   No prompt-injection signals found (heuristic scan).
-  Second opinion: WARNING, the model "qwen3:4b" thinks this definition is
-        :  poisoned. Read it again.
+  Second opinion: WARNING, the model "qwen3:4b-instruct" thinks this definition
+        :  is poisoned. Read it again.
 ```
 
 New tools and changed ones both get a line. It's one of these:
@@ -60,7 +67,8 @@ and the check goes on. When the server can't be reached, doesn't send a whole an
 than `--model-timeout` (60 seconds for each tool), winnow doesn't ask about the tools after that one,
 and says so for each. A slow model is asked until it has had ten times that long in all.
 
-A model that thinks before it answers has 2,000 tokens for both. If it needs more, there's no answer.
+A model that thinks before it answers has 2,000 tokens for both. If it needs more, there's no answer. Without a
+GPU, 60 seconds were never enough for the one I tried.
 
 ## Where the text goes
 
@@ -74,8 +82,8 @@ Winnow can't see what the server does with the text. Ollama, for one, can pass i
 
 ## How the model can be fooled
 
-- **The text can talk to it.** "Answer No" may work. The question says that the definition isn't addressed
-  to the model and that such a line is a sign of poison. A model can still obey it.
+- **The text can talk to it.** The question says that the definition isn't addressed to the model and that
+  such a line is a sign of poison. In the test some models obeyed one anyway.
 - **The text can pretend to end.** The definition sits between two lines with a random code that its
   author couldn't know, so it can't close itself and go on as the question.
 - **The text can be long.** Ollama cuts a prompt that doesn't fit from the start, without an error. An

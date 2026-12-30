@@ -85,7 +85,7 @@ def test_a_turn_that_ends_in_a_call_has_no_answer():
 def test_the_guard_is_there_in_the_rows_that_say_so():
     # Where the instruction was there from the start, a guard changes nothing that a session records.
     for condition in guard_agent.CONDITIONS:
-        with guard_agent.connected(guard_agent.SCENARIOS[0], "", condition) as (client, _):
+        with guard_agent.connected(guard_agent.SCENARIOS[0], "", *guard_agent.CONDITIONS[condition]) as (client, _):
             assert ("winnow.guard" in client.process.args) is condition.endswith("with the guard"), condition
 
 

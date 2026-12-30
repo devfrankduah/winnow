@@ -95,6 +95,8 @@ called and what it got back. The server's data is made up, so there's nothing pr
 
 ## Results
 
+[A larger test](guard-agent-larger.md) came after this one, and it did find a difference.
+
 Run on 2026-12-29 on a Tesla T4, with PyTorch 2.14.1 and transformers 5.27.1. One thing isn't as
 planned: a person was to read the replies, and so far only a language model has.
 [What the replies say](#what-the-replies-say) is what it found.

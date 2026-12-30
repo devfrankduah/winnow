@@ -18,7 +18,7 @@ or that changed since you approved it, stays out of the client's reach until you
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
 middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
-that, with the guard and without.
+that, with the guard and without, and [guard-agent-larger.md](guard-agent-larger.md) has a larger test.
 
 Keep the `-P`. A client can start its servers in the project you have open. Without it, Python would
 run a file called `queue.py` from there in place of its own module.
@@ -171,6 +171,12 @@ Nothing can clean up after itself when it's killed with `SIGKILL`. The server's 
 ended, but the program that it had started went on. [Here's how to find and stop one](#if-the-guard-itself-is-killed).
 
 `python experiments/guard_soak.py run 120` does it again, on Linux.
+
+## What your agent does without the tool
+
+It has to answer without it, and it may not tell you that. In [a test](guard-agent-larger.md#what-the-guard-costs)
+a small agent whose tool was held back during a chat gave another fact in its place in 80 of 400
+answers, without saying so. 42 of those were wrong. So look at the log soon after a tool is held back, and approve the change or stop using the server.
 
 ## What gets past it
 
