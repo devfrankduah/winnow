@@ -2722,7 +2722,9 @@ def test_help_says_what_every_option_does():
             ("pins", ["usage: python -m winnow.pins [-h]", "Pin approved MCP tool definitions and show changes.",
                       "listing a saved tools/list result, or - for stdin", "--pins PINS the folder of pins",
                       "--tool NAMES approve only this tool (repeatable); default: all listed",
-                      "--sarif FILE also write what check finds to this file, for GitHub code scanning"])):
+                      "--sarif FILE also write what check finds to this file, for GitHub code scanning",
+                      "--second-opinion URL ask the model server at this address about each tool that needs approval",
+                      "--model NAME the model to ask", "--allow-remote-model let the address be another computer's"])):
         proc = subprocess.run([sys.executable, "-m", f"winnow.{module}", "--help"], capture_output=True, text=True,
                               cwd=root, timeout=30, env={**os.environ, "COLUMNS": "80", "PYTHON_COLORS": "0"})
         text = " ".join(proc.stdout.split())

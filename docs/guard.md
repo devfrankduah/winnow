@@ -107,7 +107,8 @@ went from 120 to 300 MB between runs, and 200 of them took no more than 5 did.
 
 - **A tool that does something else under the same definition.** Only what a tool says about
   itself is compared. A call that has gone on can't be taken back either.
-- **A tool that was bad when you approved it.** The guard compares, and doesn't judge.
+- **A tool that was bad when you approved it.** The guard compares, and doesn't judge. Before you
+  approve one, `winnow.pins check` can [ask a language model](second-opinion.md) that you run.
 - **A change that nobody announces** is found when the client next asks for the list, or at a
   call that isn't allowed. The client never gets the new definition, but until then calls to
   that tool still go through.

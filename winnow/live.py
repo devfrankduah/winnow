@@ -32,7 +32,7 @@ import sys
 import threading
 import time
 
-from . import __version__, configs, pins, processes, shown
+from . import __version__, configs, opinion, pins, processes, shown
 from .files import MAX_FILE_BYTES
 from .server import _META, PROTOCOL_VERSION, STATELESS_VERSIONS
 
@@ -272,10 +272,11 @@ def _check(server, opts) -> int:
         _confirm(server, who, opts.yes)
         tools = list_tools(server, opts.timeout)
         result = pins.check(tools, pins.load_pins(folder))
-        report = pins.report(result)
         if saved:
             os.makedirs(os.path.dirname(saved) or ".", exist_ok=True)
             pins._write(saved, {"tools": tools})
+        pins.add_opinions(result, opts.judge)
+        report = pins.report(result)
     except RecursionError:
         _say(f"NOT CHECKED {who}: its listing is nested too deeply")
         return 2
@@ -292,13 +293,6 @@ def _check(server, opts) -> int:
     return 1
 
 
-def _seconds(text):
-    seconds = float(text)
-    if not 0 < seconds <= 3600:
-        raise ValueError
-    return seconds
-
-
 def _arguments(argv):
     parser = shown.Arguments(
         prog="python -m winnow.live", allow_abbrev=False,
@@ -311,9 +305,10 @@ def _arguments(argv):
                                                        "(with --config, a folder of them)")
     parser.add_argument("--env", metavar="NAME", action="append", default=[],
                         help="give the server this variable of yours (repeatable)")
-    parser.add_argument("--timeout", type=_seconds, default=SECONDS, metavar="SECONDS",
+    parser.add_argument("--timeout", type=shown.seconds, default=SECONDS, metavar="SECONDS",
                         help="how long a server has to answer (default: %(default)s)")
     parser.add_argument("--yes", action="store_true", help="start each server without asking")
+    opinion.add_arguments(parser)
     opts = parser.parse_args(argv)
     if bool(opts.command) == bool(opts.config):
         parser.error("give a server's command after --, or --config with a file")
@@ -324,6 +319,7 @@ def _arguments(argv):
     missing = [name for name in opts.env if name not in os.environ]
     if missing:
         parser.error("not set: " + ", ".join(missing))
+    opts.judge = opinion.from_arguments(opts, parser)
     return opts
 
 

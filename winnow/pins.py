@@ -44,7 +44,7 @@ import secrets
 import sys
 import urllib.parse
 
-from . import __version__, confusables, scan, shown
+from . import __version__, confusables, opinion, scan, shown
 
 PIN_FORMAT = 2      # 1 kept every tool in one file
 MAX_PATHS_LENGTH = 10_000_000   # in one report; a real tool needs a few hundred
@@ -171,6 +171,18 @@ def check(tools: list, pins: dict) -> dict:
     return result
 
 
+def add_opinions(result: dict, judge: opinion.Judge | None) -> None:
+    """Ask the model that the user named about each tool in check()'s result that needs
+    approval. The answer is one more line in the report, and changes nothing else."""
+    entries = result["changed"] + result["new"]
+    if not judge or not entries:
+        return
+    print(shown.visible(f'Asking the model "{judge.model}" at {judge.address} about {len(entries)} tool(s)'),
+          file=sys.stderr, flush=True)
+    for entry in entries:
+        entry["opinion"] = judge.about(entry["now"])
+
+
 def _file_name(tool_name: str) -> str:
     """The name of a tool's pin file: enough of the tool's name to recognize, and
     a hash of all of it. So a name can't lead out of the folder, and "Read" and
@@ -275,8 +287,10 @@ def _new(entry):
 def _concerns(entry):
     lines = [f"  A screen may not show this: {shown.visible(gap['field'])}: {gap['gap']}"
              for gap in entry["gaps"]]
-    return lines + ["  " + shown.visible(line)
-                    for line in scan.format_report(entry["scan"]).split("\n")]
+    lines += ["  " + shown.visible(line) for line in scan.format_report(entry["scan"]).split("\n")]
+    if "opinion" in entry:
+        lines.append("  " + shown.visible(entry["opinion"]))
+    return lines
 
 
 def _parse(text):
@@ -392,9 +406,13 @@ def main(argv=None) -> int:
                         help="approve only this tool (repeatable); default: all listed")
     parser.add_argument("--sarif", metavar="FILE",
                         help="also write what check finds to this file, for GitHub code scanning")
+    opinion.add_arguments(parser)
     opts = parser.parse_args(argv)
     if opts.sarif and (opts.command != "check" or opts.listing == "-"):
         parser.error("--sarif goes with check, and with a listing in a file")
+    if opts.second_opinion and opts.command != "check":
+        parser.error("--second-opinion goes with check: approve records what you've already read")
+    judge = opinion.from_arguments(opts, parser)
     # A listing is UTF-8 JSON, and a Windows code page would garble a lookalike
     # name on the way in or fail to print it, as in server.py. A lone
     # surrogate, which JSON allows, prints as its escape instead of crashing.
@@ -417,6 +435,7 @@ def main(argv=None) -> int:
             print(f"approved {len(approved['tools'])} tool(s) in {shown.visible(opts.pins)}")
             return 0
         result = check(tools, pins)
+        add_opinions(result, judge)
         printed = report(result)
         if opts.sarif:
             _write(opts.sarif, sarif(result, opts.listing, text))
