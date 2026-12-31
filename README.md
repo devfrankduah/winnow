@@ -95,6 +95,15 @@ settings file. `python -m winnow.guard_setup` shows the change, or makes it and 
 file ([docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#turning-it-on)). When it holds a tool back, the app's log for that server says so, with the
 commands to read it and to approve it.
 
+Some apps don't keep that log. (Codex's app server doesn't, at its normal settings.) The guard also saves the
+server's tools in the folder you gave to `--pins`. For a server called `files`, the file's name is `files-`, then 32
+letters and digits, then `.json`. If there are several, take the newest. Run these, with that name:
+
+```text
+python -P -m winnow.pins check pins/files-HASH.json --pins pins/files
+python -P -m winnow.pins approve pins/files-HASH.json --pins pins/files
+```
+
 **To give Claude the document tools**, follow
 [docs/server.md](https://github.com/devfrankduah/winnow/blob/main/docs/server.md). To see what
 they do with a file of yours first, or to run the tests:
