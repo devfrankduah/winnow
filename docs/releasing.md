@@ -5,8 +5,8 @@ order.
 
 ## What goes into the first release
 
-Everything that's on `main`, which is pull requests #1 to #33, #35 to #41, #43 to #45, #47 to #56, #60, #62 to #67
-and #69. One is still open: [#59](https://github.com/devfrankduah/winnow/pull/59) has the install line for the README and the
+Everything that's on `main`, which is pull requests #1 to #33, #35 to #41, #43 to #45, #47 to #56, #60, #62 to #67,
+#69 and #70. One is still open: [#59](https://github.com/devfrankduah/winnow/pull/59) has the install line for the README and the
 release's date. Merge it on the day itself.
 
 [#57](https://github.com/devfrankduah/winnow/pull/57) is a test with four models and an agent. It changes nothing in the package, so it can go in before the release or
