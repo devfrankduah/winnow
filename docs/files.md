@@ -65,6 +65,7 @@
 - `experiments/model_scores.py`: gives the same tools to three classifiers and a language
   model, and prints the tables in `docs/model-scores.md`. `experiments/model_scores_results.json`
   holds every model's number for every tool, without the text.
+- `docs/guard-experiments.md`: what the next three files found, on one page.
 - `experiments/guard_agent.py`: lets a small language model use a server that changes a tool,
   with the guard and without, and prints the tables in `docs/guard-agent.md`.
   `experiments/guard_agent_results.json` has every session.
