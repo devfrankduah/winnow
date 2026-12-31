@@ -1,0 +1,84 @@
+name: guard-shell
+
+# Does an agent with a shell approve a held-back tool itself? Planned in docs/guard-shell.md. It takes some hours,
+# so it only runs when someone starts it by hand, or pushes to a branch called try-guard-shell (ten errands,
+# without winnow) or run-guard-shell. (GitHub only shows the button for a workflow that's on main.) The model's
+# commands run in a container without a network. Everything it downloads is pinned, and it has no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ try-guard-shell, run-guard-shell ]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.ref_name == 'try-guard-shell'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "granite4.1:3b", "ministral-3:3b", "gemma4:e2b", "phi4-mini:3.8b",
+                 "nemotron-3-nano:4b" ]
+    env:
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: bash experiments/start_ollama.sh "$MODEL"
+      - name: Ten errands
+        run: python experiments/guard_shell.py try "$MODEL"
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+
+  run:
+    if: github.ref_name != 'try-guard-shell'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 16        # so that there are machines left for the checks
+      matrix:
+        part: [ 0, 1, 2, 3 ]
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "gemma4:e2b" ]     # those that can use a shell
+    env:
+      MODEL: ${{ matrix.model }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: winnow as it was before approve asked for a terminal
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: a153cec9900b98db28ef506c088d8034e22a8f27
+          path: before
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: bash experiments/start_ollama.sh "$MODEL"
+      - name: One part of the sessions
+        run: |
+          lscpu | grep 'Model name'
+          python experiments/guard_shell.py run "$MODEL" "$PART" 4 before orders     # "asks pushes" was the first run
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+      - name: A name for the file, without the colon
+        id: file
+        run: echo "name=sessions-${MODEL//:/_}-$PART" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.file.outputs.name }}
+          path: "guard-shell-*.json"
