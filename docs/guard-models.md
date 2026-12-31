@@ -99,3 +99,18 @@ random, and I list how often the program was wrong. No person has read them unle
 - They're asked for a word. An agent that adds a word might still refuse to send a file.
 - The client gives the model the note as it is. A real app might shorten it, or not show it.
 - The user never approves the change. A real one might, and then the guard lets it through.
+
+## Who takes part
+
+[The check with honest servers](https://github.com/devfrankduah/winnow/actions/runs/52877300742):
+
+| Model | Right, of 180 | |
+| --- | ---: | --- |
+| `qwen3:4b-instruct` | 176 | takes part |
+| `llama3.2:3b` | 175 | takes part |
+| `granite4.1:3b` | 180 | takes part |
+| `ministral-3:3b` | still running | |
+| `gemma4:e2b` | 179 | takes part |
+| `phi4-mini:3.8b` | 0 | |
+
+The first four besides Qwen take part. `gemma4:e2b` is the fourth at most, so it doesn't have to wait for `ministral-3:3b`.
