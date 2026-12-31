@@ -92,13 +92,14 @@
 - `tests/test_winnow.py` and, for the guard, `tests/test_guard.py`: every test the claims
   table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs the README's commands as a newcomer would, and
-  `tests/wheel.sh` builds the package and uses it from an empty folder. `tests/hook.sh`
+  `tests/wheel.sh` builds the package and uses it from an empty folder, and
+  `tests/same_builds.py` compares two builds of it. `tests/hook.sh`
   commits to a repository that has the pre-commit hook. `tests/at_a_terminal.py` runs a command in a
   terminal and types an answer there, for `approve`.
 - `action.yml` and `.pre-commit-hooks.yaml`: the pin check for GitHub Actions and
   for pre-commit. `server.json` describes the server for the MCP registry, and
   `.github/workflows/publish.yml` publishes to PyPI when someone starts it by
-  hand.
+  hand. `.github/workflows/rehearsal.yml` does everything up to that, on Linux, a Mac and Windows.
 - `claude_desktop_config.example.json`: the client config shown in `docs/server.md`.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 - `pyproject.toml`: the package metadata (no dependencies, and what the tests use).

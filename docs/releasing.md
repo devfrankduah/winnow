@@ -65,6 +65,11 @@ Only the owner of the accounts can do these steps, in this order.
   called [Trusted Publishing](https://docs.pypi.org/trusted-publishers/).
 - `bash tests/wheel.sh` builds the wheel, installs it alone in a new environment and uses
   it from an empty folder. CI does that on the oldest and the newest Python.
+- `.github/workflows/rehearsal.yml` builds the package on two machines and compares the two. Then it installs
+  one on Linux, a Mac and Windows, with the oldest and the newest Python, and runs the server, the guard, its
+  setup command and the demos from there.
+- Two builds of the same commit have the same files in them, but the archives differ by the times in them. So to check a
+  wheel from PyPI against a build of your own, use `python tests/same_builds.py`.
 - `bash tests/hook.sh` commits to a new repository that has the pre-commit hook, set up as
   `docs/rug-pulls.md` says. CI runs it, and it runs the GitHub Action on an approved listing
   and on a changed one.

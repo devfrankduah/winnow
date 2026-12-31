@@ -1,0 +1,83 @@
+name: rehearsal
+
+# What happens on release day, without PyPI: builds the package the way publish.yml does, on two
+# machines, compares the two, and installs one on Linux, a Mac and Windows with the oldest and
+# the newest Python. Everything after that runs from the installed package, in an empty folder.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [ .github/workflows/rehearsal.yml, .github/workflows/publish.yml, pyproject.toml, MANIFEST.in,
+             tests/wheel.sh, tests/same_builds.py, tests/at_a_terminal.py ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        copy: [ 1, 2 ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build it as publish.yml does
+        run: pipx run build==1.6.1
+      # The commit's time in place of the clock's, which is what makes two wheels the same to the byte
+      - name: Build it once more, with the commit's time in it
+        run: SOURCE_DATE_EPOCH=$(git log -1 --format=%ct) pipx run build==1.6.1 --outdir dated
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: build-${{ matrix.copy }}
+          path: |
+            dist/
+            dated/
+          if-no-files-found: error
+
+  compare:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          path: built
+      - name: As publish.yml builds it
+        run: python3 tests/same_builds.py built/build-1/dist built/build-2/dist
+      - name: With the commit's time in it
+        run: |
+          python3 tests/same_builds.py built/build-1/dated built/build-2/dated
+          cmp built/build-1/dated/*.whl built/build-2/dated/*.whl
+
+  install:
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+        python-version: [ "3.11", "3.15" ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: build-1
+          path: built
+      - name: Install the wheel and use it
+        shell: bash
+        run: bash tests/wheel.sh built/dist/*.whl
+      - name: The same from the source archive
+        shell: bash
+        run: bash tests/wheel.sh built/dist/*.tar.gz
