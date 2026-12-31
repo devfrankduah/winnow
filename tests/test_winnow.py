@@ -17,6 +17,7 @@ import importlib.util
 import io
 import json
 import os
+import pathlib
 import queue
 import random
 import re
@@ -2894,6 +2895,15 @@ def test_evaluation_doc_matches_the_third_set():
     check(f"docs/server.md says {claim!r}", claim in doc)
     claim = f"caught {k} of {n} poisoned tools ({k / n:.1%}), {hidden[0]} of them with hidden or disguised text, and flagged {wrong} of {harmless} harmless ones"
     check(f"docs/server.md says {claim!r}", claim in doc)
+
+
+def test_every_test_that_the_docs_name_exists():
+    root = pathlib.Path(__file__).resolve().parent.parent
+    there = {name for path in (root / "tests").glob("test_*.py") for name in [path.stem, *re.findall(
+        r"^def (test_\w+)", path.read_text(encoding="utf-8"), re.M)]}
+    for page in "tests.md", "threat-model.md":
+        named = set(re.findall(r"`(?:tests/)?(test_\w+)", (root / "docs" / page).read_text(encoding="utf-8")))
+        check(f"docs/{page} names tests that exist", len(named) > 20 and named <= there)
 
 
 def test_each_scored_scanner_is_the_one_at_its_commit():

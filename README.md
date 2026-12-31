@@ -137,6 +137,8 @@ python tests/test_winnow.py
 - [MCP from scratch](https://github.com/devfrankduah/winnow/blob/main/docs/concepts/mcp.md),
   with this server as the example, and
   [the versions of it that winnow speaks](https://github.com/devfrankduah/winnow/blob/main/docs/compat.md)
+- [What winnow stops and what gets past it](https://github.com/devfrankduah/winnow/blob/main/docs/threat-model.md),
+  checked against OWASP's list of the ten biggest risks with MCP
 - [The claims in these pages and the test behind each](https://github.com/devfrankduah/winnow/blob/main/docs/tests.md)
 - [What each file is for](https://github.com/devfrankduah/winnow/blob/main/docs/files.md)
 - [Poisoned tools to test your own scanner with](https://github.com/devfrankduah/winnow/blob/main/docs/test-fixture.md)
