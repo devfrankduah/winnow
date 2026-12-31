@@ -20,7 +20,7 @@ def scenes():
     """[(what's said first, the command, what it prints)], as the demo prints them."""
     out = subprocess.run([sys.executable, "-m", "winnow.change_demo"], cwd=HERE.parent, check=True,
                          capture_output=True, encoding="utf-8").stdout
-    out = re.sub(r"\bpython[\d.]*t?(?:\.exe)?(?= (?:-m|server))", "python", out)      # its name differs by computer
+    out = re.sub(r"\bpython[\d.]*t?(?:\.exe)?(?= (?:-P|-m|server))", "python", out)      # its name differs by computer
     said, *commands = re.split(r"\n(?=\$ )", out)
     found = []
     for command in commands:
