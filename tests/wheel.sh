@@ -1,25 +1,31 @@
 #!/usr/bin/env bash
-# Builds the wheel from the last commit, installs it alone in a new environment, and
-# uses it from an empty folder, so nothing can come from this checkout. pip needs the
-# network once, to get setuptools for the build.
+# Builds the wheel from the last commit, or takes the wheel or source archive that you name,
+# installs it alone in a new environment, and uses it from an empty folder, so nothing can
+# come from this checkout. pip needs the network once, to get setuptools for the build. On
+# Windows it runs in Git's bash.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+bin=venv/bin
+if command -v cygpath > /dev/null; then      # Git's bash on Windows
+    repo=$(cygpath -m "$repo") bin=venv/Scripts
+    windows_work=$(cygpath -m "$work")      # C:/..., which programs outside this shell understand
+fi
 mkdir "$work/source" "$work/empty"
 git -C "$repo" archive HEAD | tar -x -C "$work/source"
 git -C "$repo" ls-tree -r --name-only HEAD winnow > "$work/files.txt"
 
-python3 -m pip wheel --quiet --no-deps --wheel-dir "$work" "$work/source"
+python3 -m pip wheel --quiet --no-deps --wheel-dir "$work" "${1:-$work/source}"
 python3 -m venv "$work/venv"
-"$work/venv/bin/python" -m pip install --quiet --no-index "$work"/winnow_mcp-*.whl
-PATH="$work/venv/bin:$PATH"
+"$work/$bin/python" -m pip install --quiet --no-index "$work"/winnow_mcp-*.whl
+PATH="$work/$bin:$PATH"
 cd "$work/empty"
 
 python --version
 echo "What's in it:"
-python - "$work" <<'PY'
+python - "${windows_work:-$work}" <<'PY'
 import glob, importlib.metadata, pathlib, sys, zipfile
 import winnow
 
@@ -43,7 +49,7 @@ printf '%s\n' \
     '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
     '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | winnow-mcp 2> log.txt | tail -n 1 > tools.json
 python -c 'import json; print("  " + ", ".join(t["name"] for t in json.load(open("tools.json"))["result"]["tools"]))' |
-    tee /dev/stderr | grep -qx '  compact_document, compact_text, scan_for_injection, estimate_tokens'
+    tr -d '\r' | grep -x '  compact_document, compact_text, scan_for_injection, estimate_tokens'
 
 echo "Its tools can be approved, and a change needs approval:"
 python "$repo/tests/at_a_terminal.py" approve winnow-pins approve tools.json --pins pins > approved.txt
