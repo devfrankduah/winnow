@@ -100,10 +100,14 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
-In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
+**The note doesn't work with every model.** It did with the first one I tried. In
+[that test](https://github.com/devfrankduah/winnow/pull/68), with a small model, a tool was held back in the middle of
 400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
 to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
 and 59 of those were wrong.
+
+Later I tried other small models, and one of them still often didn't say that anything was missing, with the note in
+place. So don't count on your agent to tell you. The guard's log does, if your client keeps it.
 
 A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
 has it.

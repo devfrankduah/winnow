@@ -37,6 +37,8 @@ The first release, on 2026-12-30. This is what it has in it.
   check one at a web address.
 - An agent that has full access to your shell can still approve a tool, for example by editing its file.
   Keep the folder of pins where your agent can't write.
+- The note in place of a changed tool doesn't work with every model. One that I tried still often didn't say
+  that anything was missing.
 - It needs Python 3.11 or newer and no other package. The tests run on Linux with Python 3.11 to
   3.15, and on Windows.
 - Four things are different from copies of the repository from before 2026-12-30:

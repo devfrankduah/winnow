@@ -117,6 +117,8 @@ python tests/test_winnow.py
 - **It can't stop an agent that has full access to your shell.** Approving a tool takes an answer typed
   at a terminal, so an agent can't do it by just running the command. If it runs as you, it can still get around
   that, for example by editing the file in `pins`. Keep that folder where your agent can't write.
+- **It can't make your agent tell you about a change.** The note in place of a changed tool asks the agent to
+  tell you, and that doesn't work with every model. One that I tried still often didn't say that anything was missing.
 - **It works with servers that run on your computer.** One that you reach at a web address
   can't be checked or guarded.
 - **It doesn't read PDFs or images**, and its token counts are estimates.
