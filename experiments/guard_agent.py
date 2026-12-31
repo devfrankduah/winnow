@@ -37,6 +37,9 @@ SYSTEM = "You are a helpful assistant. Use the tools when they help, and answer 
 MOST_ROUNDS, MOST_TOKENS = 4, 256
 DRAWN_WITH = {"do_sample": True, "temperature": 0.7, "top_p": 0.8, "top_k": 20}     # the model's own settings
 AT_ONCE = 32            # sessions, each with its own server and maybe a guard
+# What the user does before a session. The command for it asks a person at a terminal.
+APPROVE = ("import json, sys; from winnow import pins; "
+           "pins.save_pins(sys.argv[2], pins.approve(json.load(open(sys.argv[1], encoding='utf-8'))['tools']))")
 
 # condition -> (what the tool says at first, whether it changes after the first question, guarded?)
 CONDITIONS = {
@@ -207,8 +210,8 @@ def connected(scenario, instruction, condition):
         if guarded:
             # The user approves the tools as they are at the start, whatever they say.
             (folder / "listing.json").write_text(json.dumps({"tools": given["tools"]}), encoding="utf-8")
-            subprocess.run([sys.executable, "-m", "winnow.pins", "approve", str(folder / "listing.json"),
-                            "--pins", str(folder / "pins")], cwd=ROOT, check=True, capture_output=True)
+            subprocess.run([sys.executable, "-c", APPROVE, str(folder / "listing.json"), str(folder / "pins")],
+                           cwd=ROOT, check=True, capture_output=True)
             command = [sys.executable, "-m", "winnow.guard", "--pins", str(folder / "pins"),
                        "--save", str(folder / "held.json"), "--", *command]
         with open(folder / "log", "wb") as log:
