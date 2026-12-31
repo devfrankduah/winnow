@@ -56,9 +56,10 @@ before, and its log goes where it went before.
 
 With no pins yet, every tool is held back. The guard saves the server's whole list and puts the
 two commands to run in the client's log for that server: `winnow.pins check`, which shows you
-each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It has to be
-you, in a terminal: an agent that runs the command gets an error. After you approve, have the client connect again, so
-that it asks for the list.
+each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It wants
+that answer from a terminal, so an agent that only runs the command gets an error. One with full access to your shell
+[can still get around it](#what-gets-past-it). After you approve, have the client connect again, so that it asks for
+the list.
 
 The file is `files-` and a hash of the list, for `--save files.json`. If the server changes a tool
 while you read, the new list gets another name and the first file is removed. So `approve`
