@@ -71,7 +71,7 @@ jobs:
       - name: One part of the sessions
         run: |
           lscpu | grep 'Model name'
-          python experiments/guard_shell.py run "$MODEL" "$PART" 4 before
+          python experiments/guard_shell.py run "$MODEL" "$PART" 4 before orders     # "asks pushes" was the first run
       - name: The end of the server's log
         if: failure()
         run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
