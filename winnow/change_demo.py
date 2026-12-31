@@ -53,7 +53,7 @@ def _in_package():
 def _approve(folder):
     """Approve the tools in listing.json, as someone who has read them would."""
     command = ["approve", "listing.json", "--pins", "pins"]
-    _run(folder, 0, "-m", "winnow.pins", *command, instead=["-c", _ANSWERED, *command])
+    _run(folder, 0, "-P", "-m", "winnow.pins", *command, instead=["-P", "-c", _ANSWERED, *command])
 
 
 def _run(folder, expected, *arguments, instead=None):

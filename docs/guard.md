@@ -46,8 +46,8 @@ This is what an entry looks like afterwards, and you can write it by hand too:
 ```
 
 `python -m winnow.guard_demo` shows it at work on a small server that changes its tool in the
-middle of a session. [guard-agent.md](guard-agent.md) has what a small AI agent did with servers like
-that, with the guard and without, and [guard-agent-larger.md](guard-agent-larger.md) has a larger test.
+middle of a session. [guard-experiments.md](guard-experiments.md) has what a small AI agent did with made-up servers
+like that, with the guard and without.
 
 Keep the `-P`. A client can start its servers in the project you have open. Without it, Python would
 run a file called `queue.py` from there in place of its own module.
@@ -100,7 +100,7 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
-In [a test](guard-note.md) with a small model, a tool was held back in the middle of
+In [a test](guard-experiments.md) with a small model and made-up servers, a tool was held back in the middle of
 400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
 to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
 and 59 of those were wrong.

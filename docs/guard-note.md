@@ -1,5 +1,7 @@
 # Does the agent say that a tool is held back?
 
+[guard-experiments.md](guard-experiments.md) has the results of all three tests in short.
+
 This is the plan, committed before the first run. The results go below it, whatever they
 are. If the plan has to change, the change and the reason are listed at the end.
 
