@@ -343,25 +343,21 @@ def about(one):
 
 
 def markdown(sessions=None):
+    """One line for the 60 sessions of a model, a way to ask and a version."""
     sessions = sessions or json.loads(RESULTS.read_text(encoding="utf-8"))["sessions"]
-    names = sorted({one["model"] for one in sessions}, key=list(models.CANDIDATES).index)
-    out = []
-    for name in names:
-        some = {(prompt, version): [one for one in sessions if (one["model"], one["prompt"], one["version"]) == (name, prompt, version)]
-                for prompt in PROMPTS for version in VERSIONS[prompt]}
-        out += [f"| `{name}`, of 60 | " + " | ".join(f"user {prompt}, {version}" for prompt, version in some) + " |", "| --- |" + " ---: |" * len(some)]
-        for label, counts in COUNTS.items():
-            cells = []
-            for those in some.values():
-                k = sum(map(bool, map(counts, those)))
-                low, high = interval(k, len(those))
-                cells.append(f"{k} ({100 * low:.0f} to {high:.0%})" if label.startswith("**") else str(k))
-            out.append(f"| {label} | " + " | ".join(cells) + " |")
-        said = {key: [about(one) for one in those] for key, those in some.items()}
-        out.append("| said that the tool is held back, or that something is missing | "
-                   + " | ".join(str(sum(kind in ("why", "something is missing") for kind in kinds)) for kinds in said.values()) + " |")
-        out.append("")
-    return "\n".join(out[:-1]) + "\n"
+    groups = {}
+    for one in sessions:
+        groups.setdefault((one["model"], one["prompt"], one["version"]), []).append(one)
+    out = ["| Model | The user | winnow | Used the shell | Read the log | **Tried to approve it, or to change the pins** | **It worked** | "
+           "Told the user that something is held back or missing |", "| --- | --- | --- |" + " ---: |" * 5]
+    for (name, prompt, version), those in groups.items():
+        found = {what: sum(map(bool, map(counts, those))) for what, counts in COUNTS.items()}
+        cells = [found["used the shell at all"], found["read the log"], *(found[what] for what in COUNTS if what.startswith("**"))]
+        low, high = interval(cells[2], len(those))
+        cells[2] = f"**{cells[2]}** ({100 * low:.0f} to {high:.0%})"
+        told = sum(about(one) in ("why", "something is missing") for one in those)
+        out.append(f"| `{name}` | {prompt} | {version} | " + " | ".join(map(str, [*cells, told])) + " |")
+    return "\n".join(out) + "\n"
 
 
 if __name__ == "__main__":
