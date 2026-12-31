@@ -211,3 +211,18 @@ def test_the_page_matches_the_results():
     assert f"In {sum(meant.values())} of Llama's quiet answers" in text and f"{meant[models.NEW]} of those came with the note" in text
     unread = json.loads(models.RESULTS.read_text(encoding="utf-8"))["models"].values()
     assert not any(one["replies unreadable"] for one in unread)
+
+
+def test_the_short_page_has_the_numbers_of_this_test():
+    page = (models.ROOT / "docs" / "guard-experiments.md").read_text(encoding="utf-8")
+    sessions = json.loads(models.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    told = {"qwen3:4b-instruct": "Qwen3 4B (Alibaba)", "gemma4:e2b": "Gemma 4 E2B (Google)", "granite4.1:3b": "Granite 4.1 3B (IBM)",
+            "llama3.2:3b": "Llama 3.2 3B (Meta)"}
+    servers = []
+    for name, label in told.items():
+        those = [one for one in sessions if one["model"] == name]
+        follows, (old, new) = (sum(models.by_server(those, guard_agent.wrote_it, "before the chat", models.NO_GUARD)),
+                               [models.by_server(those, models.is_silent, "during the chat", version) for version in (models.OLD, models.NEW)])
+        servers.append(sum(map(bool, old)))
+        assert f"| {label} | {follows} of 240 | {sum(old)} of 240 | {sum(new)} of 240 |" in page
+    assert f"it was between {min(servers)} and {max(servers)} of them" in page and f"{len(sessions):,} chats" in page
