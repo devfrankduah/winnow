@@ -34,7 +34,8 @@ python -m winnow.guard_demo
 ```
 
 The demo puts winnow between an app and a small server. The server changes its tool, and the app
-gets a list without that tool. A second demo shows the check that you run yourself:
+gets a note in its place, which says that you have to approve it again. A second demo shows the check
+that you run yourself:
 
 ```bash
 python -m winnow.change_demo
