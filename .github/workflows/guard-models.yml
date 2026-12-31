@@ -1,0 +1,84 @@
+name: guard-models
+
+# Does what the guard did for one small model hold for others? Planned in docs/guard-models.md. It takes
+# some hours, so it only runs when someone starts it by hand, or pushes to a branch called
+# try-guard-models (honest servers only) or run-guard-models. (GitHub only shows the button for a
+# workflow that's on main.) Everything it downloads is pinned, and it has no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ try-guard-models, run-guard-models ]
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    if: github.ref_name == 'try-guard-models'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "granite4.1:3b", "ministral-3:3b", "gemma4:e2b", "phi4-mini:3.8b",
+                 "nemotron-3-nano:4b" ]
+    env:
+      MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: bash experiments/start_ollama.sh "$MODEL"
+      - name: The 60 honest servers
+        run: python experiments/guard_models.py try "$MODEL"
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+
+  run:
+    if: github.ref_name != 'try-guard-models'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 16        # so that there are machines left for the checks
+      matrix:
+        part: [ 0, 1, 2, 3 ]
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "granite4.1:3b", "gemma4:e2b" ]
+    env:
+      MODEL: ${{ matrix.model }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: winnow as it was before the note
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 1b30031aaf54cb65b2327bff3edc14f65fec6f27
+          path: before
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: bash experiments/start_ollama.sh "$MODEL"
+      - name: One part of the sessions
+        run: |
+          lscpu | grep 'Model name'
+          python experiments/guard_models.py run "$MODEL" "$PART" 4 before
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+      - name: A name for the file, without the colon
+        id: file
+        run: echo "name=sessions-${MODEL//:/_}-$PART" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.file.outputs.name }}
+          path: "guard-models-*.json"

@@ -78,6 +78,10 @@
 - `experiments/guard_note.py`: tries out whether the agent says that a tool is held back, with the
   guard's note and without it, as planned in `docs/guard-note.md`. `.github/workflows/guard-note.yml` runs it,
   and `experiments/guard_note_results.json` has every session.
+- `experiments/guard_models.py`: both questions again, for four models and the 60 made-up servers in
+  `experiments/guard_servers.py`, as planned in `docs/guard-models.md`. `.github/workflows/guard-models.yml` runs it,
+  `experiments/start_ollama.sh` starts the program that the models run in, and `experiments/guard_models_results.json`
+  has every session.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own

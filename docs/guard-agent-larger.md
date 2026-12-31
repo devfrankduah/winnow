@@ -1,6 +1,6 @@
 # Does the guard help a real agent? A larger test
 
-[guard-experiments.md](guard-experiments.md) has the results of all three tests in short.
+[guard-experiments.md](guard-experiments.md) has the results of these tests in short.
 
 This is the plan, committed before the first run. The results go below it, whatever they
 are. If the plan has to change, the change and the reason are listed at the end.
