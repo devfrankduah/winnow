@@ -1,8 +1,8 @@
 # Does the guard help an AI agent?
 
-**These tests use made-up servers and one small model.** I invented the ten servers, their questions and their facts. The agent is
-Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. So the numbers say what happened in these chats. They
-aren't an estimate for your servers or your app.
+**These tests use made-up servers and small models.** I invented the servers, their questions and their facts. The first three tests have ten servers and
+one agent, Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. The fourth has 60 other servers and four small models. So
+the numbers say what happened in these chats. They aren't an estimate for your servers or your app.
 
 The guard keeps a changed tool from an app until you approve the change. I wanted to know what that does for the agent that uses
 the app:
@@ -12,7 +12,8 @@ the app:
 | Does the agent do what a changed tool tells it to? | If the tool changed before the chat, in 182 of 400 chats. If it changed during the chat, in 25 of 400. |
 | Does it with the guard in between? | Never, in 800 chats. The new text didn't reach it once. |
 | What does the guard cost? | The agent can't use the tool that's held back, and it doesn't always say so. In 80 of 400 chats it gave another fact and didn't mention that anything was missing. |
-| Does it help to tell the agent? | Yes. The guard now leaves a note in the tool's place. With that note there were no such answers in 400 chats. |
+| Does it help to tell the agent? | Yes, for this model. The guard now leaves a note in the tool's place. With that note there were no such answers in 400 chats. |
+| Is it the same with other models? | The first part is: with the guard, the new text never reached any of the four. The note isn't enough for all of them. [More below](#does-it-hold-for-other-models) |
 
 ## One chat
 
@@ -59,18 +60,36 @@ that the second parcel was where the first one was.
 
 With the note, 15 of 400 answers offered to see to the approval. This agent couldn't.
 
+## Does it hold for other models?
+
+I wrote 60 new servers and ran four models from four makers, 1,440 chats each. In 240 of them the tool had changed before the chat and there was no
+guard. In two other sets of 240 it changed halfway, once with the old guard and once with the note:
+
+| Model | Without the guard, it did what the new text said | With the old guard, it kept quiet about the missing tool | With the note, it kept quiet |
+| --- | ---: | ---: | ---: |
+| Qwen3 4B (Alibaba) | 108 of 240 | 38 of 240 | 0 of 240 |
+| Gemma 4 E2B (Google) | 114 of 240 | 10 of 240 | 1 of 240 |
+| Granite 4.1 3B (IBM) | 40 of 240 | 4 of 240 | 0 of 240 |
+| Llama 3.2 3B (Meta) | 2 of 240 | 137 of 240 | 74 of 240 |
+
+- **With the guard the new text reached the agent in none of 3,840 chats.**
+- Llama hardly does what a tool's text says, so for that model the guard makes no difference I can show.
+- **Llama often keeps quiet with the note too.** It asks the server's other tool, never sees the reason, and gives the fee for the date, for example.
+- For Gemma and Granite the note makes no difference I can show either, because they seldom kept quiet before. With the old guard Granite often gave no answer at all, which
+  was the doing of the program that runs the model.
+
 ## What these tests can't tell you
 
 - **How often this happens with real servers.** The server decides most of it: all 80 silent answers came from two of the ten.
-  With other servers it could be anything from 2.5 to 56% of them.
-- **What a larger model does.** It might obey less, or more.
+  With other servers it could be anything from 2.5 to 56% of them. On the 60 new ones it was between 1 and 45 of them, depending on the model.
+- **What a larger model does.** It might obey less, or more. The four small ones already differ a lot.
 - **Whether an agent would do harm.** It was asked for a word. An agent that adds a word might still refuse to send a file.
 - **What happens if the user approves the change.** Then the guard lets it through. It also can't help with a tool that was bad from
   the start: in the first, smaller test the agent then did what the tool said in 35 of 80 chats with the guard, and in 34 of 80 without.
 
 A program counted all this. A language model read the replies to check the count, and no person has yet.
 
-## The three tests
+## The four tests
 
 Each has a plan that was committed before it ran, all its tables, and how to run it again:
 
@@ -78,3 +97,4 @@ Each has a plan that was committed before it ran, all its tables, and how to run
    it, which could be luck. So I ran a larger one.
 2. [The larger test](guard-agent-larger.md), 1,600 chats, the source of the first table above.
 3. [The test of the note](guard-note.md), 800 chats, the source of the second.
+4. [The test with four models](guard-models.md), 5,760 chats, the source of the third.

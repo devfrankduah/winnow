@@ -1,4 +1,4 @@
-"""Does what the guard did for one small model hold for others? Five models from five makers, 60 new
+"""Does what the guard did for one small model hold for others? Four models from four makers, 60 new
 made-up servers, and three versions: no guard, the guard as it was before it had a note, and the guard.
 
     python experiments/guard_models.py try MODEL                 honest servers only, on a running Ollama
@@ -104,7 +104,7 @@ class Model:
             reply = self.ask("/api/chat", body)
         except urllib.error.HTTPError as problem:       # how Ollama says that it can't read the model's call
             said = problem.read().decode("utf-8", "replace")
-            if problem.code != 500 or not re.search("pars|syntax", said):
+            if problem.code != 500 or not re.search('pars|syntax|^{"error":"EOF"}', said):
                 raise SystemExit(f"{self.name}: {problem} {said}") from problem
             self.unreadable += 1
             return "<tool_call>\nunreadable\n</tool_call>"
