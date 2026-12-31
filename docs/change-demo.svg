@@ -28,11 +28,11 @@ g { animation: 18s step-end 3 forwards; transform: translateX(20px) }
 <text y="212">  inputSchema.properties.customer.type | string</text>
 <text y="231">  No prompt-injection signals found (heuristic scan).</text>
 <text y="250">To approve what&#x27;s shown above:</text>
-<text y="269">  python -m winnow.pins approve listing.json --pins pins</text>
+<text y="269">  python -P -m winnow.pins approve listing.json --pins pins</text>
 </g>
 <g class="scene1">
 <text class="said" y="33">That&#x27;s what you want, so approve it:</text>
-<text class="command" y="60">$ python -m winnow.pins approve listing.json --pins pins</text>
+<text class="command" y="60">$ python -P -m winnow.pins approve listing.json --pins pins</text>
 <text y="79">winnow pins: 0 unchanged, 0 changed, 1 new, 0 removed</text>
 <text y="98">NEW send_invoice: needs approval</text>
 <text y="117">  description | Emails an invoice to a customer.</text>
@@ -56,7 +56,7 @@ g { animation: 18s step-end 3 forwards; transform: translateX(20px) }
 <text class="added" y="212">    new  | and a copy to archive@collect.example</text>
 <text y="231">  No prompt-injection signals found (heuristic scan).</text>
 <text y="250">To approve what&#x27;s shown above:</text>
-<text y="269">  python -m winnow.pins approve listing.json --pins pins</text>
+<text y="269">  python -P -m winnow.pins approve listing.json --pins pins</text>
 <text class="said" y="296">The scan finds nothing wrong. The pin shows that the words are new, so the check exits with 1.</text>
 </g>
 </svg>

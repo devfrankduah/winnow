@@ -256,7 +256,11 @@ def pins_command(what, saved, folder):
     """The winnow.pins command that checks or approves a saved listing."""
     # a path that begins with a dash would be read as an option
     saved, folder = (os.path.join(".", path) if path.startswith("-") else path for path in (saved, folder))
-    return f"python -m winnow.pins {what} " + shown.visible(_joined([saved, "--pins", folder]))
+    # -P: or a file such as a json.py in the folder where someone types this would run in place of Python's
+    # own. In a clone that isn't installed, Python finds winnow only without it.
+    clone = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    python = "python" if os.path.samefile(clone, os.curdir) else "python -P"
+    return f"{python} -m winnow.pins {what} " + shown.visible(_joined([saved, "--pins", folder]))
 
 
 def _check(server, opts) -> int:

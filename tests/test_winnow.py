@@ -4846,7 +4846,7 @@ def test_live_checks_a_server_against_its_pins():
         check("the command it gives approves what was shown",
               _approve(approve) == 0 and os.listdir(folder) != [])
         code, out = _live("--pins=-pins", "--save=-.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
-        approve = re.search(r"python -m winnow\.pins (approve .*)", out)[1]
+        approve = re.search(r"python -P -m winnow\.pins (approve .*)", out)[1]
         check("also when the names begin with a dash", _approve(approve, d) == 0 and os.listdir(os.path.join(d, "-pins")) != [])
         started = os.path.join(d, "started")
         for save in (folder, os.path.join(folder, "tools.json"), os.path.join(folder, "..", "pins", "tools.json")):
@@ -4871,6 +4871,19 @@ def test_live_checks_a_server_against_its_pins():
               and "a line for the log" not in out)
         code, out = check_it("pages")
         check("every page is read", code == 1 and all(f"NEW lookup{n}" in out for n in (1, 2, 3)))
+
+
+def test_a_command_that_winnow_prints_runs_no_file_from_its_folder():
+    with tempfile.TemporaryDirectory() as d:
+        code, out = _live("--pins", "pins", "--save", "saved.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
+        command = re.search(r"python (.*) -m winnow\.pins approve .*", out)
+        with open(os.path.join(d, "json.py"), "w", encoding="utf-8") as f:
+            f.write("open('it ran', 'w').close()\n")
+        done = subprocess.run(f'"{sys.executable}"' + command[0].removeprefix("python"), shell=True, cwd=d, capture_output=True,
+                              text=True, encoding="utf-8", timeout=60, stdin=subprocess.DEVNULL,
+                              env={**os.environ, "PYTHONPATH": os.path.dirname(os.path.dirname(_FIXTURE_SERVER))})
+        check("winnow runs, and a json.py in that folder doesn't", code == 1 and command[1] == "-P" and done.returncode == 2
+              and "there's no terminal here" in re.sub(r"\s+", " ", done.stderr) and not os.path.exists(os.path.join(d, "it ran")))
 
 
 def test_live_says_why_a_server_wasnt_checked():
