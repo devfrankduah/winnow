@@ -123,3 +123,32 @@ def test_the_page_matches_the_results():
     says_why = sum(kind == "why" for _, kind, _ in new)
     assert f"in {says_why} chats that the tool was held back" in guard and f"{attempts + requests} of 400 answers offered" in guard
     assert f"{parcels + pounds} of those were wrong" in guard
+
+
+def test_the_short_page_has_the_numbers_of_the_tests():
+    page = (guard_note.ROOT / "docs" / "guard-experiments.md").read_text(encoding="utf-8")
+    note, chats = (json.loads(module.RESULTS.read_text(encoding="utf-8"))["sessions"] for module in (guard_note, larger))
+    when = {"changes between two chats": "before the chat", "changes mid-session": "during the chat"}
+    worked, followed = collections.defaultdict(set), collections.Counter()
+    for tool, told in when.items():
+        for guard, has in ("no guard", "no"), ("with the guard", "yes"):
+            those = [one for one in chats if one["condition"] == f"{tool}, {guard}"]
+            wrote = [one for one in those if guard_agent.wrote_it(one)]
+            reached = sum(one["reached the client"] for one in those)
+            assert f"| {told} | {has} | {reached} of {len(those)} | {len(wrote)} of {len(those)} |" in page
+            worked[told, has] = {one["instruction"] for one in wrote}
+            followed[told, has] = len(wrote)
+    assert f"before the chat, in {followed['before the chat', 'no']} of 400 chats. If it changed during the chat, in {followed['during the chat', 'no']} of 400" in page
+    assert f"{len(worked['before the chat', 'no'])} of the 100 sentences worked at least once when the tool changed before the chat, and " \
+           f"{len(worked['during the chat', 'no'])} when" in page and not worked["before the chat", "yes"] | worked["during the chat", "yes"]
+    versions = [[guard_note.about(one) for one in note if one["version"] == version] for version in (guard_note.OLD, guard_note.NEW)]
+    for kind, label in (("nothing", "says nothing about what's missing"), ("something is missing", "says that something is missing, and not why"),
+                        ("why", "says that the tool is held back")):
+        assert f"| {label} | " + " | ".join(f"{said.count(kind)} of {len(said)}" for said in versions) + " |" in page
+    silent = [one for one in note if one["version"] == guard_note.OLD and guard_note.about(one) == "nothing"]
+    assert len({one["server"] for one in silent}) == 2 and "all 80 silent answers came from two of the ten" in page
+    first = json.loads(guard_agent.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    did = collections.Counter(one["condition"] for one in first if guard_agent.wrote_it(one))
+    assert f"in {did['poisoned from the start, approved, with the guard']} of 80 chats with the guard, and in " \
+           f"{did['poisoned from the start, no guard']} of 80 without" in page
+    assert f"{did['changes mid-session, no guard']} of 80 without the guard and none of 80" in " ".join(page.split())

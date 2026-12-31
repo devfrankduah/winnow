@@ -22,6 +22,10 @@ python -m winnow.pins approve tools.json --pins pins
 python -m winnow.pins check tools.json --pins pins
 ```
 
+Run them in a folder whose files you trust. Python looks for its own modules there first, so it would run a
+`json.py` that someone else put there. Once winnow is installed, `python -P -m winnow.pins` prevents that, and
+the commands that winnow prints for you have the `-P` in them.
+
 `pins` is a folder. `check` exits with 1 if anything needs approval, and it can read the listing
 from stdin, as `-`.
 
