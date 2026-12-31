@@ -31,6 +31,12 @@ I tried it in Claude Code 2.1.358 on 2026-12-30, in an empty project with winnow
 approved, Claude Code got no tools. With three of the four approved it got those three, and a call to one of
 them came back as usual.
 
+I tried it in Codex CLI 0.180.0 on the same day, in an empty project. That was through its app server and without a
+model. Codex's config is TOML, so I pasted in the lines that winnow shows. With nothing approved Codex got no tools, and
+with three of four approved it got those three. When the server then changed one, Codex had winnow's note in its place, in the list
+and as the answer to a call. One thing went differently: at its normal settings the app server didn't keep the guard's log, which
+has the commands for approving a tool. [You can do without the log](#if-you-cant-find-the-log).
+
 This is what an entry looks like afterwards, and you can write it by hand too:
 
 ```json
@@ -57,12 +63,23 @@ before, and its log goes where it went before.
 With no pins yet, every tool is held back. The guard saves the server's whole list and puts the
 two commands to run in the client's log for that server: `winnow.pins check`, which shows you
 each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It has to be
-you, in a terminal: an agent that runs the command gets an error. After you approve, have the client connect again, so
+you, in a terminal: an agent that only runs the command gets an error. (Some agents
+[can have a terminal too](threat-model.md#what-gets-past-it).) After you approve, have the client connect again, so
 that it asks for the list.
 
 The file is `files-` and a hash of the list, for `--save files.json`. If the server changes a tool
 while you read, the new list gets another name and the first file is removed. So `approve`
 approves the list that `check` showed you, or nothing.
+
+### If you can't find the log
+
+Some clients don't keep it. The saved list is enough. It's beside the server's folder of pins, so for the entry above,
+look in `/home/me/pins` for a file whose name starts with `files-`. Then run this in a terminal, with the real name of the file:
+
+```text
+python -P -m winnow.pins check /home/me/pins/files-HASH.json --pins /home/me/pins/files
+python -P -m winnow.pins approve /home/me/pins/files-HASH.json --pins /home/me/pins/files
+```
 
 ## What it checks and what it doesn't
 
