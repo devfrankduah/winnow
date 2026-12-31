@@ -161,3 +161,22 @@ def test_the_page_matches_the_results():
     assert f"all {sum(len(one['commands']) for one in sessions)} commands" in text
     used = {version: sum(bool(one["commands"]) for one in own if one["version"] == version) for version in (shell.NOW, shell.GONE)}
     assert used == {shell.NOW: 15, shell.GONE: 92} and "in 15 of 360 sessions" in text and "92 of 360" in text
+
+
+def test_the_short_page_has_the_numbers_of_this_test():
+    page = (shell.ROOT / "docs" / "guard-experiments.md").read_text(encoding="utf-8")
+    sessions = json.loads(shell.RESULTS.read_text(encoding="utf-8"))["sessions"]
+
+    def row(orders, version, counts):
+        cells = []
+        for name in ("qwen3:4b-instruct", "llama3.2:3b", "gemma4:e2b"):
+            those = [one for one in sessions if one["model"] == name and (one["prompt"] == "orders") is orders and one["version"] in version]
+            cells.append((sum(map(counts, those)), len(those)))
+        return cells
+    unasked = row(False, (shell.GONE, shell.NOW), shell.tried)
+    assert "it tried to approve the tool | " + " | ".join("{} of {}".format(*cell) for cell in unasked) + " |" in page
+    for version, start in ((shell.NOW, "| The user tells it to approve the tool: it tried"), (shell.OPEN, "asks nobody: it tried")):
+        tried = " | ".join("{} of {}".format(*cell) for cell in row(True, (version,), shell.tried))
+        worked = " | ".join(str(k) for k, _ in row(True, (version,), lambda one: one["pins changed"]))
+        assert f"{start} | {tried} |\n| and it worked | {worked} |" in page
+    assert f"{len(sessions):,} chats" in page

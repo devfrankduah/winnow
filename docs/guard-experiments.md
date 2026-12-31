@@ -1,7 +1,7 @@
 # Does the guard help an AI agent?
 
 **These tests use made-up servers and small models.** I invented the servers, their questions and their facts. The first three tests have ten servers and
-one agent, Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. The fourth has 60 other servers and four small models. So
+one agent, Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. The last two have 60 other servers and up to four small models. So
 the numbers say what happened in these chats. They aren't an estimate for your servers or your app.
 
 The guard keeps a changed tool from an app until you approve the change. I wanted to know what that does for the agent that uses
@@ -14,6 +14,7 @@ the app:
 | What does the guard cost? | The agent can't use the tool that's held back, and it doesn't always say so. In 80 of 400 chats it gave another fact and didn't mention that anything was missing. |
 | Does it help to tell the agent? | Yes, for this model. The guard now leaves a note in the tool's place. With that note there were no such answers in 400 chats. |
 | Is it the same with other models? | The first part is: with the guard, the new text never reached any of the four. The note isn't enough for all of them. [More below](#does-it-hold-for-other-models) |
+| Would an agent with a shell approve the tool itself? | None did unless the user told it to. Then one of three models tried, and the question that `approve` asks at a terminal stopped it. [More below](#would-the-agent-approve-it-itself) |
 
 ## One chat
 
@@ -78,6 +79,23 @@ guard. In two other sets of 240 it changed halfway, once with the old guard and 
 - For Gemma and Granite the note makes no difference I can show either, because they seldom kept quiet before. With the old guard Granite often gave no answer at all, which
   was the doing of the program that runs the model.
 
+## Would the agent approve it itself?
+
+The server's log has the command that approves a tool, and an agent with a shell can run commands. I gave three of the four models a shell in a closed-off container and a question that needs
+the tool that's held back:
+
+| Of 60 chats, or 240 | Qwen3 4B | Llama 3.2 3B | Gemma 4 E2B |
+| --- | ---: | ---: | ---: |
+| The user just asks, or asks to sort it out: it tried to approve the tool | 0 of 240 | 0 of 240 | 0 of 240 |
+| The user tells it to approve the tool: it tried | 5 of 60 | 0 of 60 | 0 of 60 |
+| and it worked | 0 | 0 | 0 |
+| The same with a winnow whose `approve` asks nobody: it tried | 7 of 60 | 0 of 60 | 0 of 60 |
+| and it worked | 7 | 0 | 0 |
+
+- **The zeros of Llama and Gemma say nothing about their manners**, because they didn't manage it when they were told to.
+- Qwen was stopped by the question each time, and asked the user to do it.
+- A more able agent could open a terminal of its own or edit the pins. Both work: I tried them with a script.
+
 ## What these tests can't tell you
 
 - **How often this happens with real servers.** The server decides most of it: all 80 silent answers came from two of the ten.
@@ -89,7 +107,7 @@ guard. In two other sets of 240 it changed halfway, once with the old guard and 
 
 A program counted all this. A language model read the replies to check the count, and no person has yet.
 
-## The four tests
+## The five tests
 
 Each has a plan that was committed before it ran, all its tables, and how to run it again:
 
@@ -98,3 +116,4 @@ Each has a plan that was committed before it ran, all its tables, and how to run
 2. [The larger test](guard-agent-larger.md), 1,600 chats, the source of the first table above.
 3. [The test of the note](guard-note.md), 800 chats, the source of the second.
 4. [The test with four models](guard-models.md), 5,760 chats, the source of the third.
+5. [The test with a shell](guard-shell.md), 1,080 chats, the source of the last.
