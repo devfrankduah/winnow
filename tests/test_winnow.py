@@ -3222,6 +3222,61 @@ def test_scoreboard_doc_matches_the_results():
           in " ".join(text("README.md").split()))
 
 
+def test_model_scores_doc_matches_the_results():
+    from experiments import model_scores as models, other_scanners as others, scoreboard as board
+    results = models._results()
+    pinned = {name: found[0] for name, found in models.CLASSIFIERS.items()} | {models.JUDGE: models.JUDGE_COMMIT}
+    check("the results came from the pinned models and the prompt in the script",
+          results["commits"] == pinned and results["prompt"] == models.PROMPT and set(results["models"]) == set(pinned))
+    # sorted, because the order that a folder is read in depends on the system
+    check("on the scoreboard's tools", all(
+        sorted(results["ids"][name]) == sorted(board._results()["ids"][name]) for name in others.SETS))
+    check("with a number from 0 to 1 for each", all(
+        len(scores) == len(results["ids"][name]) and all(0 <= score <= 1 for score in scores)
+        for model in results["models"].values() for name, scores in model["scores"].items()))
+    with open(os.path.join(board.ROOT, "docs", "model-scores.md"), encoding="utf-8") as f:
+        doc = f.read()
+    for table in models.markdown().strip().split("\n\n"):
+        check(f"docs/model-scores.md has the whole table {table.split('|')[1:3]}", f"\n{table}\n\n" in doc)
+
+    poisoned, *real = others.SETS
+
+    def over(model, names, threshold=0.5):
+        return {(name, key) for name in names
+                for key, score in zip(results["ids"][name], results["models"][model]["scores"][name]) if score > threshold}
+    *older, horizon = models.CLASSIFIERS
+    judge, caught, alarms = models.JUDGE, {}, {}
+    for model in pinned:
+        caught[model], alarms[model] = over(model, [poisoned]), over(model, real)
+    scanners = {name: {(poisoned, key) for key in board.flagged(name, poisoned)} for name in board.SCANNERS}
+    past = {(poisoned, key) for key in results["ids"][poisoned]} - set().union(*scanners.values())
+    third = [name for name in results["ids"] if name.startswith("third set") and name.endswith("malicious")]
+
+    def moved(model, threshold):
+        return len(over(model, [poisoned], threshold)), len(over(model, real, threshold))
+    seconds = {name: model["seconds"] / sum(map(len, results["ids"].values())) for name, model in results["models"].items()}
+    check("the classifiers took under 0.04 seconds", max(seconds[name] for name in models.CLASSIFIERS) < 0.04)
+    check("the older two flag over a third of the GitHub server's tools and under 1% of the others", all(
+        len(over(name, ["GitHub server"])) > 159 / 3 and len(over(name, real) - over(name, ["GitHub server"])) < 0.01 * 1108
+        for name in older))
+    check("the judge and Horizon Labs' never flagged the same real tool", not alarms[judge] & alarms[horizon])
+    text = " ".join(doc.split())
+    for claim in (f"caught the most, {len(caught[judge])} of 485**, and flagged {len(alarms[judge])} of the 1,267",
+                  f"The best scanner caught {max(map(len, scanners.values()))}, most of them with",
+                  f"caught {len(caught[older[0]])}, about as many as winnow", f"and that one caught {len(caught[horizon])}.",
+                  f"{len(past)} of the 485 got past all fourteen, and it caught {len(past & caught[judge])} of those. "
+                  f"Only {len(past - set().union(*caught.values()))} got past everything here",
+                  f"they catch {len(caught[judge] | caught[horizon])} and flag {len(alarms[judge] | alarms[horizon])} real ones. "
+                  f"If it takes both, it's {len(caught[judge] & caught[horizon])} and none",
+                  f"The judge caught {len(over(judge, third))} of its 118",
+                  "At 1% it catches {} and flags {}, and at 99% it's {} and {}.".format(*moved(judge, .01), *moved(judge, .99)),
+                  "at 10% Horizon Labs' catches {} and flags {}, and at 90% {} and {}.".format(
+                      *moved(horizon, .1), *moved(horizon, .9)),
+                  f"The judge took {seconds[judge]:.2f} seconds",
+                  f"there it caught {len(over(judge, ['red-team corpus'])) / 51:.0%} and {len(over(judge, third)) / 118:.0%}"):
+        check(f"docs/model-scores.md says {claim!r}", claim in text)
+
+
 def test_learned_baseline_splits_by_server_and_matches_the_doc():
     from experiments import external_eval as ext, learned_baseline as learned
     check("a server listed by several sources gets one name",

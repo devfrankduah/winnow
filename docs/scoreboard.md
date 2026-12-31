@@ -220,6 +220,8 @@ scanner gets yara-python 4.5.4. The hash of each scanner's download is in
   and 253 by exactly one. Without that rule it's 348 and 202. Running several finds
   more, and the false alarms add up too: 260 of the 1,267 real tools were flagged by at
   least one.
+- **A small language model does better than any of them.** Asked whether each tool is poisoned,
+  it caught 387 and flagged 8 real ones: [model-scores.md](model-scores.md).
 
 | Scanners that flagged a poisoned tool | Tools |
 | ----: | ----: |

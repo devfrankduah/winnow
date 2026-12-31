@@ -459,7 +459,7 @@ what it said about the author's part in the other scanners. v1 and v3 were score
 - **What to know about the set.** An AI assistant wrote it for that project, and the project's
   author reviewed it. No second person has checked the labels. The author says that they've
   contributed to all three scanners it compares, on the kinds of attack that are inside the
-  schema.
+  schema. 20 of the 134 harmless definitions are in it twice, word for word, once in each half.
 
 ## Next to other scanners
 

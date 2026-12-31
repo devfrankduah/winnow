@@ -62,6 +62,22 @@
   without the text.
 - `experiments/learned_baseline.py`: a small classifier trained on MCPTox, for
   comparison only. `experiments/learned_results.json` holds what it flagged.
+- `experiments/model_scores.py`: gives the same tools to three classifiers and a language
+  model, and prints the tables in `docs/model-scores.md`. `experiments/model_scores_results.json`
+  holds every model's number for every tool, without the text.
+- `docs/guard-experiments.md`: what the next three files found, on one page.
+- `experiments/guard_agent.py`: lets a small language model use a server that changes a tool,
+  with the guard and without, and prints the tables in `docs/guard-agent.md`.
+  `experiments/guard_agent_results.json` has every session.
+  `tests/test_guard_agent.py` tries it with a stand-in for the model.
+- `experiments/guard_agent_larger.py`: the same with 100 instructions, from
+  `experiments/guard_instructions.txt`, as planned in `docs/guard-agent-larger.md`.
+  `experiments/guard_power.py` works out how many it takes, and
+  `.github/workflows/guard-agent.yml` runs it on GitHub's machines.
+  `experiments/guard_agent_larger_results.json` has every session.
+- `experiments/guard_note.py`: tries out whether the agent says that a tool is held back, with the
+  guard's note and without it, as planned in `docs/guard-note.md`. `.github/workflows/guard-note.yml` runs it,
+  and `experiments/guard_note_results.json` has every session.
 - `experiments/miss_analysis.py`: groups the attacks the scanner missed by how
   they're worded. `experiments/miss_results.json` lists them by id.
 - `experiments/conformance_bridge.py`: puts winnow's server behind HTTP, for MCP's own
