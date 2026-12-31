@@ -5,15 +5,9 @@ order.
 
 ## What goes into the first release
 
-Everything that's on `main`, which is pull requests #1 to #33, #35 to #41, #43 to #45, #47 to #56, #60, #62, #63 and
-#66. These are open and belong in it too. Merge them in this order:
-
-| Pull request | What it brings |
-| ------------ | -------------- |
-| [#65](https://github.com/devfrankduah/winnow/pull/65) | The guard tells your agent when it holds a changed tool back. |
-| [#67](https://github.com/devfrankduah/winnow/pull/67) | On Windows, a server that keeps starting programs leaves none behind. |
-| [#64](https://github.com/devfrankduah/winnow/pull/64) | One command puts the guard in a client's config. |
-| [#59](https://github.com/devfrankduah/winnow/pull/59) | The install line in the README and the release's date. Last, on the day itself. |
+Everything that's on `main`, which is pull requests #1 to #33, #35 to #41, #43 to #45, #47 to #56, #60, #62 to #67,
+#69 and #70. One is still open: [#59](https://github.com/devfrankduah/winnow/pull/59) has the install line for the README and the
+release's date. Merge it on the day itself.
 
 [#57](https://github.com/devfrankduah/winnow/pull/57) is a test with four models and an agent. It changes nothing in the package, so it can go in before the release or
 after it, once a person has read the ten replies that its page mentions.

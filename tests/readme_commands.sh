@@ -41,14 +41,15 @@ for_windows() {
 {
     echo 'set -ex'
     awk '$0 == "```bash" {on = 1; next} $0 == "```" {on = 0} on' "$work/README.md" |
-        awk -v bring="$bring" '{print} $0 == "cd '$name'" {print bring}'
+        awk -v bring="$bring" '{print} $0 == "cd '$name'" {print bring}' |
+        sed "s#^python -m $name\.pins approve#python tests/at_a_terminal.py approve &#"    # it asks a person
     # Not GitHub's main: the README's clone address has to be the one replaced above.
     echo "git diff --exit-code $(git -C "$repo" rev-parse HEAD)"
 } > "$work/commands.sh"
 
 # If the README's layout changes, fail here instead of passing on nothing.
 for expected in 'git clone ' 'tools.json' "python -m $name.demo path/to/file" \
-                'python tests/test_winnow.py' "python -m $name.pins approve"; do
+                'python tests/test_winnow.py' "at_a_terminal.py approve python -m $name.pins approve"; do
     grep -qF -- "$expected" "$work/commands.sh" || { echo "found no '$expected' in the README"; exit 1; }
 done
 

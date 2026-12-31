@@ -16,6 +16,9 @@ import subprocess
 import sys
 import time
 
+if sys.platform == "win32":
+    from . import job
+
 GRACE_SECONDS = 2       # what the official SDKs give a server too
 POLL_SECONDS = 0.05
 # Ctrl-C in a terminal goes to every program in the group that's using it. In a group of
@@ -27,16 +30,20 @@ _OWN_GROUP = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if sys.plat
 def start(argv, env=None, cwd=None, log=subprocess.DEVNULL):
     """The server's process, in a group of its own, with pipes for its input and output.
     Raises ValueError if it can't be started."""
-    argv = list(argv)
+    argv, options = list(argv), dict(_OWN_GROUP)
     if sys.platform == "win32":         # finds npx.cmd for npx, as a client does
+        options["creationflags"] |= job.SUSPENDED
         argv[0] = shutil.which(argv[0], path=(os.environ if env is None else env).get("PATH")) or argv[0]
         if argv[0].rstrip(". ").lower().endswith((".cmd", ".bat")):     # Windows drops dots and spaces at the end
             if not os.path.exists(os.path.join(cwd or "", argv[0])):
                 raise ValueError("it couldn't be started: there's no such file")    # cmd.exe would start anyway
             argv = _for_batch_file(argv)
     try:
-        return subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                                env=env, cwd=cwd, **_OWN_GROUP)
+        process = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                   env=env, cwd=cwd, **options)
+        if sys.platform == "win32":
+            process.job = job.hold(process)
+        return process
     except (OSError, ValueError) as e:
         reason = getattr(e, "strerror", None) or "the command is not valid"
         raise ValueError(f"it couldn't be started: {reason}") from e
@@ -115,10 +122,13 @@ def stop(process, outgoing, grace=GRACE_SECONDS):
     """End the server and every process it started. It gets grace seconds to end by itself
     once its input is closed, and as many again once it's told to. One that a server cut
     loose from itself on purpose, by starting it from a process that then ended, can't be
-    told from any other program on the computer."""
+    told from any other program on the computer. On Windows they all end at once, because
+    the job knows them."""
     if sys.platform == "win32":
-        # while the server runs: taskkill can't find what a process started once it has ended
-        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **_OWN_GROUP)
+        if process.job:
+            job.end(process.job)
+        else:       # while the server runs: taskkill can't find what a process started once it has ended
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, **_OWN_GROUP)
         outgoing.put(None)
         process.wait()
         return

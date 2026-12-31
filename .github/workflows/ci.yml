@@ -114,7 +114,7 @@ jobs:
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | python3 -m winnow.server | tail -n 1 > tools.json
-          python3 -m winnow.pins approve tools.json --pins pins
+          python3 tests/at_a_terminal.py approve python3 -m winnow.pins approve tools.json --pins pins
           sed 's/Markdown/markdown/' tools.json > changed.json
       - uses: $/
         with:

@@ -8,22 +8,27 @@ a file of its own. Save the server's listing again later, and `check` compares t
 line of its description that changed](change-demo.svg)
 
 That's `python -m winnow.change_demo`, which runs these commands on a small server of its
-own in a temporary folder. It gets the listing with `winnow.live`,
+own in a temporary folder and answers `approve` itself. It gets the listing with `winnow.live`,
 [described below](#get-the-listing-from-the-server), and `--yes` skips the question that
 `winnow.live` asks before it starts a server.
 
 `tools.json` is the server's answer to `tools/list`, saved in a file. `winnow.live
 --save tools.json` [gets one](#get-the-listing-from-the-server) from a server on your
-computer. `approve` records the tools in it straight away. To read them first, run `check`
-before it: with no pins yet, it shows every definition and records nothing.
+computer. `approve` shows the tools in it and records them once you type `approve`. `check` only
+shows them: with no pins yet, that's every definition.
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
 python -m winnow.pins check tools.json --pins pins
 ```
 
-`pins` is a folder, and the listing can be `-` for stdin. `check` exits with 1 if anything
-needs approval.
+`pins` is a folder. `check` exits with 1 if anything needs approval, and it can read the listing
+from stdin, as `-`.
+
+**Approving takes someone at a terminal.** In a script, in CI, or when an agent runs the command, there's
+nobody to ask, so `approve` records nothing and exits with 2. With any other answer it records nothing and exits
+with 1. No option skips the question: whoever could use it would be the one approving. An agent with
+full access to your shell [can still get around it](../SECURITY.md#what-doesnt).
 
 **It checks that one file, when you run it, and nothing else.** It isn't connected to
 your client or the server, so it can't block a tool or warn you during a chat. It
@@ -102,8 +107,8 @@ python -m winnow.live --pins pins --save listings --config path/to/config.json
 - It has 30 seconds to answer (`--timeout` changes that). Then winnow stops it and the
   processes it started, except a container, which belongs to Docker, and one that was cut
   loose: put in a session of its own by a process that ended before winnow looked. A server
-  can do that on purpose or by crashing. On Windows, any process whose parent has ended
-  isn't found.
+  can do that on purpose or by crashing. On Windows, only one that the server
+  started outside its [job](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) goes on.
 - It exits with 0 if no tool needs approval, 1 if one does, and 2 if a server couldn't be
   checked, even when a tool of another server needs approval. A server reached at a URL
   can't be checked, and neither can one whose config has something for the client to fill
@@ -118,8 +123,9 @@ it connects. The guard, described next, is for that.
 ## Hold a changed tool back while a client uses the server
 
 `winnow.guard` does sit in between. Your client starts it in place of the server, and it
-starts the server. A tool that's new, or that changed since you approved it, is left out of
-the list your client gets, and a call to it is refused. Everything else goes on as it was.
+starts the server. A tool that's new is left out of the list your client gets. One that changed
+since you approved it has a note in its place, which tells your agent to ask you. Calls to either
+don't reach the server, and everything else goes on as it was.
 [docs/guard.md](guard.md) has a config to
 copy, what happens when something goes wrong, and what gets past it. To watch it on a small
 server of its own first:

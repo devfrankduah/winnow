@@ -5,7 +5,8 @@ change_demo.py: watch winnow catch a tool that changes after it was approved.
 
 It writes a small MCP server to a temporary folder, approves the server's one tool,
 changes the tool and checks it again. Every command it shows is one it runs, there and
-nowhere else, and the folder is deleted at the end.
+nowhere else, and the folder is deleted at the end. The one that approves would ask you
+to type a word, and here the demo gives that answer itself.
 """
 
 from __future__ import annotations
@@ -38,6 +39,10 @@ for line in sys.stdin:
 '''
 
 
+# winnow.pins, with the question of approve answered
+_ANSWERED = "import sys; from winnow import pins; sys.exit(pins.main(sys.argv[1:], lambda: print(pins.QUESTION + 'approve') or True))"
+
+
 def _in_package():
     """The environment for a python that's to find this winnow, by that name."""
     package = pathlib.Path(__file__).resolve().parent.parent
@@ -45,11 +50,19 @@ def _in_package():
             "PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")}
 
 
-def _run(folder, expected, *arguments):
-    """Show a command, run it, and stop the demo if it doesn't exit with expected."""
+def _approve(folder):
+    """Approve the tools in listing.json, as someone who has read them would."""
+    command = ["approve", "listing.json", "--pins", "pins"]
+    _run(folder, 0, "-m", "winnow.pins", *command, instead=["-c", _ANSWERED, *command])
+
+
+def _run(folder, expected, *arguments, instead=None):
+    """Show a command, run it, and stop the demo if it doesn't exit with expected. instead is
+    what to run in its place."""
     python = os.path.basename(sys.executable)
     print("\n$ " + shlex.join([python, *arguments]), flush=True)
-    ran = subprocess.run([sys.executable, *arguments], cwd=folder, encoding="utf-8", stdout=subprocess.PIPE, env=_in_package())
+    ran = subprocess.run([sys.executable, *(instead or arguments)], cwd=folder, encoding="utf-8",
+                         stdout=subprocess.PIPE, env=_in_package())
     print(ran.stdout, end="", flush=True)
     if ran.returncode != expected:
         sys.exit("\nThe demo stops here, because that command didn't do what it should.")
@@ -64,7 +77,7 @@ def main():
         print("An MCP server has one tool, send_invoice. Read what it says:")
         _run(folder, 1, *check)
         print("\nThat's what you want, so approve it:")
-        _run(folder, 0, "-m", "winnow.pins", "approve", "listing.json", "--pins", "pins")
+        _approve(folder)
         print("\nLater the server is updated, and it describes the tool differently. Check it again:")
         server.write_text(_SERVER.replace(BEFORE, AFTER), encoding="utf-8")
         _run(folder, 1, *check)

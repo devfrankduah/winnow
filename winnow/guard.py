@@ -4,10 +4,11 @@ nobody approved.
 
     python -m winnow.guard --pins pins --save listing.json -- npx -y some-server
 
-A client starts this in place of the server. A tool that's new, or that changed since it was
-approved with winnow.pins, is left out of every list the client gets, and a call to it is
-refused. Everything else goes on as it is, results too. docs/guard.md says how, and what it
-can't catch. gate.py decides about each message. This runs the server and moves the lines.
+A client starts this in place of the server. A tool that's new is left out of every list the
+client gets, and one that changed since it was approved with winnow.pins has a note in its
+place. Calls to those don't reach the server. Everything else goes on as it is, results too.
+docs/guard.md says how, and what it can't catch. gate.py decides about each message. This runs
+the server and moves the lines.
 
 It starts the server without asking, since the client's config is what says yes to that.
 """

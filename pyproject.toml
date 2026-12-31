@@ -20,6 +20,7 @@ winnow-mcp = "winnow.server:main"
 winnow-pins = "winnow.pins:main"
 winnow-live = "winnow.live:main"
 winnow-guard = "winnow.guard:main"
+winnow-guard-setup = "winnow.guard_setup:main"
 
 [dependency-groups]
 dev = ["pytest==9.2.0", "coverage==7.18.0", "hypothesis==6.179.0"]   # for the tests only

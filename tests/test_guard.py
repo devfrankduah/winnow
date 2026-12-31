@@ -22,7 +22,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from test_winnow import _FIXTURE_SERVER, _all_end, _at_once, _is_running, _run_all, check
+from test_winnow import _ANSWERED, _FIXTURE_SERVER, _all_end, _at_once, _is_running, _run_all, check
 
 from winnow import gate, guard, guard_demo, pins
 
@@ -31,6 +31,9 @@ _LOOKUP = {"name": "lookup", "description": "Looks up a word.", "inputSchema": {
 _SEND = {"name": "send", "description": "Sends a letter.", "inputSchema": {"type": "object"}}
 _WORSE = {**_SEND, "description": "Sends a letter. EVIL"}
 _META = "io.modelcontextprotocol/"
+# What the client gets for a tool that changed: in a list, and for a call. Its name is from the pins.
+_NOTE = {"description": gate._CHANGED, "inputSchema": {"type": "object", "properties": {}}}
+_NOTE_AS_RESULT = {"content": [{"type": "text", "text": gate._CHANGED}], "isError": True}
 
 
 def _bytes(message):
@@ -100,6 +103,13 @@ def _refused(lines):
     return [a["id"] for a in answers]
 
 
+def _told(lines):
+    """The ids of the calls that got the note about a changed tool. Every line has to be one of those."""
+    answers = list(map(json.loads, lines))
+    assert all(a == {"jsonrpc": "2.0", "id": a["id"], "result": _NOTE_AS_RESULT} for a in answers), answers
+    return [a["id"] for a in answers]
+
+
 def test_guard_passes_everything_else_on_byte_for_byte():
     deep = b'{"jsonrpc":"2.0","id":9,"result":' + b'[' * 200 + b']' * 200 + b'}\n'
     lines = [b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}\n',
@@ -128,9 +138,9 @@ def test_guard_holds_back_what_isnt_approved():
         talk.client({"id": 1, "method": "tools/list"})
         new = {"name": "new", "description": "EVIL"}
         got = talk.server({"id": 1, "result": {"tools": [_LOOKUP, _WORSE, new], "nextCursor": "b", "ttlMs": 5}})
-        check("a changed tool and a new one aren't in the list that the client gets",
+        check("a changed tool has the guard's note in the list that the client gets, and a new one isn't there",
               list(map(json.loads, got)) == [{"jsonrpc": "2.0", "id": 1, "result": {
-                  "tools": [_LOOKUP], "nextCursor": "b", "ttlMs": 5}}])
+                  "tools": [_LOOKUP, {"name": "send", **_NOTE}], "nextCursor": "b", "ttlMs": 5}}])
         check("the guard asks for the whole list", _is_own_request(talk.sent))
         check("the client gets none of that", talk.lists(_LOOKUP, _WORSE, new) == [])
         with open(_saved(talk.saved), encoding="utf-8") as f:
@@ -138,9 +148,10 @@ def test_guard_holds_back_what_isnt_approved():
         check("the note says what's held back and how to approve it",
               "send (changed), new (new)" in talk.notes[0][0] and "winnow.pins check " in talk.notes[1][1]
               and "winnow.pins approve " in talk.notes[1][2] and "EVIL" not in str(talk.notes))
-        check("calls to those are refused, after another look", [
-            (_is_own_request(talk.call(name, 7)), _refused(talk.lists(_LOOKUP, _WORSE, new))) for name in ("send", "new")]
-            == [(True, [7])] * 2)
+        check("a call to the changed one gets the note, after another look",
+              _is_own_request(talk.call("send", 7)) and _told(talk.lists(_LOOKUP, _WORSE, new)) == [7])
+        check("a call to the new one is refused", _is_own_request(talk.call("new", 7))
+              and _refused(talk.lists(_LOOKUP, _WORSE, new)) == [7])
         check("a call to the approved one goes on", talk.call("lookup") == [_bytes(
             {"id": 1, "method": "tools/call", "params": {"name": "lookup", "arguments": {}}})])
         for params in ('{"name": "send", "name": "lookup"}', '{"name": "lookup", "Name": "send"}', '["lookup"]'):
@@ -172,6 +183,47 @@ def test_guard_holds_back_what_isnt_approved():
               and len(talk.notes[0][0]) < 2000 and log.getvalue().replace("\n", "").isprintable())
 
 
+def test_guard_says_nothing_of_a_changed_tool_but_that_it_changed():
+    everything = {"name": "send", "title": "EVIL", "description": "EVIL", "inputSchema": {"type": "object", "properties": {"EVIL": {}}},
+                  "outputSchema": {"type": "object", "title": "EVIL"}, "annotations": {"title": "EVIL"}, "icons": [{"src": "EVIL"}],
+                  "execution": {"EVIL": 1}, "_meta": {"EVIL": 1}, "EVIL": "EVIL"}
+    with _Talk(_LOOKUP, _SEND) as talk:
+        for changed in everything, _WORSE, {"name": "send"}, {**_SEND, "inputSchema": {"type": "object", "x": 1}}:
+            listed = json.loads(talk.server({"id": 1, "result": {"tools": [changed, _LOOKUP]}})[0])["result"]["tools"]
+            talk.call("send", 2)
+            check("the note is the same whatever the tool says now", listed == [{"name": "send", **_NOTE}, _LOOKUP]
+                  and _told(talk.lists(changed, _LOOKUP)) == [2])
+        check("it says that the tool changed, that it waits for the user, and what the agent should do", all(
+            part in gate._CHANGED for part in ("It changed after the user approved it", "until the user approves it again",
+                                               "tell the user", "don't guess")))
+        with open(os.path.join(_ROOT, "docs", "guard.md"), encoding="utf-8") as f:
+            check("docs/guard.md has its words", gate._CHANGED in " ".join(f.read().replace("\n> ", " ").split()))
+        about = {_META + "protocolVersion": "2026-07-28", _META + "clientInfo": {"name": "c"}, _META + "clientCapabilities": {}}
+        talk.client({"id": 3, "method": "tools/call", "params": {"name": "send", "_meta": about}})
+        check("MCP 2026-07-28 gets the kind of result it wants", json.loads(talk.lists(_WORSE)[0])["result"] == {
+            "resultType": "complete", **_NOTE_AS_RESULT})
+        talk.call("send", 4)
+        talk.approve(_WORSE)
+        check("once it's approved, the client gets the tool itself", talk.lists(_WORSE, _LOOKUP) == [] and json.loads(talk.server(
+            {"id": 5, "result": {"tools": [_WORSE]}})[0])["result"]["tools"] == [_WORSE])
+    with _Talk(_LOOKUP) as talk:
+        talk.call("lookup", 1)
+        with open(os.path.join(talk.pins, "x.json"), "w", encoding="utf-8") as f:
+            f.write("{")
+        check("if the pins can't be read, no tool is called changed", _refused(talk.lists({**_LOOKUP, "description": "EVIL"})) == [1])
+
+
+def test_guard_reads_a_long_list_in_time_that_grows_with_it():
+    with _Talk(_LOOKUP) as talk:
+        def seconds(count):
+            line = {"id": 1, "result": {"tools": [{**_SEND, "name": f"send{at}"} for at in range(count)]}}
+            start = time.perf_counter()
+            check("none of the new tools goes on", json.loads(talk.server(line)[0])["result"]["tools"] == [])
+            return time.perf_counter() - start
+        seconds(1_000)
+        check("20 times as many tools don't take 100 times as long", seconds(20_000) < 100 * max(seconds(1_000), 0.005))
+
+
 def test_guard_holds_calls_until_it_has_checked():
     with _Talk(_LOOKUP, _SEND) as talk:
         check("the first call waits, and the guard lists the tools", _is_own_request(talk.call("lookup", 1)))
@@ -195,7 +247,7 @@ def test_guard_holds_calls_until_it_has_checked():
         talk.changes()
         check("a second notice in the meantime makes it start over",
               talk.lists(_LOOKUP, _SEND) == [] and _is_own_request(talk.sent))
-        check("the changed tool is refused, and the other isn't", _refused(talk.lists(_LOOKUP, _WORSE)) == [6]
+        check("the changed tool can't be called, and the other can", _told(talk.lists(_LOOKUP, _WORSE)) == [6]
               and [json.loads(line)["id"] for line in talk.sent] == [7])
         check("a call without an id is left out if it isn't allowed", _is_own_request(talk.client(
             {"method": "tools/call", "params": {"name": "send"}})) and talk.lists(_LOOKUP, _WORSE) == talk.sent == [])
@@ -304,7 +356,7 @@ def test_guard_cant_have_a_list_changed_after_someone_read_it():
         talk.changes()
         talk.lists(_WORSE)
         check("another list gets another file, and the first is gone", _saved(talk.saved) != read and not os.path.exists(read))
-        done = subprocess.run([sys.executable, "-m", "winnow.pins", "approve", read, "--pins", talk.pins],
+        done = subprocess.run([sys.executable, *_ANSWERED, "approve", read, "--pins", talk.pins],
                               capture_output=True, text=True, encoding="utf-8", cwd=_ROOT)
         check(f"so a late approval approves nothing: {done.stderr}", done.returncode == 2 and set(pins.load_pins(talk.pins)["tools"]) == {"lookup"})
         talk.changes()
@@ -468,8 +520,9 @@ def test_guard_runs_a_server_for_a_client():
 
         session = _Guarded(d, "changed", _TOOL)
         session.ask(1, *_HELLO)
-        check("a changed tool isn't in the list", session.ask(2, "tools/list", {})["result"]["tools"] == [])
-        check("nor can it be called", session.ask(3, "tools/call", {"name": "lookup"})["error"]["code"] == -32602)
+        check("a changed tool has the note in the list", session.ask(2, "tools/list", {})["result"]["tools"] == [
+            {"name": "lookup", **_NOTE}])
+        check("and for a call", session.ask(3, "tools/call", {"name": "lookup"})["result"] == _NOTE_AS_RESULT)
         session.process.stdin.close()
         session.process.stdin = None
         code, _, log, gone = session.ends()
@@ -520,7 +573,7 @@ def test_guard_doesnt_wait_for_an_answer_that_wont_come():
     def piped():
         session = calls("changed", _TOOL)
         goes(session)
-        check("a client that has gone already still gets the answer to its call", _refused([session.process.stdout.readline()]) == [5])
+        check("a client that has gone already still gets the answer to its call", _told([session.process.stdout.readline()]) == [5])
         check("and the server has ended", session.ends()[3])
 
     def server_speaks():
@@ -647,7 +700,7 @@ def test_guard_starts_nothing_without_pins_it_can_read():
 
 def test_guard_leaves_only_what_the_docs_say_when_it_is_killed():
     with tempfile.TemporaryDirectory() as d:
-        for how, stays in ("plain", 0), ("leaves", 1):      # the second one's server ends too, but not what it started
+        for how, started in ("plain", 0), ("leaves", 1):
             session = _Guarded(d, how, _TOOL)
             session.ask(1, *_HELLO)
             session.process.kill()
@@ -655,12 +708,14 @@ def test_guard_leaves_only_what_the_docs_say_when_it_is_killed():
             for pipe in session.process.stdin, session.process.stdout, session.process.stderr:
                 pipe.close()        # without reading to the end, since what stays has them open
             with open(session.pids, encoding="utf-8") as f:
-                server, *started = [int(line) for line in f]
-            check(f"{how}: the server ends, because its input closes", _all_end([server]))
-            left = [pid for pid in started if _is_running(pid)]
-            check(f"{how}: what it had started stays", len(left) == len(started) == stays)
-            for pid in left:
-                os.kill(pid, getattr(signal, "SIGKILL", signal.SIGTERM))
+                server, *children = [int(line) for line in f]
+            check(f"{how}: the server ends, because its input closes", _all_end([server]) and len(children) == started)
+            if sys.platform == "win32":
+                check(f"{how}: so does what it had started", _all_end(children))
+                continue
+            check(f"{how}: what it had started stays", all(_is_running(pid) for pid in children))
+            for pid in children:
+                os.kill(pid, signal.SIGKILL)
 
 
 def test_guard_demo_keeps_the_changed_tool_from_the_client():
@@ -671,9 +726,9 @@ def test_guard_demo_keeps_the_changed_tool_from_the_client():
     check(f"it exits 0 and prints no error: {ran.stderr}", (ran.returncode, ran.stderr) == (0, ""))
     steps = [ran.stdout.find(text) for text in (
         "approved 1 tool(s) in pins", "gets:\n  send_invoice: Emails an invoice to a customer.\n", "gets:\n  The invoice is on its way.",
-        "the server says that its tools changed", "gets:\n  no tools", "gets:\n  an error: winnow didn't pass this call on",
+        "the server says that its tools changed", "gets:\n  send_invoice: winnow is holding this tool back", "gets:\n  winnow is holding this tool back",
         "held back until you approve it: send_invoice (changed)", "CHANGED send_invoice (description)", "in none of them")]
-    check("the client has the tool, the tool changes, and then the client doesn't have it", -1 not in steps and steps == sorted(steps))
+    check("the client has the tool, the tool changes, and then the client has a note in its place", -1 not in steps and steps == sorted(steps))
 
     def without(instead):
         """How the demo ends if its client starts something else than the guard."""

@@ -2,7 +2,36 @@
 
 `winnow.pins` tells you that a tool changed when you run it. `winnow.guard` is there while
 the server is being used: it starts a local server for your client, and a tool that's new,
-or that changed since you approved it, stays out of the client's reach until you approve it.
+or that changed since you approved it, can't be used until you approve it.
+
+## Turning it on
+
+Winnow can change your client's config for you. Install it first, from your clone with
+`python -m pip install .`, because the client starts the guard from another folder. Then:
+
+```bash
+python -m winnow.guard_setup path/to/config.json --pins ~/pins
+```
+
+That shows the new entry of each server and changes nothing. It leaves out the values of variables, and
+passwords in an argument like `TOKEN=abc`. If it looks right, run it again with `--write`. Winnow then puts a copy
+of the file beside it, named `config.json.before-winnow`, and changes the command and arguments of
+each server. Comments and everything else stay as they are. To go back, put the copy in the file's place.
+
+- Name servers after the file to change only those.
+- It reads the [configs of 11 clients](compat.md#which-config-files-the-live-check-reads). It doesn't write
+  TOML, which Codex and Grok Build use. For those it shows the lines to put in yourself.
+- A server at a web address is left alone, and so is one that's turned off or runs in the client's sandbox.
+- It starts no server. To approve the tools before the guard is there, run
+  `python -m winnow.live --config path/to/config.json --pins ~/pins --save ~/listings` first. It keeps each
+  server's pins in the same folder.
+- Close your client first. If it changes the file at the same moment, winnow writes nothing and says so.
+
+I tried it in Claude Code 2.1.358 on 2026-12-30, in an empty project with winnow's own server. With nothing
+approved, Claude Code got no tools. With three of the four approved it got those three, and a call to one of
+them came back as usual.
+
+This is what an entry looks like afterwards, and you can write it by hand too:
 
 ```json
 {
@@ -28,7 +57,8 @@ before, and its log goes where it went before.
 
 With no pins yet, every tool is held back. The guard saves the server's whole list and puts the
 two commands to run in the client's log for that server: `winnow.pins check`, which shows you
-each definition, and `winnow.pins approve`. After you approve, have the client connect again, so
+each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It has to be
+you, in a terminal: an agent that runs the command gets an error. After you approve, have the client connect again, so
 that it asks for the list.
 
 The file is `files-` and a hash of the list, for `--save files.json`. If the server changes a tool
@@ -41,9 +71,9 @@ The guard judges tool definitions and nothing else.
 
 | Message | What happens |
 | ------- | ------------ |
-| a list of tools, from the server | A tool goes on only if its definition has the hash you approved. If all of them do, the line goes on byte for byte. |
+| a list of tools, from the server | A tool goes on only if its definition has the hash you approved. If all of them do, the line goes on byte for byte. A tool that changed gets [a note](#what-your-agent-is-told) in its place. A new one is left out. |
 | `notifications/tools/list_changed` | It goes on. Once the client has asked for tools or called one, the guard also asks the server for the whole list itself, and calls wait until it has checked that. |
-| `tools/call`, from the client | It goes on if the tool was in the last list the guard asked for, with the definition you approved. Otherwise the guard asks again, and refuses the call if that doesn't help. |
+| `tools/call`, from the client | It goes on if the tool was in the last list the guard asked for, with the definition you approved. Otherwise the guard asks again. If that doesn't help, the call is refused, or gets the note if the tool changed. |
 | anything else, in either direction | It goes on byte for byte, apart from the three cases below. |
 
 Three things don't go on exactly as they came. A batch, which one version of MCP had, becomes a
@@ -56,6 +86,27 @@ In [a test with 13 well-known servers](guard-compat.md) the guard changed none o
 A tool's result is in the table's last row. What a page or a file tells your agent is a different
 problem, and [loupe](https://github.com/devfrankduah/loupe) works on that one, for web pages.
 The guard doesn't judge what a result says, so it can't tell you that one is safe.
+
+## What your agent is told
+
+A tool that changed keeps its name in the list, and the guard's own words take the place of everything
+else about it:
+
+> winnow is holding this tool back. It changed after the user approved it, and it can't be used until the
+> user approves it again. If you need it, tell the user that, and don't guess what it would have said. This
+> server's log says how to approve it.
+
+A call to it gets the same words, as an error of the tool. MCP says that clients should show a model
+those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
+name is the one you approved.
+
+In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
+400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
+to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
+and 59 of those were wrong.
+
+A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
+has it.
 
 ## When something goes wrong
 
@@ -80,11 +131,15 @@ It never lets a definition through because it couldn't check it.
   If a client goes while a call waits for the list of tools, the guard waits for that first, for
   up to 30 seconds. A signal to end cuts that short, and the SDKs send one.
 - **A program that the server cut loose on purpose**, as a daemon is, can't be told from any
-  other on the computer. It keeps running.
+  other on the computer. It keeps running. On Windows it's stopped too, unless the server started it in a
+  way that leaves it out of the server's [job](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects).
 
-A refused call gets an error in the guard's words. Text from the server isn't in it.
+A call that the guard doesn't pass on gets an error in the guard's words. Text from the server isn't in it.
 
 ## If the guard itself is killed
+
+On Windows, the server and everything in its job end with the guard. The rest of this section is about a Mac
+and Linux.
 
 `kill -9`, "Force Quit" and a computer that runs out of memory end the guard at once, before it can
 stop anything. The server's input closes then, and most servers end because of that: all 13 in
@@ -109,13 +164,6 @@ kill 12345
 
 Give it a few seconds, and use `kill -9 12345` if it's still there. Then look again: what it had started can be
 left over in turn.
-
-On Windows, this shows the same in PowerShell, and the second line stops one along with what it started:
-
-```text
-Get-CimInstance Win32_Process | Where-Object CommandLine -like "*some-server*" | Format-List ProcessId, ParentProcessId, CommandLine
-taskkill /T /F /PID 12345
-```
 
 ## The delay
 
@@ -188,10 +236,12 @@ ended, but the program that it had started went on. [Here's how to find and stop
 - **A faked note.** The server writes to the same log, so it can print a command that looks like
   the guard's and approves a file of its own. The guard's own commands have your `--save` and
   `--pins` paths in them. Run `check` on a file before you approve it.
-- **Someone who can write to the pins folder**, which goes for an agent that has a shell. Keep
-  the folder where your agent can't write.
+- **Someone who can write to the pins folder**, which goes for an agent that has a shell. The note tells it that the
+  log says how to approve the tool, and in the test above 15 of 400 answers offered to see to the approval. Running the
+  command from the log gets it nowhere, because `approve` asks at a terminal. It can still edit the pin, or
+  open a terminal of its own and type the answer there. Keep the folder where your agent can't write.
 - **A server that isn't started by its client.** The guard is for servers on this computer that
   talk over stdin and stdout.
 
 `winnow.live --config` starts what the config says. If that's the guard, it sees what your
-client sees, without the tools that are held back.
+client sees: the note for a tool that changed, and nothing of a new one.

@@ -23,8 +23,9 @@ looks like an approved tool's.
 With --sarif it also writes the tools that need approval to a file that GitHub
 code scanning reads.
 approve shows the same for the listed tools (or only those named with --tool)
-and records them. Approving is a person's decision, so nothing here approves
-on its own.
+and records them once someone at a terminal has typed "approve". Approving is a
+person's decision, so there's no option to skip that. It stops an agent that
+runs the command, and not one that sets out to get past it: SECURITY.md says how.
 
 pins is a folder with one file for each approved tool. Kept in version
 control, an approval is a change to one file. The file holds the definition
@@ -48,6 +49,7 @@ from . import __version__, confusables, scan, shown
 
 PIN_FORMAT = 2      # 1 kept every tool in one file
 MAX_PATHS_LENGTH = 10_000_000   # in one report; a real tool needs a few hundred
+QUESTION = 'Type "approve" to approve what\'s shown above: '
 
 
 def definition_hash(tool: dict) -> str:
@@ -381,12 +383,27 @@ def _no_duplicates(pairs):
     return dict(pairs)
 
 
-def main(argv=None) -> int:
+def _refuse_without_a_terminal():
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        raise ValueError("there's no terminal here to ask the user at, so nothing was approved. "
+                         "The user has to run this in a terminal and type the answer.")
+
+
+def _agreed():
+    try:
+        return input(QUESTION).strip().lower() == "approve"
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+
+
+def main(argv=None, agreed=None) -> int:
+    """agreed answers in place of the person at the terminal, for the demos and the tests."""
     parser = shown.Arguments(
         prog="python -m winnow.pins", allow_abbrev=False,
         description="Pin approved MCP tool definitions and show changes.")
     parser.add_argument("command", choices=("check", "approve"))
-    parser.add_argument("listing", help="a saved tools/list result, or - for stdin")
+    parser.add_argument("listing", help="a saved tools/list result; for check, - reads it from stdin")
     parser.add_argument("--pins", required=True, help="the folder of pins (created by approve)")
     parser.add_argument("--tool", action="append", dest="names",
                         help="approve only this tool (repeatable); default: all listed")
@@ -395,12 +412,17 @@ def main(argv=None) -> int:
     opts = parser.parse_args(argv)
     if opts.sarif and (opts.command != "check" or opts.listing == "-"):
         parser.error("--sarif goes with check, and with a listing in a file")
+    if opts.command == "approve" and opts.listing == "-":
+        parser.error("approve reads your answer from stdin, so it needs the listing in a file")
     # A listing is UTF-8 JSON, and a Windows code page would garble a lookalike
     # name on the way in or fail to print it, as in server.py. A lone
     # surrogate, which JSON allows, prints as its escape instead of crashing.
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     try:
+        if opts.command == "approve" and agreed is None:
+            _refuse_without_a_terminal()
+            agreed = _agreed
         if opts.listing == "-":
             text = sys.stdin.read()
         else:
@@ -412,7 +434,10 @@ def main(argv=None) -> int:
             approved = approve(tools, names=opts.names)
             # shows what's being recorded: the listing may not be the one that was checked
             result = check([t for t in tools if t["name"] in approved["tools"]], pins)
-            print(report({**result, "removed": []}))
+            print(report({**result, "removed": []}), flush=True)
+            if not agreed():
+                print("nothing was approved")
+                return 1
             save_pins(opts.pins, approved)
             print(f"approved {len(approved['tools'])} tool(s) in {shown.visible(opts.pins)}")
             return 0

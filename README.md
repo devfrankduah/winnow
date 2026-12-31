@@ -34,7 +34,8 @@ python -m winnow.guard_demo
 ```
 
 The demo puts winnow between an app and a small server. The server changes its tool, and the app
-gets a list without that tool. A second demo shows the check that you run yourself:
+gets a note in its place, which says that you have to approve it again. A second demo shows the check
+that you run yourself:
 
 ```bash
 python -m winnow.change_demo
@@ -61,8 +62,8 @@ python -m winnow.live --pins pins --save tools.json -- npx -y some-server
 ```
 
 Winnow asks before it starts the server, prints what each tool says and saves that in
-`tools.json`. Once you've read it, approve it. That writes each tool to a file in the folder
-`pins`:
+`tools.json`. Once you've read it, approve it. Winnow shows it once more, asks you to type `approve`,
+and then writes each tool to a file in the folder `pins`:
 
 ```bash
 python -m winnow.pins approve tools.json --pins pins
@@ -85,8 +86,8 @@ checking every server in a settings file at once, and
 check in GitHub Actions or before a commit.
 
 **To keep a changed tool away from your app**, put `winnow.guard` in front of that command in the
-settings file. [docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md) has
-an example to copy. When it holds a tool back, the app's log for that server says so, with the
+settings file. `python -m winnow.guard_setup` shows the change, or makes it and keeps a copy of the
+file ([docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#turning-it-on)). When it holds a tool back, the app's log for that server says so, with the
 commands to read it and to approve it.
 
 **To give Claude the document tools**, follow
@@ -108,6 +109,9 @@ python tests/test_winnow.py
   order in the description, mostly in plain sentences, it caught 15
   ([docs/evaluation.md](https://github.com/devfrankduah/winnow/blob/main/docs/evaluation.md)). A
   clean scan doesn't mean that a text is safe.
+- **It can't stop an agent that has full access to your shell.** Approving a tool takes an answer typed
+  at a terminal, so an agent can't do it by just running the command. If it runs as you, it can still get around
+  that, for example by editing the file in `pins`. Keep that folder where your agent can't write.
 - **It works with servers that run on your computer.** One that you reach at a web address
   can't be checked or guarded.
 - **It doesn't read PDFs or images**, and its token counts are estimates.
