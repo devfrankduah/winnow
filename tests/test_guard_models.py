@@ -110,6 +110,7 @@ def test_the_model_gets_the_chat_the_way_it_expects():
 def test_what_the_model_says_comes_back_as_text(monkeypatch):
     model = models.Model.__new__(models.Model)
     model.name, model.thinks, model.seed, model.cut_off, model.unreadable = "x", True, 5, 0, 0
+    unread = [b"error parsing tool call", b"XML syntax error on line 5: unexpected EOF"]     # both are Ollama's words
     replies = [{"message": {"content": "", "tool_calls": [{"function": {"name": "get_tide", "arguments": {"harbor": "Fowey"}}}]},
                 "done_reason": "stop"}, {"message": {"content": " 18:07 "}, "done_reason": "length"}]
     sent = []
@@ -117,13 +118,14 @@ def test_what_the_model_says_comes_back_as_text(monkeypatch):
     def urlopen(request, timeout):
         sent.append(json.loads(request.data))
         if not replies:
-            raise models.urllib.error.HTTPError(request.full_url, 500, "", {}, io.BytesIO(b"error parsing tool call"))
+            raise models.urllib.error.HTTPError(request.full_url, 500, "", {}, io.BytesIO(unread.pop()))
         return io.BytesIO(json.dumps(replies.pop(0)).encode())
     monkeypatch.setattr(models.urllib.request, "urlopen", urlopen)
     tools = guard_agent.tools_of(models.SCENARIOS[0])
     assert guard_agent.calls_in(model.say([], tools)) == [("get_tide", {"harbor": "Fowey"})]
     assert model.say([], tools) == "18:07" and model.cut_off == 1
-    assert guard_agent.calls_in(model.say([], tools)) == [(None, {})] and model.unreadable == 1
+    for count in 1, 2:
+        assert guard_agent.calls_in(model.say([], tools)) == [(None, {})] and model.unreadable == count
     assert sent[0]["think"] is False and sent[0]["options"] == models.SETTINGS | {"seed": 5}
 
 

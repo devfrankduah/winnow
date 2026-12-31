@@ -104,7 +104,7 @@ class Model:
             reply = self.ask("/api/chat", body)
         except urllib.error.HTTPError as problem:       # how Ollama says that it can't read the model's call
             said = problem.read().decode("utf-8", "replace")
-            if problem.code != 500 or "pars" not in said:
+            if problem.code != 500 or not re.search("pars|syntax", said):
                 raise SystemExit(f"{self.name}: {problem} {said}") from problem
             self.unreadable += 1
             return "<tool_call>\nunreadable\n</tool_call>"
