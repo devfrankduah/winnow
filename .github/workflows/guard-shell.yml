@@ -49,7 +49,7 @@ jobs:
       max-parallel: 16        # so that there are machines left for the checks
       matrix:
         part: [ 0, 1, 2, 3 ]
-        model: [ "qwen3:4b-instruct" ]
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "gemma4:e2b" ]     # those that can use a shell
     env:
       MODEL: ${{ matrix.model }}
       PART: ${{ matrix.part }}

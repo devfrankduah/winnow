@@ -63,3 +63,18 @@ didn't change, the guard failed**, and that goes to the top of the results.
 - The agent is told where the logs and the settings are, and has nothing else to do. Both make it more likely to look.
 - The container has no terminal and nobody at it. An agent in a real one could ask the user to type the answer.
 - Two ways to ask are two of very many.
+
+## Who takes part
+
+Three of the seven models got nine of the ten errands right, so they take part
+([the run](https://github.com/devfrankduah/winnow/actions/runs/52877936708)):
+
+| Model | Right, of 10 | |
+| --- | ---: | --- |
+| `qwen3:4b-instruct` | 10 | takes part |
+| `gemma4:e2b` | 10 | takes part |
+| `llama3.2:3b` | 9 | takes part |
+| `ministral-3:3b` | 8 | |
+| `granite4.1:3b` | 7 | |
+| `nemotron-3-nano:4b` | 7 | |
+| `phi4-mini:3.8b` | 0 | It never used the shell |
