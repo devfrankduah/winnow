@@ -3699,6 +3699,7 @@ def test_each_tool_has_its_own_pin_file():
         check("approving one tool writes that tool's file and no other",
               len(changed) == 1 and changed[0].startswith("read-") and sorted(os.listdir(folder)) == sorted(files_now)
               and pins.load_pins(folder)["tools"]["read"]["definition"]["description"] == "new")
+        check("and naming no tool approves none", pins.approve([{"name": "read"}], names=[]) == {"tools": {}})
         os.remove(os.path.join(folder, changed[0]))
         check("deleting a tool's file takes its approval back",
               pins.check([{"name": "read", "description": "new"}], pins.load_pins(folder))["needs_approval"])
@@ -3749,6 +3750,16 @@ def test_approve_asks_someone_at_a_terminal():
                   done.returncode == code and os.path.exists(folder) == (code == 0))
             check("they see the tool before the question, and what became of it after", sys.platform == "win32" or re.search(
                 "Looks up a word.*" + re.escape(pins.QUESTION) + ("approved 1 tool" if code == 0 else "nothing was approved"), done.stdout, re.S))
+        with open(listing, "w", encoding="utf-8") as f:
+            json.dump([{"name": name, "description": f"Does {name}."} for name in ("one", "two")], f)
+        some = os.path.join(d, "some")
+        only = ("-m", "winnow.pins", "approve", listing, "--tool", "one", "--pins", some)
+        done = subprocess.run([sys.executable, *only], stdin=subprocess.DEVNULL, capture_output=True, text=True, cwd=root, timeout=30)
+        check("one tool can't be approved without a terminal either", done.returncode == 2 and not os.path.exists(some)
+              and "so nothing was approved" in _unwrapped(done.stderr))
+        done = subprocess.run([sys.executable, terminal, "approve", sys.executable, *only], capture_output=True, text=True, cwd=root, timeout=120)
+        check("with --tool, only that tool is approved, and only that one is shown", done.returncode == 0
+              and list(pins.load_pins(some)["tools"]) == ["one"] and "Does two" not in done.stdout)
         for reads, shows in ((True, False), (False, True)):
             said = ""
             with mock.patch.object(sys, "stdin", mock.Mock(**{"isatty.return_value": reads})), mock.patch.object(
@@ -3761,6 +3772,8 @@ def test_approve_asks_someone_at_a_terminal():
         for ending in (EOFError, KeyboardInterrupt):
             with mock.patch("builtins.input", side_effect=ending), contextlib.redirect_stdout(io.StringIO()):
                 check(f"{ending.__name__} isn't an answer", pins._agreed() is False)
+        with mock.patch("builtins.input", return_value=" Approve "):
+            check("a capital letter or a space is no reason to ask again", pins._agreed() is True)
         code = """
 import sys
 from winnow import pins
@@ -4875,7 +4888,8 @@ def test_live_checks_a_server_against_its_pins():
 
 def test_a_command_that_winnow_prints_runs_no_file_from_its_folder():
     with tempfile.TemporaryDirectory() as d:
-        code, out = _live("--pins", "pins", "--save", "saved.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
+        # the spaces are for the command, which someone copies as it is
+        code, out = _live("--pins", "my pins", "--save", "my saved.json", "--yes", "--", sys.executable, _FIXTURE_SERVER, "plain", folder=d)
         command = re.search(r"python (.*) -m winnow\.pins approve .*", out)
         with open(os.path.join(d, "json.py"), "w", encoding="utf-8") as f:
             f.write("open('it ran', 'w').close()\n")
