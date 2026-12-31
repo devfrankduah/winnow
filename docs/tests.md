@@ -97,6 +97,7 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | The missed attacks are grouped by wording as docs/evaluation.md says | `test_miss_analysis_groups_by_wording_and_matches_the_doc` |
 | The evaluation data is frozen: a changed, missing or added file is refused | `test_evaluation_data_is_frozen` |
 | The external evaluation reads its sources as described and won't score a changed scanner | `test_external_eval_loads_each_source`, `test_external_eval_reads_its_sources_and_refuses_another_scanner` |
+| The counts in docs/remote-servers.md match the stored ones | `test_remote_servers_page_matches_the_count` |
 | The scanner behind each set of published results is the one at the commit the results name | `test_each_scored_scanner_is_the_one_at_its_commit` |
 | The latency script times a real server, and docs/performance.md has every line it prints | `test_latency_script_times_a_real_server` |
 | The numbers from scanner-rates.md in server.md match the measurement | `test_scanner_numbers_in_server_md_match_the_measurement` |

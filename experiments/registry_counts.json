@@ -1,0 +1,19 @@
+{
+ "read": "2026-12-31T01:25:39+00:00",
+ "from": "https://registry.modelcontextprotocol.io/v0.1/servers?limit=100&version=latest",
+ "entries": 112556,
+ "active": 110831,
+ "ways": {
+  "remote": 74510,
+  "stdio": 28152,
+  "stdio + remote": 6506,
+  "not said": 903,
+  "web package": 384,
+  "stdio + web package + remote": 181,
+  "stdio + web package": 143,
+  "web package + remote": 52
+ },
+ "publishers": 69458,
+ "publishers with only web servers": 50378,
+ "most by one publisher": 4409
+}

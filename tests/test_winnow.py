@@ -2897,6 +2897,27 @@ def test_evaluation_doc_matches_the_third_set():
     check(f"docs/server.md says {claim!r}", claim in doc)
 
 
+def test_remote_servers_page_matches_the_count():
+    from experiments import registry_count
+    root = pathlib.Path(__file__).resolve().parent.parent
+    page, found = (root / "docs" / "remote-servers.md").read_text(encoding="utf-8"), json.loads(registry_count.RESULTS.read_text(encoding="utf-8"))
+    ways, active = found["ways"], found["active"]
+    rows = [ways["remote"], ways["stdio"], ways["stdio + remote"]]
+    for number in [*rows, active - sum(rows)]:
+        check(f"the table has {number:,}", f"| {number:,} | {number / active:.1%} |" in page)
+    only = sum(number for way, number in ways.items() if registry_count.is_only_web(way))
+    own, all_own = found["publishers with only web servers"], found["publishers"]
+    check("and so does the text", f"{active:,} active ones" in page and f"**For {only:,} of them, {only / active:.1%}," in page
+          and f"{own:,} of {all_own:,} ({own / all_own:.1%})" in page and f"{found['most by one publisher']:,}. Counted" in page)
+    listed = [{"server": {"name": name, "packages": kinds and [{"transport": {"type": kind}} for kind in kinds], "remotes": remotes},
+               "_meta": {"io.modelcontextprotocol.registry/official": {"status": status}}} for name, kinds, remotes, status in (
+        ("a/1", ["stdio", "sse"], [{}], "active"), ("a/2", [], [{}, {}], "active"), ("b/1", ["streamable-http"], None, "active"),
+        ("c/1", None, None, "active"), ("c/2", ["stdio"], None, "deprecated"))]
+    check("each server is counted once, and one that's withdrawn isn't", registry_count.counts(listed) == {
+        "entries": 5, "active": 4, "ways": {"stdio + web package + remote": 1, "remote": 1, "web package": 1, "not said": 1},
+        "publishers": 3, "publishers with only web servers": 1, "most by one publisher": 2})
+
+
 def test_every_test_that_the_docs_name_exists():
     root = pathlib.Path(__file__).resolve().parent.parent
     there = {name for path in (root / "tests").glob("test_*.py") for name in [path.stem, *re.findall(

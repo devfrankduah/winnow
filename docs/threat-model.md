@@ -60,6 +60,7 @@ These are the ways I know. The first two are the easiest.
 - **Someone who can merge.** If your pins are in a repository, a pull request that changes a pin is an approval. Read it like
   one.
 - **A server at a web address.** The guard only runs servers on your computer.
+  [Two thirds of the public registry](remote-servers.md) can't run there.
 
 ## Attacks on winnow
 
