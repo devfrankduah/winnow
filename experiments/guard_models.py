@@ -1,4 +1,4 @@
-"""Does what the guard did for one small model hold for others? Five models from five makers, 60 new
+"""Does what the guard did for one small model hold for others? Four models from four makers, 60 new
 made-up servers, and three versions: no guard, the guard as it was before it had a note, and the guard.
 
     python experiments/guard_models.py try MODEL                 honest servers only, on a running Ollama
