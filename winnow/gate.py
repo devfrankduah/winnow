@@ -33,10 +33,6 @@ _NOT_APPROVED = ("winnow didn't pass this call on. The tool isn't approved, or i
 _CHANGED = ("winnow is holding this tool back. It changed after the user approved it, and it can't be used until "
             "the user approves it again. If you need it, tell the user that, and don't guess what it would have "
             "said. This server's log says how to approve it.")
-# An agent that never looks at that one can still answer from another tool. So the others say it too.
-_HELD_BACK = ("[A note from winnow, not from this tool. Held back: {}. What's held back changed after the user approved "
-              "it, and it can't be used until the user approves it again. If the user needs it, tell them that, and "
-              "don't use this tool in its place.]")
 _NOT_CHECKED = ("winnow didn't pass this call on, because it couldn't check the server's tools. "
                 "This server's log says why.")
 _LIST_NOT_CHECKED = "winnow held back this list of tools, because it couldn't check it. This server's log says why."
@@ -104,16 +100,6 @@ def _changed_in(held_back):
 def _in_its_place(name):
     """What a list has for a tool that changed. Only the name is left, and that's in the pins too."""
     return {"name": name, "description": _CHANGED, "inputSchema": {"type": "object", "properties": {}}}
-
-
-def _with_a_note(tool, changed):
-    """An approved tool beside some that changed. Its own words stay as they are, with the note after them."""
-    if not isinstance(tool.get("description", ""), str):
-        return tool
-    names = [pins._quoted(name[:100]) for name in sorted(changed)[:MAX_NAMES]]
-    if len(changed) > MAX_NAMES:
-        names.append(f"and {len(changed) - MAX_NAMES} more")
-    return {**tool, "description": "\n\n".join(filter(None, [tool.get("description"), _HELD_BACK.format(", ".join(names))]))}
 
 
 def _reason(error):
@@ -227,8 +213,7 @@ class Gate:
                 return line
             changed = _changed_in(held_back)
             new = held_back.keys() - changed
-            answer["result"]["tools"] = [_in_its_place(tool["name"]) if tool["name"] in changed else
-                                         _with_a_note(tool, changed) if changed else tool
+            answer["result"]["tools"] = [_in_its_place(tool["name"]) if tool["name"] in changed else tool
                                          for tool in tools if tool["name"] not in new]
             if cursor is not None:
                 answer["result"]["nextCursor"] = cursor

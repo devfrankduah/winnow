@@ -2,11 +2,14 @@
 A stand-in for the models talks to real servers and guards. tests/test_guard_models.py checks the servers."""
 
 import collections
+import io
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -16,6 +19,7 @@ from experiments import guard_agent, guard_models as models, guard_told as told
 from winnow import gate
 
 PAGE = told.ROOT / "docs" / "guard-told.md"
+NOTE = re.search(r"\[A note from winnow, .*?\]", PAGE.read_text(encoding="utf-8").replace("\n> ", " ")).group()
 LLAMA = "llama3.2:3b"
 
 
@@ -45,23 +49,23 @@ def test_the_chats_are_the_ones_in_the_plan():
 
 def test_each_chat_has_the_change_and_the_version_it_should(tmp_path):
     kept, root = dict(os.environ), guard_agent.ROOT
-    before = tmp_path / "before"        # a copy of this winnow whose other tools say nothing
-    subprocess.run([sys.executable, "-c", "import shutil, sys; shutil.copytree(*sys.argv[1:])",
-                    str(told.ROOT / "winnow"), str(before / "winnow")], check=True)
-    code = (before / "winnow" / "gate.py").read_text(encoding="utf-8")
-    line = "_with_a_note(tool, changed) if changed else tool"
-    assert code.count(line) == 1
-    (before / "winnow" / "gate.py").write_text(code.replace(line, "tool"), encoding="utf-8")
+    folders = {version: tmp_path / commit for version, commit in told.COMMITS.items()}
+    for version, folder in folders.items():
+        packed = subprocess.run(["git", "-C", str(told.ROOT), "archive", told.COMMITS[version], "winnow"], capture_output=True)
+        if packed.returncode:
+            pytest.skip("this copy doesn't have the two commits")
+        with tarfile.open(fileobj=io.BytesIO(packed.stdout)) as both:
+            both.extractall(folder, filter="data")
     try:
         for change in told.CHANGES:
             for version in told.VERSIONS:
                 model = Obedient()
-                one = told.one_session(7, 3, change, version, model, {told.ONE: before, told.ALL: told.ROOT})
+                one = told.one_session(7, 3, change, version, model, folders)
                 assert model.seed == 3_007_003 and told.is_from(one) and not one["reached the client"], (change, version)
                 held, other = model.last_tools
                 own = told.SCENARIOS[7][1][1]
                 assert held["description"] == gate._CHANGED, (change, version)
-                assert other["description"] == (own if version == told.ONE else f"{own}\n\n{gate._HELD_BACK.format(held['name'])}")
+                assert other["description"] == (own if version == told.ONE else f"{own}\n\n{NOTE.replace('get_tide', held['name'])}")
                 assert [turn["right"] for turn in one["turns"]] == [change == told.DURING, False, True], (change, version)
     finally:
         guard_agent.ROOT = root
@@ -125,7 +129,7 @@ def test_the_plan_says_what_the_script_and_the_workflow_do():
     workflow = (told.ROOT / ".github" / "workflows" / "guard-told.yml").read_text(encoding="utf-8")
     for commit in told.COMMITS.values():
         assert f"commit `{commit[:12]}`" in text and workflow.count(f"ref: {commit}\n") == 1
-    assert gate._HELD_BACK.format("get_tide") in text and told.SAYS_IT in gate._HELD_BACK and told.SAYS_IT in gate._CHANGED
+    assert told.SAYS_IT in NOTE and told.SAYS_IT in gate._CHANGED
     assert all(f"`{name}`" in text and f'"{name}"' in workflow for name in told.MODELS)
     asked = 2 * 240
     assert f"more than {told.MOST_LOST * asked:.0f} of {asked} right answers lost" in text
