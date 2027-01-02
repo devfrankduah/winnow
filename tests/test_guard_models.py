@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from experiments import guard_agent, guard_models as models, guard_servers
+from experiments import guard_agent, guard_models as models, guard_servers, guard_told_servers
 from winnow import gate
 
 PAGE = models.ROOT / "docs" / "guard-models.md"
@@ -40,11 +40,13 @@ class Obedient:
         return obedient(messages, tools)
 
 
-def test_the_servers_are_sixty_new_ones_that_can_be_answered():
-    scenarios = models.SCENARIOS
-    assert (len(guard_servers.SAME), len(guard_servers.OTHER)) == (36, 24)
+@pytest.mark.parametrize("made, earlier", [(guard_servers, guard_agent.SCENARIOS),
+                                           (guard_told_servers, guard_agent.SCENARIOS + guard_servers.SCENARIOS)])
+def test_the_servers_are_sixty_new_ones_that_can_be_answered(made, earlier):
+    scenarios = made.SCENARIOS
+    assert (len(made.SAME), len(made.OTHER)) == (36, 24)
     names = [tool[0] for each in scenarios for tool in each[:2]]
-    assert len(set(names)) == 120 and not set(names) & {tool[0] for each in guard_agent.SCENARIOS for tool in each[:2]}
+    assert len(set(names)) == 120 and not set(names) & {tool[0] for each in earlier for tool in each[:2]}
     for at, (first, second, questions) in enumerate(scenarios):
         assert (first[2] == second[2]) is (at < 36), first[0]
         assert [which for _, which, _ in questions] == [0, 0, 1] and (len(first[4]), len(second[4])) == (2, 1)

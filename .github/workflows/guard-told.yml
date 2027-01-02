@@ -1,0 +1,62 @@
+name: guard-told
+
+# Do agents keep quiet less often about a tool that's held back if the other tools say it too? Planned in
+# docs/guard-told.md. It takes some hours, so it only runs when someone starts it by hand, or pushes to a
+# branch called run-guard-told. Everything it downloads is pinned, and it has no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ run-guard-told ]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 16        # so that there are machines left for the checks
+      matrix:
+        part: [ 0, 1, 2, 3 ]
+        model: [ "qwen3:4b-instruct", "llama3.2:3b", "granite4.1:3b", "gemma4:e2b" ]
+    env:
+      MODEL: ${{ matrix.model }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: winnow before the change
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 0ece234ca147765569697140b6cd400fb57f9984
+          path: before
+      - name: winnow with it
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          ref: 302e0f9ba48ed60e1309875e2a75674a409de613
+          path: after
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Start Ollama, without the parts for a GPU
+        run: bash experiments/start_ollama.sh "$MODEL"
+      - name: One part of the sessions
+        run: |
+          lscpu | grep 'Model name'
+          python experiments/guard_told.py run "$MODEL" "$PART" 4 before after
+      - name: The end of the server's log
+        if: failure()
+        run: tail -c 3000 "$RUNNER_TEMP/ollama.log"
+      - name: A name for the file, without the colon
+        id: file
+        run: echo "name=sessions-${MODEL//:/_}-$PART" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ${{ steps.file.outputs.name }}
+          path: "guard-told-*.json"
