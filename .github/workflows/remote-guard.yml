@@ -1,0 +1,53 @@
+name: remote-guard
+
+# The guard in front of servers at a web address: first my own small ones, on Linux, a Mac and Windows,
+# then three public ones that want no login. Those are only asked for their lists of tools.
+# docs/remote-servers.md has the result. There are no secrets here, and it runs when someone starts it
+# by hand or when a pull request changes it or the guard.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [ .github/workflows/remote-guard.yml, experiments/remote_servers.py, tests/test_remote.py, tests/web_server.py,
+             winnow/remote.py, winnow/guard.py, winnow/gate.py ]
+
+permissions:
+  contents: read
+
+jobs:
+  own-servers:
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, macos-latest, windows-latest ]
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python tests/test_remote.py
+
+  public-servers:
+    needs: own-servers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: python experiments/remote_servers.py run | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: remote-servers
+          path: experiments/remote_servers_results.json
