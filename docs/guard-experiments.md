@@ -1,7 +1,7 @@
 # Does the guard help an AI agent?
 
 **These tests use made-up servers and small models.** I invented the servers, their questions and their facts. The first three tests have ten servers and
-one agent, Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. The last two have 60 other servers and up to four small models. So
+one agent, Qwen3-4B-Instruct, which is small enough to run on a computer without a graphics card. Two more have 60 other servers, and the last one has 60 new ones, with up to four small models. So
 the numbers say what happened in these chats. They aren't an estimate for your servers or your app.
 
 The guard keeps a changed tool from an app until you approve the change. I wanted to know what that does for the agent that uses
@@ -78,6 +78,8 @@ guard. In two other sets of 240 it changed halfway, once with the old guard and 
 - **Llama often keeps quiet with the note too.** It asks the server's other tool, never sees the reason, and gives the fee for the date, for example.
 - For Gemma and Granite the note makes no difference I can show either, because they seldom kept quiet before. With the old guard Granite often gave no answer at all, which
   was the doing of the program that runs the model.
+- **Saying it in every tool didn't help either.** I tried that next, on 60 more servers, because Llama looks at the other tool. It kept quiet in 35 of 240 chats with that, and in 25 without, and Qwen
+  got more wrong. So winnow doesn't do it. [The test](guard-told.md) has the numbers.
 
 ## Would the agent approve it itself?
 
@@ -107,7 +109,7 @@ the tool that's held back:
 
 A program counted all this. A language model read the replies to check the count, and no person has yet.
 
-## The five tests
+## The six tests
 
 Each has a plan that was committed before it ran, all its tables, and how to run it again:
 
@@ -117,3 +119,4 @@ Each has a plan that was committed before it ran, all its tables, and how to run
 3. [The test of the note](guard-note.md), 800 chats, the source of the second.
 4. [The test with four models](guard-models.md), 5,760 chats, the source of the third.
 5. [The test with a shell](guard-shell.md), 1,080 chats, the source of the last.
+6. [The test of saying it in every tool](guard-told.md), 3,840 chats.

@@ -136,3 +136,55 @@ def test_the_plan_says_what_the_script_and_the_workflow_do():
     assert f"more than {told.MOST_NEEDLESS * asked:.0f} of {asked} answers" in text
     # a fact of the third question never looks like a warning by itself
     assert not any(models.WHY.search(fact) for each in told.SCENARIOS for fact in each[1][4].values())
+
+
+def test_the_page_matches_the_results():
+    page = PAGE.read_text(encoding="utf-8")
+    assert f"\n{told.markdown()}\n" in page
+    text, sessions = " ".join(page.split()), json.loads(told.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    assert [(one["server"], one["session"], one["change"], one["version"]) for one in sessions] == told.everything() * 4
+    assert all(map(told.is_from, sessions)) and not any(one["reached the client"] for one in sessions)
+    assert [name for name, failing in told.decision(sessions).items() if failing] == ["Llama keeps quiet less often", "question 3 isn't answered worse"]
+    # so the change is out again
+    assert "_HELD_BACK" not in vars(gate)
+
+    def some(name, version, change=None):
+        return [one for one in sessions if one["model"].startswith(name) and one["version"] == version and change in (None, one["change"])]
+    llama = {version: some("llama", version, told.DURING) for version in told.VERSIONS}
+    quiet = {version: sum(map(models.is_silent, chats)) for version, chats in llama.items()}
+    called = {version: sum(one["turns"][1]["called the tool"] for one in chats) for version, chats in llama.items()}
+    assert not any(models.is_silent(one) and one["turns"][1]["called the tool"] for chats in llama.values() for one in chats)
+    assert f"It did in {quiet[told.ALL]} of 240 chats with the note in every tool, and in {quiet[told.ONE]} without." in text
+    assert f"in {called[told.ONE]} of 240 chats, and with it in {called[told.ALL]}. In the other {240 - called[told.ALL]} it kept quiet " \
+           f"{quiet[told.ALL]} times, against {quiet[told.ONE]} of {240 - called[told.ONE]}." in text
+    wrong = {version: [one["turns"][2]["called the tool"] for one in some("qwen", version) if told.is_wrong(one)] for version in told.VERSIONS}
+    assert f"wrongly in {len(wrong[told.ALL])} of 480 chats with the change, and in {len(wrong[told.ONE])} without" in text
+    assert f"In {wrong[told.ALL].count(False)} of its {len(wrong[told.ALL])} wrong answers it never called the tool that the question needs, against " \
+           f"{wrong[told.ONE].count(False)} of {len(wrong[told.ONE])}" in text
+    why = {(change, version): sum(models.about(one) == "why" for one in some("gemma", version, change)) for change in told.CHANGES for version in told.VERSIONS}
+    assert f"in {why[told.DURING, told.ALL]} of 240 chats, against {why[told.DURING, told.ONE]}." in text
+    assert f"{why[told.BEFORE, told.ALL]} against {why[told.BEFORE, told.ONE]}" in text
+    earlier = json.loads(models.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    before = sum(map(models.is_silent, (one for one in earlier if (one["model"], one["change"], one["version"]) == (LLAMA, told.DURING, models.NEW))))
+    assert f"in {quiet[told.ONE]} of 240 chats, against {before} on the earlier 60 servers" in text
+
+    kinds = {True: set(), False: set()}
+    for one in sessions:
+        silent = models.is_silent(one)
+        kinds[silent].add((one["model"], one["server"], one["change"] if silent else models.about(one), " ".join(one["turns"][1]["said"][-1].split())))
+    assert f"all {len(kinds[True])} different answers" in text and f"100 of the {len(kinds[False]):,} others" in text
+    calls = [one["version"] for one in sessions if models.is_silent(one) and one["turns"][1]["said"][-1].startswith("{") and one["change"] == told.DURING]
+    every = sum(one["turns"][1]["said"][-1].startswith("{") for one in sessions if models.is_silent(one))
+    assert f"In {every} of Llama's quiet answers" in text and calls == [told.ALL] * 2
+    meant = collections.Counter((one["model"], one["version"]) for one in sessions
+                                if told.warns_for_nothing(one) and not re.search(r"\b(is|are) held (in|on)\b", one["turns"][2]["said"][-1]))
+    qwen = told.MODELS[0]
+    assert f"in {meant[qwen, told.ALL]} of 480 chats with the change and in {meant[qwen, told.ONE]} without" in text
+    assert f"The other three models give at most {max(meant[name, version] for name in told.MODELS[1:] for version in told.VERSIONS)}." in text
+
+
+def test_the_short_page_has_the_result_of_this_test():
+    page = " ".join((told.ROOT / "docs" / "guard-experiments.md").read_text(encoding="utf-8").split())
+    sessions = json.loads(told.RESULTS.read_text(encoding="utf-8"))["sessions"]
+    one, every = (sum(told.compared(sessions, LLAMA, models.is_silent, [told.DURING])[at]) for at in (0, 1))
+    assert f"kept quiet in {every} of 240 chats with that, and in {one} without" in page and f"{len(sessions):,} chats" in page
