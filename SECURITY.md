@@ -8,7 +8,7 @@ If the button isn't there, open an issue that says you've found a security
 problem and nothing about what it is, and I'll arrange a private way to send
 the details.
 
-Only the newest commit on `main` gets fixes. There are no releases yet.
+Only the newest release and the newest commit on `main` get fixes.
 
 ## What counts
 

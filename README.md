@@ -52,7 +52,12 @@ terminal. On Debian and Ubuntu you also need the `python3-venv` package.
 
 ## Use it
 
-There's no release yet, so all of this runs from your clone.
+These commands work in your clone, as above. Without one, install winnow from PyPI, where it's called
+`winnow-mcp` (`winnow` there is another project):
+
+```text
+pip install winnow-mcp
+```
 
 **To check a server**, you need the command that starts it. It's in your app's settings file, for
 Claude Desktop `claude_desktop_config.json`, as `command` and `args`. Put it after `--`:
@@ -90,6 +95,15 @@ settings file. `python -m winnow.guard_setup` shows the change, or makes it and 
 file ([docs/guard.md](https://github.com/devfrankduah/winnow/blob/main/docs/guard.md#turning-it-on)). When it holds a tool back, the app's log for that server says so, with the
 commands to read it and to approve it.
 
+Some apps don't keep that log. (Codex's app server doesn't, at its normal settings.) The guard also saves the
+server's tools in the folder you gave to `--pins`. For a server called `files`, the file's name is `files-`, then 32
+letters and digits, then `.json`. If there are several, take the newest. Run these, with that name:
+
+```text
+python -P -m winnow.pins check pins/files-HASH.json --pins pins/files
+python -P -m winnow.pins approve pins/files-HASH.json --pins pins/files
+```
+
 **To give Claude the document tools**, follow
 [docs/server.md](https://github.com/devfrankduah/winnow/blob/main/docs/server.md). To see what
 they do with a file of yours first, or to run the tests:
@@ -112,6 +126,8 @@ python tests/test_winnow.py
 - **It can't stop an agent that has full access to your shell.** Approving a tool takes an answer typed
   at a terminal, so an agent can't do it by just running the command. If it runs as you, it can still get around
   that, for example by editing the file in `pins`. Keep that folder where your agent can't write.
+- **It can't make your agent tell you about a change.** The note in place of a changed tool asks the agent to
+  tell you, and that doesn't work with every model. One that I tried still often didn't say that anything was missing.
 - **It works with servers that run on your computer.** One that you reach at a web address
   can't be checked or guarded.
 - **It doesn't read PDFs or images**, and its token counts are estimates.

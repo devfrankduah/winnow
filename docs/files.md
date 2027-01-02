@@ -98,7 +98,7 @@
 - `action.yml` and `.pre-commit-hooks.yaml`: the pin check for GitHub Actions and
   for pre-commit. `server.json` describes the server for the MCP registry, and
   `.github/workflows/publish.yml` publishes to PyPI when someone starts it by
-  hand. Nothing has been published yet.
+  hand.
 - `claude_desktop_config.example.json`: the client config shown in `docs/server.md`.
   `Makefile`: `make serve`, `make demo`, `make test` and `make clean`.
 - `pyproject.toml`: the package metadata (no dependencies, and what the tests use).

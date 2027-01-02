@@ -6,11 +6,13 @@ This runs without pytest too:
 """
 
 import contextlib
+import glob
 import io
 import json
 import os
 import pathlib
 import stat
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -134,6 +136,9 @@ def test_guard_setup_explains_what_it_cant_write():
         words = _in_front(path, "docs")
         check("for TOML it shows the entry, to copy", code == 0 and "docs becomes" in said and "by hand" in said
               and shown == {"command": words[0], "args": [*words[1:], "npx", "-y", "docs"]})
+        own = os.path.join(str(path.parent), "pins", "docs")
+        check("and how to approve a tool if the client keeps no log",
+              all(live.pins_command(what, own + "-HASH.json", own) in said.split("\n") for what in ("check", "approve")))
         code, said = _run(path, "--write")
         check("and it doesn't write it", code == 2 and path.read_text() == toml and len(os.listdir(path.parent)) == 1)
     with _config(JSONC) as path:
@@ -211,9 +216,17 @@ def test_guard_setup_makes_a_config_that_works():
             json.dump({"mcpServers": {"some server": {"command": sys.executable, "args": ["-m", "winnow.server"], "env": {"PYTHONPATH": ROOT}}}}, f)
         plain, = configs.servers_in(configs.read(str(path)))
         tools = live.list_tools(plain)
-        _run(path, "--write", folder=os.path.join(folder, "pins"))
+        _, said = _run(path, "--write", folder=os.path.join(folder, "pins"))
         guarded, = configs.servers_in(configs.read(str(path)))
         check("with nothing approved, the client gets no tools", len(tools) == 4 and live.list_tools(guarded) == [])
+        own = os.path.join(folder, "pins", live.folder_name("some server"))
+        saved, = glob.glob(glob.escape(own) + "-*.json")
+        printed = [line.replace("HASH", saved.removeprefix(own + "-").removesuffix(".json")) for line in said.split("\n")]
+        check("without the log, the commands it printed name the file that the guard saved",
+              all(live.pins_command(what, saved, own) in printed for what in ("check", "approve"))
+              and len(os.path.basename(saved)) == len(os.path.basename(own) + "-.json") + 32)
+        shows = subprocess.run([sys.executable, "-m", "winnow.pins", "check", saved, "--pins", own], cwd=ROOT, capture_output=True, timeout=30)
+        check("and check shows its tools", shows.returncode == 1 and all(tool["name"].encode() in shows.stdout for tool in tools))
         # where winnow.live --config would put them
         pins.save_pins(os.path.join(folder, "pins", live.folder_name("some server")), pins.approve(tools[:1]))
         check("and then only the one that's approved", live.list_tools(guarded) == tools[:1])

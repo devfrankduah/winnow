@@ -6,8 +6,8 @@ or that changed since you approved it, can't be used until you approve it.
 
 ## Turning it on
 
-Winnow can change your client's config for you. Install it first, from your clone with
-`python -m pip install .`, because the client starts the guard from another folder. Then:
+Winnow can change your client's config for you. Install it first with `pip install winnow-mcp`, because the
+client starts the guard from another folder. Then:
 
 ```bash
 python -m winnow.guard_setup path/to/config.json --pins ~/pins
@@ -56,9 +56,10 @@ before, and its log goes where it went before.
 
 With no pins yet, every tool is held back. The guard saves the server's whole list and puts the
 two commands to run in the client's log for that server: `winnow.pins check`, which shows you
-each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It has to be
-you, in a terminal: an agent that runs the command gets an error. After you approve, have the client connect again, so
-that it asks for the list.
+each definition, and `winnow.pins approve`, which shows them too and asks you to type `approve`. It wants
+that answer from a terminal, so an agent that only runs the command gets an error. One with full access to your shell
+[can still get around it](#what-gets-past-it). After you approve, have the client connect again, so that it asks for
+the list.
 
 The file is `files-` and a hash of the list, for `--save files.json`. If the server changes a tool
 while you read, the new list gets another name and the first file is removed. So `approve`
@@ -99,10 +100,9 @@ A call to it gets the same words, as an error of the tool. MCP says that clients
 those errors, and leaves it open for the protocol's own. Nothing in the note comes from the changed tool. Its
 name is the one you approved.
 
-In [a test](https://github.com/devfrankduah/winnow/pull/68) with a small model, a tool was held back in the middle of
-400 chats. The agent then said each time that something was missing, and in 375 chats that the tool was held back or had
-to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
-and 59 of those were wrong.
+**The note doesn't work with every model.** It did with the first small one I tried. Another still often didn't say
+that anything was missing, with the note in place. So don't count on your agent to tell you. The guard's log does, if
+your client keeps it.
 
 A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
 has it.
@@ -236,9 +236,9 @@ ended, but the program that it had started went on. [Here's how to find and stop
   the guard's and approves a file of its own. The guard's own commands have your `--save` and
   `--pins` paths in them. Run `check` on a file before you approve it.
 - **Someone who can write to the pins folder**, which goes for an agent that has a shell. The note tells it that the
-  log says how to approve the tool, and in the test above 15 of 400 answers offered to see to the approval. Running the
-  command from the log gets it nowhere, because `approve` asks at a terminal. It can still edit the pin, or
-  open a terminal of its own and type the answer there. Keep the folder where your agent can't write.
+  log says how to approve the tool. Running the command from the log gets it nowhere, because `approve` asks at a
+  terminal. It can still edit the pin, or open a terminal of its own and type the answer there. Keep the folder where
+  your agent can't write.
 - **A server that isn't started by its client.** The guard is for servers on this computer that
   talk over stdin and stdout.
 

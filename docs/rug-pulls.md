@@ -109,14 +109,14 @@ check fails when a tool in it changed or is new:
     pins: pins
 ```
 
-Put the full id of a commit you've read in place of `<commit>`. There are no releases to
-point to, and a branch can change under you. The action needs Python 3.11, installs
+Put the full id of a commit you've read in place of `<commit>`. A branch can change under
+you, and winnow's releases are on PyPI only. The action needs Python 3.11, installs
 nothing and only reads those two paths. CI runs it on Ubuntu. I haven't tried it on a
 Windows runner.
 
 Saving the listing is up to you, because it means starting the server. Do it in the same
 job, just before the check: a `tools.json` kept in the repository says nothing about what
-the server sends today. With a clone of winnow in the job, `winnow.live` starts the
+the server sends today. With winnow installed in the job, `winnow.live` starts the
 server, saves the listing and makes the same check:
 
 ```bash

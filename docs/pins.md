@@ -128,8 +128,9 @@ it connects. The guard, described next, is for that.
 
 `winnow.guard` does sit in between. Your client starts it in place of the server, and it
 starts the server. A tool that's new is left out of the list your client gets. One that changed
-since you approved it has a note in its place, which tells your agent to ask you. Calls to either
-don't reach the server, and everything else goes on as it was.
+since you approved it has a note in its place, which tells your agent to ask you, though
+[not every model does](guard.md#what-your-agent-is-told). Calls to either don't reach the server, and
+everything else goes on as it was.
 [docs/guard.md](guard.md) has a config to
 copy, what happens when something goes wrong, and what gets past it. To watch it on a small
 server of its own first:

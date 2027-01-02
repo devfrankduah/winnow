@@ -26,7 +26,7 @@ import subprocess
 import sys
 
 from . import configs, pins, shown
-from .live import folder_name, without_values
+from .live import folder_name, pins_command, without_values
 
 # -E and -P: neither a variable that's meant for the server nor a file in the project that's
 # open can decide which code the guard runs
@@ -149,6 +149,17 @@ def _show(server, entry, words, toml):
         _say("  The file has the values that aren't shown here, and they stay in it.")
 
 
+def _say_how_to_approve(server, folder):
+    _say("Restart your client. Tools that you haven't approved are held back, and the client's log for each server "
+         "has the commands to read and approve them.")
+    _say("Some clients don't keep that log. (Codex's app server doesn't, at its normal settings.) The guard also saves "
+         f"each server's tools in {os.path.abspath(folder)}. For {pins._quoted(server.name)}, run these, with the 32 "
+         "letters and digits from the file's name in place of HASH. If there are several files, take the newest.")
+    own = os.path.join(os.path.abspath(folder), folder_name(server.name))
+    for what in "check", "approve":     # to copy, so they aren't wrapped
+        print(pins_command(what, own + "-HASH.json", own))
+
+
 def _run(opts) -> int:
     with open(opts.config, "rb") as f:
         old = f.read()
@@ -171,6 +182,7 @@ def _run(opts) -> int:
         at[last] = _changed(entry, words)
     if toml:
         _say("winnow doesn't write TOML, so change those entries by hand. Keep a copy of the file first.")
+        _say_how_to_approve(chosen[0][0], opts.pins)
         return 2 if opts.write or refused else 0
     for start, end, new in sorted(edits, reverse=True):
         text = text[:start] + new + text[end:]
@@ -181,8 +193,7 @@ def _run(opts) -> int:
         return 2 if refused else 0
     kept = _replace(opts.config, old, mark + text.encode("utf-8"))
     _say(f"Changed {opts.config}. The old one is in {kept}.")
-    _say("Restart your client. Tools that you haven't approved are held back, and the client's log for each server "
-         "has the commands to read and approve them.")
+    _say_how_to_approve(chosen[0][0], opts.pins)
     return 2 if refused else 0
 
 
