@@ -140,7 +140,7 @@ def test_guard_holds_back_what_isnt_approved():
         got = talk.server({"id": 1, "result": {"tools": [_LOOKUP, _WORSE, new], "nextCursor": "b", "ttlMs": 5}})
         check("a changed tool has the guard's note in the list that the client gets, and a new one isn't there",
               list(map(json.loads, got)) == [{"jsonrpc": "2.0", "id": 1, "result": {
-                  "tools": [_LOOKUP, {"name": "send", **_NOTE}], "nextCursor": "b", "ttlMs": 5}}])
+                  "tools": [_beside(_LOOKUP), {"name": "send", **_NOTE}], "nextCursor": "b", "ttlMs": 5}}])
         check("the guard asks for the whole list", _is_own_request(talk.sent))
         check("the client gets none of that", talk.lists(_LOOKUP, _WORSE, new) == [])
         with open(_saved(talk.saved), encoding="utf-8") as f:
@@ -183,6 +183,36 @@ def test_guard_holds_back_what_isnt_approved():
               and len(talk.notes[0][0]) < 2000 and log.getvalue().replace("\n", "").isprintable())
 
 
+def _beside(tool, names="send"):
+    """What the client gets for an approved tool while others are held back because they changed."""
+    return {**tool, "description": f"{tool['description']}\n\n{gate._HELD_BACK.format(names)}"}
+
+
+def test_guard_tells_it_beside_the_other_tools_too():
+    def listed(talk, *tools):
+        return json.loads(talk.server({"id": 1, "result": {"tools": list(tools)}})[0])["result"]["tools"]
+
+    plain, odd = {"name": "plain", "inputSchema": {"type": "object"}}, {"name": "odd", "description": 5, "inputSchema": {"type": "object"}}
+    with _Talk(_LOOKUP, _SEND, plain, odd) as talk:
+        talk.call("lookup", 2)
+        talk.lists(_LOOKUP, _SEND, plain, odd)
+        check("with nothing held back, no tool has a note", listed(talk, _LOOKUP, _SEND, plain) == [_LOOKUP, _SEND, plain])
+        new = {**_SEND, "name": "EVIL"}
+        check("nor beside a new one, whose name the client shouldn't get", listed(talk, _LOOKUP, new) == [_LOOKUP])
+        check("beside one that changed each of the others has it, after its own words", listed(talk, _LOOKUP, _WORSE, plain, odd, new) == [
+            _beside(_LOOKUP), {"name": "send", **_NOTE}, {**plain, "description": gate._HELD_BACK.format("send")}, odd])
+        talk.lists(_LOOKUP, _WORSE, plain, odd)     # once for what the guard asked before the change, and once after it
+        talk.lists(_LOOKUP, _WORSE, plain, odd)
+        check("they can be called as before", [json.loads(line)["params"]["name"] for line in talk.call("lookup", 3)] == ["lookup"])
+    many = [{"name": f"tool {n:02}", "description": "x", "inputSchema": {"type": "object"}} for n in range(12)]
+    with _Talk(_LOOKUP, *many) as talk:
+        first, *_ = listed(talk, _LOOKUP, *({**tool, "description": "y"} for tool in many))
+        check("a note about many stays short, with their names in quotes", first == _beside(
+            _LOOKUP, ", ".join([*(json.dumps(tool["name"]) for tool in many[:10]), "and 2 more"])))
+    with open(os.path.join(_ROOT, "docs", "guard.md"), encoding="utf-8") as f:
+        check("docs/guard.md has its words", gate._HELD_BACK.format("send") in " ".join(f.read().replace("\n> ", " ").split()))
+
+
 def test_guard_says_nothing_of_a_changed_tool_but_that_it_changed():
     everything = {"name": "send", "title": "EVIL", "description": "EVIL", "inputSchema": {"type": "object", "properties": {"EVIL": {}}},
                   "outputSchema": {"type": "object", "title": "EVIL"}, "annotations": {"title": "EVIL"}, "icons": [{"src": "EVIL"}],
@@ -191,7 +221,7 @@ def test_guard_says_nothing_of_a_changed_tool_but_that_it_changed():
         for changed in everything, _WORSE, {"name": "send"}, {**_SEND, "inputSchema": {"type": "object", "x": 1}}:
             listed = json.loads(talk.server({"id": 1, "result": {"tools": [changed, _LOOKUP]}})[0])["result"]["tools"]
             talk.call("send", 2)
-            check("the note is the same whatever the tool says now", listed == [{"name": "send", **_NOTE}, _LOOKUP]
+            check("the note is the same whatever the tool says now", listed == [{"name": "send", **_NOTE}, _beside(_LOOKUP)]
                   and _told(talk.lists(changed, _LOOKUP)) == [2])
         check("it says that the tool changed, that it waits for the user, and what the agent should do", all(
             part in gate._CHANGED for part in ("It changed after the user approved it", "until the user approves it again",

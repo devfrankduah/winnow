@@ -105,6 +105,13 @@ In [a test](guard-experiments.md) with a small model and made-up servers, a tool
 to be approved. With the guard as it was before the note, 80 of 400 answers gave another fact and mentioned nothing,
 and 59 of those were wrong.
 
+**The server's other tools say it too**, while one is held back. An agent that never looks at the tool that changed can
+still answer from another one. So each of those keeps its own description, with this after it:
+
+> [A note from winnow, not from this tool. Held back: send. What's held back changed after the user approved it, and it
+> can't be used until the user approves it again. If the user needs it, tell them that, and don't use this tool in its
+> place.]
+
 A new tool isn't mentioned to the agent at all, because even its name is the server's own text. The guard's log
 has it.
 
