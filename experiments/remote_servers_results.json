@@ -1,0 +1,32 @@
+{
+ "Microsoft Learn": {
+  "tools": 3,
+  "version": "2025-11-25",
+  "seconds": 0.8,
+  "got with nothing approved": 0,
+  "got with all approved, with a handshake": "as it should",
+  "got with all approved, as in 2026-07-28": "as it should",
+  "got with one changed, with a handshake": "as it should",
+  "got with one changed, as in 2026-07-28": "as it should"
+ },
+ "AWS Knowledge": {
+  "tools": 5,
+  "version": "2025-03-26",
+  "seconds": 0.5,
+  "got with nothing approved": 0,
+  "got with all approved, with a handshake": "as it should",
+  "got with all approved, as in 2026-07-28": "as it should",
+  "got with one changed, with a handshake": "as it should",
+  "got with one changed, as in 2026-07-28": "as it should"
+ },
+ "DeepWiki": {
+  "tools": 3,
+  "version": "2025-11-25",
+  "seconds": 1.0,
+  "got with nothing approved": 0,
+  "got with all approved, with a handshake": "as it should",
+  "got with all approved, as in 2026-07-28": "as it should",
+  "got with one changed, with a handshake": "as it should",
+  "got with one changed, as in 2026-07-28": "as it should"
+ }
+}

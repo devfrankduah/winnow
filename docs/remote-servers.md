@@ -105,6 +105,24 @@ It doesn't use a proxy, even if your system has one set.
 A request that gets no answer, or one that winnow can't use, gets an error in winnow's own words. The reason is in the log, without any of the
 server's text, and once if it's the same several times in a row.
 
+## Tried on three public servers
+
+On 2027-01-02 the guard stood in front of three servers that want no login, by Microsoft, Amazon and Cognition,
+[on one of GitHub's machines](https://github.com/devfrankduah/winnow/actions/runs/53287424611). It asked them for their lists of tools and for
+nothing else. No tool was called. The last three columns say what the client got:
+
+| Server | Its tools | The version it agreed to | Nothing approved | All approved | One of them changed |
+| --- | ---: | --- | --- | --- | --- |
+| Microsoft Learn | 3 | 2025-11-25 | no tools | all, as they are | the note for that one, the others as they are |
+| AWS Knowledge | 5 | 2025-03-26 | no tools | all, as they are | the note for that one, the others as they are |
+| DeepWiki | 3 | 2025-11-25 | no tools | all, as they are | the note for that one, the others as they are |
+
+The change in the last column wasn't the server's. I approved one tool with other words than it has. Every list was asked for in two ways, with the
+handshake of older versions and the way 2026-07-28 does it, and both gave the same. `experiments/remote_servers.py` does this again.
+
+My own test server runs on Linux, a Mac and Windows with each change to this, and does what these three don't: it breaks off, answers too late,
+sends half a list or changes a tool while winnow connects.
+
 ## What gets past it
 
 [Everything that gets past the guard](guard.md#what-gets-past-it) otherwise. Some of it matters more here:

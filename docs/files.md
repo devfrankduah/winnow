@@ -54,6 +54,8 @@
   verdicts, without the text.
 - `experiments/registry_count.py`: counts how the servers in the public MCP registry can be
   reached, for `docs/remote-servers.md`. `experiments/registry_counts.json` has the counts.
+- `experiments/remote_servers.py`: asks three public servers for their tools through the guard,
+  for the same page. `experiments/remote_servers_results.json` says what came of it.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,

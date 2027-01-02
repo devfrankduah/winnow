@@ -18,11 +18,12 @@ import threading
 import time
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 
 from test_winnow import _run_all, check
 from web_server import NEW, OLD, Client, WebServer, certificate, decoded
 
+from experiments import remote_servers
 from winnow import gate, guard, remote
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -862,6 +863,17 @@ def test_remote_page_has_a_config_that_works():
     for text in [f"{remote.SECONDS} seconds", f"{remote.ANSWER_SECONDS // 60} minutes", f"up to {remote.MAX_REDIRECTS} times",
                  f"over {gate.MAX_LINE_BYTES // 1_000_000} MB"]:
         check(f"the page has the limit in the code: {text}", text in page)
+
+
+def test_remote_page_has_the_result_with_public_servers():
+    with open(remote_servers.RESULTS, encoding="utf-8") as f:
+        results = json.load(f)
+    with open(os.path.join(_ROOT, "docs", "remote-servers.md"), encoding="utf-8") as f:
+        check("the page has the table", f"\n{remote_servers.markdown(results)}\n" in f.read())
+    check("for each of the servers", list(results) == list(remote_servers.SERVERS))
+    row = {**results["DeepWiki"], "got with nothing approved": 2, "got with one changed, as in 2026-07-28": "something else"}
+    check("a server where something went wrong wouldn't look fine", all(
+        text in remote_servers.markdown({"x": row}) for text in ("| 2 tools |", "| as it should; something else |")))
 
 
 if __name__ == "__main__":

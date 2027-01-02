@@ -93,10 +93,21 @@ def try_out(url, folder):
     return row
 
 
-def table(results):
-    print(f"| Server | Tools | Its answer to the handshake | {' | '.join(key for key in next(iter(results.values())) if key.startswith('got'))} |")
+def _both_ways(row, what, wanted):
+    """What the client got in the two ways to ask, in one cell."""
+    got = {value for key, value in row.items() if key.startswith(what)}
+    return wanted if got == {"as it should"} else "; ".join(sorted(got))
+
+
+def markdown(results):
+    """The table in docs/remote-servers.md."""
+    lines = ["| Server | Its tools | The version it agreed to | Nothing approved | All approved | One of them changed |",
+             "| --- | ---: | --- | --- | --- | --- |"]
     for name, row in results.items():
-        print(f"| {name} | {row['tools']} | {row['version']} | {' | '.join(str(row[key]) for key in row if key.startswith('got'))} |")
+        nothing = "no tools" if row["got with nothing approved"] == 0 else f"{row['got with nothing approved']} tools"
+        lines.append(f"| {name} | {row['tools']} | {row['version']} | {nothing} | {_both_ways(row, 'got with all', 'all, as they are')} | "
+                     f"{_both_ways(row, 'got with one', 'the note for that one, the others as they are')} |")
+    return "\n".join(lines) + "\n"
 
 
 def main(argv):
@@ -115,7 +126,7 @@ def main(argv):
     elif argv:
         sys.exit(__doc__)
     with open(RESULTS, encoding="utf-8") as f:
-        table(json.load(f))
+        print(markdown(json.load(f)))
 
 
 if __name__ == "__main__":
