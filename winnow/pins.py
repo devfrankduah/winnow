@@ -38,6 +38,7 @@ import collections
 import decimal
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -216,11 +217,11 @@ def save_pins(folder: str, pins: dict) -> None:
         _write(os.path.join(folder, _file_name(name)), {"winnow_pins": PIN_FORMAT, **pin})
 
 
-def _write(path, value):
+def _write(path, value, at_most=math.inf):
     """Write value as JSON, atomically: a crash can't leave half a file, and a link that
     has the file's name is replaced instead of followed. Non-ASCII is escaped: JSON
     allows a lone surrogate ("\\ud800") that UTF-8 can't encode, and a lookalike name
-    reads as its code points."""
+    reads as its code points. Over that many bytes it's a ValueError."""
     folder = os.path.dirname(path)
     # /dev/null would be replaced too, and so would the link /dev/stdout if it leads to a file
     if os.path.exists(path) and not os.path.isfile(path) or os.path.realpath(folder) == "/dev":
@@ -229,7 +230,10 @@ def _write(path, value):
     f = open(tmp, "x", encoding="utf-8")        # tempfile's would be for this account's eyes only
     try:
         with f:
-            json.dump(value, f, ensure_ascii=True, indent=2, sort_keys=True)
+            for part in json.JSONEncoder(ensure_ascii=True, indent=2, sort_keys=True).iterencode(value):
+                at_most -= f.write(part)
+                if at_most < 0:
+                    raise ValueError("it's nested too deeply, and would be too long")
             f.write("\n")
         os.replace(tmp, path)
     except BaseException:

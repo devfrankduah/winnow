@@ -631,7 +631,7 @@ def test_guard_doesnt_wait_for_an_answer_that_wont_come():
 def test_guard_says_so_when_it_makes_a_mistake():
     events, broken = queue.SimpleQueue(), mock.Mock(side_effect=ZeroDivisionError)
     with contextlib.suppress(ZeroDivisionError):
-        guard._Session._read(mock.Mock(events=events), "server", io.BytesIO(b"{}\n"), broken)
+        guard._Session.read(mock.Mock(events=events), "server", io.BytesIO(b"{}\n"), broken)
     check("an error in winnow's own code ends the session", events.get(timeout=1) == ("server", "winnow made a mistake"))
 
 

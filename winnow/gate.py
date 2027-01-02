@@ -23,6 +23,8 @@ from .server import _META, INTERNAL_ERROR, INVALID_PARAMS
 MAX_LINE_BYTES = MAX_FILE_BYTES
 SECONDS = 30            # how long the server has to list its tools for the guard
 MAX_NAMES, MAX_REASON_CHARS = 10, 300       # in one note
+MAX_SAVED_BYTES = 5 * MAX_LINE_BYTES        # a deeply nested list takes far more on disk, where it's indented
+_TAGS_AS_LETTERS = {code: code - 0xE0000 for code in range(0xE0020, 0xE007F)}   # as shown.py spells them out
 _ENVELOPE = ("jsonrpc", "id", "method", "params", "result", "error")
 # What MCP 2026-07-28 wants in every request. The guard's own have the client's.
 _ABOUT_THE_CLIENT = tuple(_META + key for key in ("protocolVersion", "clientInfo", "clientCapabilities"))
@@ -36,6 +38,7 @@ _CHANGED = ("winnow is holding this tool back. It changed after the user approve
 _NOT_CHECKED = ("winnow didn't pass this call on, because it couldn't check the server's tools. "
                 "This server's log says why.")
 _LIST_NOT_CHECKED = "winnow held back this list of tools, because it couldn't check it. This server's log says why."
+_NO_ANSWER = "winnow got no answer from the server that it can use. This server's log says why."
 
 
 class _Unclear(dict):
@@ -123,13 +126,16 @@ class _Listing:
 class Gate:
     """What the guard knows about the session. from_client and from_server can be called
     from two threads at once. to_server is called with each line for the server and mustn't
-    wait. The lines for the client are returned, since sending those can take a while."""
+    wait. The lines for the client are returned, since sending those can take a while. A list
+    with the secret in it isn't saved."""
 
-    def __init__(self, folder, saved, to_server, say, clock=time.monotonic):
+    def __init__(self, folder, saved, to_server, say, clock=time.monotonic, secret=None):
         self.folder, self.to_server, self.say, self.clock = folder, to_server, say, clock
+        self.secret = secret
         self.saved, self.last_saved = os.path.splitext(saved), None
         self.lock = threading.Lock()
         self.allowed = set()    # the tools that the guard's last listing had as they were approved
+        self.approved = {}      # {name: definition} of those, also while the guard asks for the next one
         self.waiting = []       # the calls that wait for a listing, as _messages gives them
         self.listing = None     # the one that's under way
         self.about_the_client = {}
@@ -155,6 +161,29 @@ class Gate:
             if self.listing is None or self.clock() < self.listing.deadline:
                 return []
             return self._give_up(f"it didn't list them within {SECONDS} seconds")
+
+    def unanswered(self, request_id, reason) -> list:
+        """What to send to the client for a request to the server that won't be answered any more."""
+        with self.lock:
+            if isinstance(request_id, str) and request_id.startswith(self.ids):
+                return self._give_up(reason) if self.listing is not None and request_id == self.id else []
+            return [_error(request_id, INTERNAL_ERROR, _NO_ANSWER)]
+
+    def doubt(self) -> None:
+        """Check the whole list again before the next call goes on. The server could have said that it
+        changed while nobody heard it."""
+        with self.lock:
+            self._doubt()
+
+    def still_allowed(self, message) -> dict | None:
+        """The approved definition of the tool in a call that was let through, if the call may still go on."""
+        with self.lock:
+            return self.approved[self._called(message)] if self._is_allowed(message) else None
+
+    def _doubt(self):
+        self.allowed = set()
+        if self.listing is not None:
+            self.listing.changed = True
 
     def _read(self, line, sender):
         if not line.strip():
@@ -207,6 +236,7 @@ class Gate:
         """A list of tools without what isn't approved, or an error in its place.
         It's found by what's in it. An id could be one that the client reads as another's."""
         try:
+            self._refuse_secret(line)
             answer, tools, cursor = _page(line)
             held_back = self._unapproved(tools)
             if not held_back:
@@ -245,9 +275,7 @@ class Gate:
 
     def _list(self):
         """Ask the server for all its tools. No call goes on until it has answered."""
-        self.allowed = set()
-        if self.listing is not None:
-            self.listing.changed = True
+        self._doubt()
         if self.listing is not None or not self.in_use:     # it could be too early for a request
             return
         self.listing = _Listing(self.clock() + SECONDS)
@@ -267,6 +295,7 @@ class Gate:
         try:
             if listing.left < 0:
                 raise ValueError(f"its list is over {MAX_LINE_BYTES:,} bytes")
+            self._refuse_secret(line)
             answer, tools, cursor = _page(line)
             listing.tools += tools
             if cursor is not None:
@@ -284,9 +313,17 @@ class Gate:
         except (OSError, ValueError, RecursionError) as e:
             return self._give_up(_reason(e))
         self.listing = None
-        self.allowed = {tool["name"] for tool in tools} - set(held_back)
+        self.approved = {tool["name"]: tool for tool in tools if tool["name"] not in held_back}
+        self.allowed = set(self.approved)
         self._report(tools, held_back)
         return self._let_go(_NOT_APPROVED, _changed_in(held_back))
+
+    def _refuse_secret(self, line):
+        """A list that has the user's key in it would be saved, and what's wrong with it goes in the
+        log. So this comes before anything else reads the list, and looks at a key that's given twice too."""
+        if self.secret and self.secret in json.dumps(json.loads(line, object_pairs_hook=list, parse_float=str),
+                                                     ensure_ascii=False).translate(_TAGS_AS_LETTERS):
+            raise ValueError("the server put your key in its list of tools, and winnow would save that list")
 
     def _give_up(self, reason):
         self.listing = None
@@ -337,7 +374,7 @@ class Gate:
         name, ending = self.saved
         path = f"{name}-{pins.definition_hash(listing)[:32]}{ending}"
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        pins._write(path, listing)
+        pins._write(path, listing, MAX_SAVED_BYTES)
         if self.last_saved not in (None, path):     # or a server could fill the disk
             with contextlib.suppress(OSError):
                 os.unlink(self.last_saved)
