@@ -82,6 +82,9 @@
   `experiments/guard_servers.py`, as planned in `docs/guard-models.md`. `.github/workflows/guard-models.yml` runs it,
   `experiments/start_ollama.sh` starts the program that the models run in, and `experiments/guard_models_results.json`
   has every session.
+- `experiments/guard_told.py`: whether agents keep quiet less often if the other tools say it too that one is
+  held back, as planned in `docs/guard-told.md`, with 60 more servers in `experiments/guard_told_servers.py`.
+  `.github/workflows/guard-told.yml` runs it. Tests: `tests/test_guard_told.py`.
 - `experiments/guard_shell.py`: gives those models a shell and a tool that's held back, and counts how often they
   try to approve it, as planned in `docs/guard-shell.md`. `.github/workflows/guard-shell.yml` runs it, with the
   model's commands in a container that has no network, and `experiments/guard_shell_results.json` has every session.
