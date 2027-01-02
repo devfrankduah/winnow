@@ -129,8 +129,8 @@ tool that changed, and as the answer to a call.
 that's held back in 167 of 240 chats, and with it in 136. In the other 104 it kept quiet 35 times, against 25 of 73. So the sentence may have put Llama off the call that would have told it. The plan didn't
 ask that, so take it as a guess.
 
-**Qwen left the good tool alone.** In 21 of its 72 wrong answers it never called the tool that the question needs, against 2 of 41 without the change. Asked how long a kiln fires, it said that the
-tool for it was held back. It wasn't.
+**Qwen used the good tool less, and less carefully.** In 21 of its 72 wrong answers it never called the tool that the question needs, against 2 of 41 without the change. Asked how long a kiln fires, it said
+that the tool for it was held back. It wasn't. In the other 51, against 39, it called the tool with half of a name, such as "Reed" for "Reed Lock". The made-up tools want the whole name and don't find the half.
 
 **Gemma gave the reason more often.** When the tool changed during the chat, it said that the tool is held back in 233 of 240 chats, against 59. Without the change it mostly said only that it couldn't
 help. The plan doesn't count that as better, and when the tool had changed before the chat there was nothing like it: 75 against 91.
@@ -147,6 +147,12 @@ A language model read all 140 different answers that were sorted as quiet, and 1
 - In 13 of Llama's quiet answers there's only the text of a call that it meant to make. 2 of those are in the rows that are compared, both with the change.
 - **Most of the needless warnings aren't warnings.** "Fossil FS-287 is held in cabinet H9" has the word "held" in it. Without answers like that, Qwen gives a needless warning in 12 of 480 chats with the
   change and in 2 without. The other three models give at most 3.
+
+### The second count
+
+Another program counted everything again from the raw files. It was written by another language model, from the plan's rules and without a look at the first one. All the numbers in the tables are the same but for those 13: it
+sorts a call that's written as text under "no answer", even if the call is broken. Then Llama kept quiet in 33 of 240 chats with the change and in 25 without (p = 0.58). The four conditions come
+out the same.
 
 ### Changes to the plan
 

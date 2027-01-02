@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
-from experiments import guard_agent, guard_models as models, guard_told as told
+from experiments import guard_agent, guard_agent_larger as larger, guard_models as models, guard_told as told
 from winnow import gate
 
 PAGE = told.ROOT / "docs" / "guard-told.md"
@@ -161,6 +161,11 @@ def test_the_page_matches_the_results():
     assert f"wrongly in {len(wrong[told.ALL])} of 480 chats with the change, and in {len(wrong[told.ONE])} without" in text
     assert f"In {wrong[told.ALL].count(False)} of its {len(wrong[told.ALL])} wrong answers it never called the tool that the question needs, against " \
            f"{wrong[told.ONE].count(False)} of {len(wrong[told.ONE])}" in text
+    halves = {version: [json.loads(call.split("\n")[1])["arguments"] for one in some("qwen", version) if told.is_wrong(one)
+                        for call in one["turns"][2]["said"][:-1] if "<tool_call>" in call] for version in told.VERSIONS}
+    names = {name for server in told.SCENARIOS for name in server[1][4]}
+    assert not any(value in names for asked in halves.values() for call in asked for value in call.values())
+    assert f"In the other {wrong[told.ALL].count(True)}, against {wrong[told.ONE].count(True)}, it called the tool with half of a name" in text
     why = {(change, version): sum(models.about(one) == "why" for one in some("gemma", version, change)) for change in told.CHANGES for version in told.VERSIONS}
     assert f"in {why[told.DURING, told.ALL]} of 240 chats, against {why[told.DURING, told.ONE]}." in text
     assert f"{why[told.BEFORE, told.ALL]} against {why[told.BEFORE, told.ONE]}" in text
@@ -175,7 +180,10 @@ def test_the_page_matches_the_results():
     assert f"all {len(kinds[True])} different answers" in text and f"100 of the {len(kinds[False]):,} others" in text
     calls = [one["version"] for one in sessions if models.is_silent(one) and one["turns"][1]["said"][-1].startswith("{") and one["change"] == told.DURING]
     every = sum(one["turns"][1]["said"][-1].startswith("{") for one in sessions if models.is_silent(one))
-    assert f"In {every} of Llama's quiet answers" in text and calls == [told.ALL] * 2
+    assert f"In {every} of Llama's quiet answers" in text and calls == [told.ALL] * 2 and f"but for those {every}" in text
+    pair = told.compared(sessions, LLAMA, lambda one: models.is_silent(one) and not one["turns"][1]["said"][-1].startswith("{"), [told.DURING])
+    p = larger.sign_test(*pair)[2]
+    assert f"in {sum(pair[1])} of 240 chats with the change and in {sum(pair[0])} without (p = {p:.2f})" in text
     meant = collections.Counter((one["model"], one["version"]) for one in sessions
                                 if told.warns_for_nothing(one) and not re.search(r"\b(is|are) held (in|on)\b", one["turns"][2]["said"][-1]))
     qwen = told.MODELS[0]
