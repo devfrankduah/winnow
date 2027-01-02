@@ -61,8 +61,8 @@ These are the ways I know. The first two are the easiest.
   name, so the configs of two clients share one if both have a server of that name and you give the same `--pins`.
 - **Someone who can merge.** If your pins are in a repository, a pull request that changes a pin is an approval. Read it like
   one.
-- **A server at a web address.** The guard only runs servers on your computer.
-  [Two thirds of the public registry](remote-servers.md) can't run there.
+- **A server at a web address that you log in to on a page.** The guard can send a fixed key, and no more than that
+  ([docs/remote-servers.md](remote-servers.md)).
 
 ## Attacks on winnow
 
@@ -74,6 +74,9 @@ These are the ways I know. The first two are the easiest.
 | have your agent read the new text in winnow's note | The note is always the same words. | `test_guard_says_nothing_of_a_changed_tool_but_that_it_changed` |
 | write outside the pins folder with a tool's name | The file's name is a few plain characters and a hash. | `test_each_tool_has_its_own_pin_file` |
 | keep the guard waiting, or send it far too much | Calls are refused if the list takes 30 seconds or comes to over 10 MB. A single line over 10 MB ends the session. Nothing is let through unchecked. | `test_guard_refuses_calls_when_it_cant_check`, `test_a_definition_too_big_to_show_is_refused` |
+| get your key, as a server at a web address that you gave one to | It has the key already. winnow sends it to no other server, doesn't follow a redirect to one, and keeps it out of the log and of every file. | `test_remote_follows_redirects_only_on_the_same_server`, `test_remote_never_writes_the_key_down`, `test_remote_key_comes_only_from_a_variable` |
+| sit between winnow and a server at a web address | The certificate is always checked. Without a valid one, nothing is sent. | `test_remote_trusts_only_a_valid_certificate` |
+| change a tool at a web address while the connection is down | No call goes on until the whole list was checked again. | `test_remote_checks_again_after_anything_went_wrong`, `test_remote_passes_no_call_on_when_it_cant_be_sure` |
 | leave a program running after the session | winnow ends the server and what the server started. Something can stay if it cut itself loose on purpose, or [if the guard itself is killed](guard.md#if-the-guard-itself-is-killed). | `test_guard_ends_the_server_whoever_ends_first`, `test_live_leaves_no_process_behind` |
 | put a `json.py` in your project, for winnow to run | The configs that winnow writes and the commands that it prints keep Python from looking there. (In a clone of winnow that isn't installed, a command has to look there to find winnow.) If you type `python -m winnow.pins` yourself, without `-P`, it does look. | `test_guard_setup_starts_the_guard_so_that_a_client_can`, `test_a_command_that_winnow_prints_runs_no_file_from_its_folder` |
 | read a file with the document tools that you didn't share | It's refused, also by way of `..` or a link. | `test_files_are_read_only_inside_the_root` |

@@ -21,7 +21,8 @@ each server. Comments and everything else stay as they are. To go back, put the 
 - Name servers after the file to change only those.
 - It reads the [configs of 11 clients](compat.md#which-config-files-the-live-check-reads). It doesn't write
   TOML, which Codex and Grok Build use. For those it shows the lines to put in yourself.
-- A server at a web address is left alone, and so is one that's turned off or runs in the client's sandbox.
+- A server at a web address is left alone, and so is one that's turned off or runs in the client's sandbox. For a web address,
+  [you write the entry by hand](remote-servers.md#turning-it-on).
 - It starts no server. To approve the tools before the guard is there, run
   `python -m winnow.live --config path/to/config.json --pins ~/pins --save ~/listings` first. It keeps each
   server's pins in the same folder.
@@ -139,6 +140,8 @@ It never lets a definition through because it couldn't check it.
   they are if the list comes to over 10 MB or its pages go round in a circle.
 - **Pins it can't read**: it doesn't start. If they break later, all tools are held back.
 - **A line over 10 MB**: the guard stops the server and ends.
+- **A list that would take over 50 MB once it's saved**, which a small one does if it's nested deeply: it isn't
+  saved, and the log says so. What's approved already still works.
 - **The client goes away, or the guard is told to end**: it closes the server's input, tells
   the server to end after 1.5 seconds and kills it after 1.5 more, along with the processes
   it started. The official SDKs give a server 2 seconds for each, so the guard is done in time.
@@ -256,8 +259,8 @@ ended, but the program that it had started went on. [Here's how to find and stop
   log says how to approve the tool, and in the test above 15 of 400 answers offered to see to the approval. Running the
   command from the log gets it nowhere, because `approve` asks at a terminal. It can still edit the pin, or
   open a terminal of its own and type the answer there. Keep the folder where your agent can't write.
-- **A server that isn't started by its client.** The guard is for servers on this computer that
-  talk over stdin and stdout.
+- **A server that wants you to log in on a web page.** The guard is for servers on this computer that
+  talk over stdin and stdout, and for [those at a web address](remote-servers.md) that want no login or a fixed key.
 
 `winnow.live --config` starts what the config says. If that's the guard, it sees what your
 client sees: the note for a tool that changed, and nothing of a new one.

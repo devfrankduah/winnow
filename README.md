@@ -117,8 +117,9 @@ python tests/test_winnow.py
 - **It can't stop an agent that has full access to your shell.** Approving a tool takes an answer typed
   at a terminal, so an agent can't do it by just running the command. If it runs as you, it can still get around
   that, for example by editing the file in `pins`. Keep that folder where your agent can't write.
-- **It works with servers that run on your computer.** One that you reach at a web address
-  can't be checked or guarded.
+- **It's made for servers that run on your computer.** The guard can also stand in front of one at a web address, if
+  that wants no login or a fixed key
+  ([docs/remote-servers.md](https://github.com/devfrankduah/winnow/blob/main/docs/remote-servers.md)). `winnow-live` can't check one.
 - **It doesn't read PDFs or images**, and its token counts are estimates.
 
 ## What I measured

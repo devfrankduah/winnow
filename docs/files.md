@@ -27,7 +27,7 @@
 - `winnow/live.py`: starts a server, asks it for its tools, compares them with the pins
   and stops it.
 - `winnow/guard.py`: runs a server for a client and passes their messages on.
-  `winnow/gate.py`: decides which of them go on.
+  `winnow/gate.py`: decides which of them go on. `winnow/remote.py`: the way to a server at a web address.
 - `winnow/shown.py`: spells out what a screen doesn't show, compares two
   definitions field by field, and names the places where a screen shows less
   than is there.
@@ -54,6 +54,8 @@
   verdicts, without the text.
 - `experiments/registry_count.py`: counts how the servers in the public MCP registry can be
   reached, for `docs/remote-servers.md`. `experiments/registry_counts.json` has the counts.
+- `experiments/remote_servers.py`: asks three public servers for their tools through the guard,
+  for the same page. `experiments/remote_servers_results.json` says what came of it.
 - `experiments/frozen_data.py`: checks that data and winnow's own definitions
   against the sha256 sums in `experiments/frozen_data.json`.
 - `experiments/other_scanners.py`: runs two other open-source scanners, pinned,
@@ -91,8 +93,8 @@
   checklist for a release.
 - `tests/data`: a copy of [cleave](https://github.com/devfrankduah/cleave)'s list of invisible
   characters and lookalikes, for the tests. winnow shares no code with it.
-- `tests/test_winnow.py` and, for the guard, `tests/test_guard.py`: every test the claims
-  table names, and more; they run with or without pytest. `tests/test_properties.py`: the property tests.
+- `tests/test_winnow.py` and, for the guard, `tests/test_guard.py` and `tests/test_remote.py`: every test the claims
+  table names, and more; they run with or without pytest. `tests/web_server.py`: a small MCP server over HTTPS for the last one. `tests/test_properties.py`: the property tests.
   `tests/readme_commands.sh` runs the README's commands as a newcomer would, and
   `tests/wheel.sh` builds the package and uses it from an empty folder. `tests/hook.sh`
   commits to a repository that has the pre-commit hook. `tests/at_a_terminal.py` runs a command in a
