@@ -1,7 +1,7 @@
 # What the tests check
 
 Most of what the [README](../README.md) and these pages say winnow does has a test in
-`tests/test_winnow.py` or, for the guard, in `tests/test_guard.py`. The speed and memory figures
+`tests/test_winnow.py` or, for the guard, in `tests/test_guard.py` or `tests/test_remote.py`. The speed and memory figures
 are measurements from one computer, and the chat in [server.md](server.md) is only an example.
 
 | Claim | Test |
@@ -80,6 +80,18 @@ are measurements from one computer, and the chat in [server.md](server.md) is on
 | The comparison with [13 well-known servers](guard-compat.md) notices a message that the guard loses, changes, adds or moves, and the page has what it found | the 6 tests in `tests/test_guard_compat.py` |
 | The test of why some replies differed puts programs in between that change no line, and counts what differed once for each session. The page has what it found | the tests in `tests/test_guard_timing.py` |
 | In a long session every answer is checked, memory that grows is noticed, and nothing is left running after five ways of ending. docs/guard.md matches the two-hour run | `test_soak_checks_every_kind_of_work`, `test_soak_notices_memory_that_grows`, `test_soak_finds_nothing_left_after_each_ending`, `test_soak_page_matches_the_results` |
+| With `--url`, tools from [a server at a web address](remote-servers.md) go through the same checks, with MCP 2026-07-28 and 2025-11-25, as JSON and as a stream | `test_remote_server_goes_through_the_same_checks`, `test_remote_checks_a_list_that_comes_with_the_news`, `test_remote_lets_no_event_show_an_unapproved_tool` |
+| Every other message goes on as it is, apart from line breaks between its parts | `test_remote_passes_messages_on_as_they_are`, `test_remote_event_streams` |
+| No call goes on if the connection drops or the list can't be read, in 23 ways, and after any problem the whole list is checked again | `test_remote_passes_no_call_on_when_it_cant_be_sure`, `test_remote_checks_again_after_anything_went_wrong`, `test_remote_hears_of_a_change_before_anything_can_hold_it_up` |
+| A tool that changes while winnow connects, or before a redirect, isn't called | `test_remote_checks_again_right_before_it_sends_a_call` |
+| A list that's small but nested deeply can't fill the disk once it's saved | `test_remote_saves_no_list_that_fills_the_disk` |
+| An answer counts only on its own connection, and a call that failed isn't sent again | `test_remote_takes_an_answer_only_from_its_own_connection`, `test_remote_never_sends_a_call_twice` |
+| The certificate is always checked, and a redirect leads only to another path on the same server | `test_remote_trusts_only_a_valid_certificate`, `test_remote_follows_redirects_only_on_the_same_server`, `test_remote_addresses` |
+| The key comes only from a variable, and isn't in the log, a saved list or an error. Python's own file for the keys of connections isn't written either | `test_remote_key_comes_only_from_a_variable`, `test_remote_never_writes_the_key_down` |
+| winnow waits no longer than the page says, and the log has nothing in the server's own words | `test_remote_time_limits`, `test_remote_says_nothing_in_the_servers_words` |
+| It sends the headers that MCP wants, ends what your client cancels, and keeps and ends an older server's session | `test_remote_sends_what_mcp_wants_in_headers`, `test_remote_header_values`, `test_remote_cancel_closes_the_connection`, `test_remote_session_ends_with_the_server`, `test_remote_goes_on_with_an_older_server_that_has_no_news`, `test_remote_refuses_a_session_that_doesnt_fit_in_a_header` |
+| It ends within 2 seconds of its client | `test_remote_leaves_quickly` |
+| Without `--url`, winnow loads nothing that could open a connection | `test_remote_is_loaded_only_for_an_address` |
 | `winnow.guard_setup` shows the change and writes nothing, and with `--write` changes only the command and arguments of each server. Comments, spaces, line endings and other values stay | `test_guard_setup_shows_the_change_and_writes_nothing`, `test_guard_setup_changes_only_the_command_and_its_arguments`, `test_guard_setup_takes_each_shape_of_config`, `test_guard_setup_explains_what_it_cant_write` |
 | It prints no secret, keeps a copy that only the same people can read, and leaves the file as it was if it can't write or the client changed it meanwhile | `test_guard_setup_keeps_secrets_to_itself`, `test_guard_setup_never_loses_the_file` |
 | The config that it writes starts the guard, which holds back what isn't approved | `test_guard_setup_makes_a_config_that_works`, `test_guard_setup_starts_the_guard_so_that_a_client_can` |
